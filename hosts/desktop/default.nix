@@ -11,6 +11,7 @@
     # Include the results of the hardware scan.
     ./hardware-configuration.nix
     inputs.aagl.nixosModules.default
+    ../../modules/syncthing/pairing.nix
   ];
 
   networking.hostName = "desktop";
@@ -25,48 +26,11 @@
 
   boot.initrd.luks.devices."luks-788e945c-8e63-44d5-826b-934661d84f6d".device = "/dev/disk/by-uuid/788e945c-8e63-44d5-826b-934661d84f6d";
 
-  services.syncthing = {
-    enable = true;
-    user = "hyjing";
-    group = "users";
-    dataDir = "/home/hyjing";
-    openDefaultPorts = true; # Open ports in the firewall for Syncthing. (NOTE: this will not open syncthing gui port)
-    settings = {
-      gui = {
-        user = "hyjing";
-        address = "127.0.0.1:8384";
-      };
-      devices = {
-        "Laptop" = {id = "3FX7RAW-OTZMRIF-DU3PGPJ-4MUCXIH-GA3F3WU-A27FEIL-LEEP6XL-2APH7QK";};
-      };
-      folders = {
-        "Documents" = {
-          id = "default";
-          path = "/home/hyjing/Documents";
-          devices = ["Laptop"];
-          ignorePerms = true; # Enable file permission syncing
-        };
-        "Code" = {
-          id = "ajz7t-ucwpu";
-          path = "/home/hyjing/Code";
-          devices = ["Laptop"];
-          ignorePerms = true; # Enable file permission syncing
-        };
-        "Config" = {
-          id = "skyop-3ukkc";
-          path = "/home/hyjing/Config";
-          devices = ["Laptop"];
-          ignorePerms = true; # Enable file permission syncing
-        };
-        "CalibreLib" = {
-          id = "wkcpg-nj4tv";
-          path = "/home/hyjing/CalibreLib";
-          devices = ["Laptop"];
-          ignorePerms = true; # Enable file permission syncing
-        };
-      };
-    };
+  syncthingPairing.peer = {
+    name = "Laptop";
+    id = "3FX7RAW-OTZMRIF-DU3PGPJ-4MUCXIH-GA3F3WU-A27FEIL-LEEP6XL-2APH7QK";
   };
+
   programs.sleepy-launcher.enable = true;
   programs.honkers-railway-launcher.enable = true;
   services.ollama = {

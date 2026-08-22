@@ -4,7 +4,7 @@
   lib,
   ...
 }: {
-  imports = [./hardware-configuration.nix];
+  imports = [./hardware-configuration.nix ../../modules/syncthing/pairing.nix];
 
   networking.hostName = "thinkpad";
   boot.loader.efi.canTouchEfiVariables = true;
@@ -24,51 +24,18 @@
 
   services.open-webui.environment.OLLAMA_BASE_URL = "http://100.87.13.45:11434";
 
+  syncthingPairing.peer = {
+    name = "Desktop";
+    id = "FBQMLJC-3TOWQ4Z-NJWZG6P-RKPZ6NY-FFYCHR6-UOJXBYT-GSOVQMX-TGHBWAU";
+  };
+
   hardware.graphics = {
     enable = true;
     enable32Bit = true;
   };
 
-  services.syncthing = {
+  hardware.graphics = {
     enable = true;
-    user = "hyjing";
-    group = "users";
-    dataDir = "/home/hyjing";
-    openDefaultPorts = true; # Open ports in the firewall for Syncthing. (NOTE: this will not open syncthing gui port)
-    settings = {
-      gui = {
-        user = "hyjing";
-        address = "127.0.0.1:8384";
-      };
-      devices = {
-        "Desktop" = {id = "FBQMLJC-3TOWQ4Z-NJWZG6P-RKPZ6NY-FFYCHR6-UOJXBYT-GSOVQMX-TGHBWAU";};
-      };
-      folders = {
-        "Documents" = {
-          id = "default";
-          path = "/home/hyjing/Documents";
-          devices = ["Desktop"];
-          ignorePerms = true; # Enable file permission syncing
-        };
-        "Code" = {
-          id = "ajz7t-ucwpu";
-          path = "/home/hyjing/Code";
-          devices = ["Desktop"];
-          ignorePerms = true; # Enable file permission syncing
-        };
-        "Config" = {
-          id = "skyop-3ukkc";
-          path = "/home/hyjing/Config";
-          devices = ["Desktop"];
-          ignorePerms = true; # Enable file permission syncing
-        };
-        "CalibreLib" = {
-          id = "wkcpg-nj4tv";
-          path = "/home/hyjing/CalibreLib";
-          devices = ["Desktop"];
-          ignorePerms = true; # Enable file permission syncing
-        };
-      };
-    };
+    enable32Bit = true;
   };
 }
