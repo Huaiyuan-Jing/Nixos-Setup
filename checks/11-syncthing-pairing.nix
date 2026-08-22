@@ -26,7 +26,6 @@
   shape = folders: builtins.mapAttrs (_: v: {
     id = v.id;
     path = v.path;
-    ignorePerms = v.ignorePerms;
   }) folders;
   assertHost = host: name: let
     st = host.config.services.syncthing;
