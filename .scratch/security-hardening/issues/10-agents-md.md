@@ -9,7 +9,3 @@
 - [x] AGENTS.md security posture section rewritten
 - [x] Doc drift fixed: KV cache type q4_0, GPG description, layout file status
 - [x] layout.kdl removed from tracking and added to the ignore file
-
-## Comments
-
-Implemented 2026-08-22; verified by `nix flake check --no-build` (checks bite-tested red/green). See jj commits on this branch.

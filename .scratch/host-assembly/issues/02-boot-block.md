@@ -13,4 +13,4 @@
 
 ## Comments
 
-Implemented 2026-08-22; verified by `nix flake check --no-build` (checks bite-tested red/green). See jj commits on this branch.
+Implemented 2026-08-22; verified by `nix flake check --no-build` (check 09 force-evaluates the toplevel drv). Note: no privileged dry-run was performed — run `sudo nixos-rebuild dry-run --flake .#<host>` on a target host before switching.

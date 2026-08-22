@@ -9,7 +9,3 @@
 - [x] openssh enabled on both hosts via a shared module
 - [x] Password and keyboard-interactive authentication disabled; root login disabled
 - [x] Check file asserts the sshd settings for both hosts; `nix flake check --no-build` passes
-
-## Comments
-
-Implemented 2026-08-22; verified by `nix flake check --no-build` (checks bite-tested red/green). See jj commits on this branch.

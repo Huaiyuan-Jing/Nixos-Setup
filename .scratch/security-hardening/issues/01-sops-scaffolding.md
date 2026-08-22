@@ -15,7 +15,3 @@
 ## Comments
 
 The sops-nix half of this ticket was reversed after implementation: the user no longer uses aerc, the only managed secret, so the sops input, module, `.sops.yaml`, and the secret directory were removed. The flake checks seam (the other half of this ticket) remains and carries all security assertions.
-
-## Comments
-
-Implemented 2026-08-22; verified by `nix flake check --no-build` (checks bite-tested red/green). See jj commits on this branch.

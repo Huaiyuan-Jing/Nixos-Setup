@@ -12,7 +12,3 @@
 ## Comments
 
 Done 2026-08-21. The remote was deleted/recreated by the user; local git operations during the attempt emptied the working directory, so the tree was recovered from the git object store (commit `b4daaf5`, all 65 files) and a fresh jj repo was initialized. The new remote `master` points at a single commit `78b85ea6` "initial: NixOS configuration (recreated history)". Verified: sensitive-file scan clean, `nix flake check --no-build` green. Backups of the old `.git`/`.jj` live under `/tmp/opencode/`. The desktop's copy still holds the old history — reset or re-clone it from the new remote.
-
-## Comments
-
-Implemented 2026-08-22; verified by `nix flake check --no-build` (checks bite-tested red/green). See jj commits on this branch.

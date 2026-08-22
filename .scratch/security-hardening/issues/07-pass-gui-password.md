@@ -9,7 +9,3 @@
 - [x] password-store enabled in the shared home configuration
 - [x] Wizard section: pass init against the identity keypair on each host
 - [x] Wizard section: set strong Syncthing GUI password and store it in pass
-
-## Comments
-
-Implemented 2026-08-22; verified by `nix flake check --no-build` (checks bite-tested red/green). See jj commits on this branch.

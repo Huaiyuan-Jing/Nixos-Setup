@@ -8,7 +8,3 @@
 
 - [x] GUI address set to 127.0.0.1:8384 on both hosts
 - [x] Check file asserts the GUI address for both hosts; `nix flake check --no-build` passes
-
-## Comments
-
-Implemented 2026-08-22; verified by `nix flake check --no-build` (checks bite-tested red/green). See jj commits on this branch.

@@ -73,7 +73,7 @@ Hardening targets **network attackers** and **secret leakage** only (ADR `docs/a
 
 ### Multi-Device Setup (ThinkPad ↔ Desktop via Syncthing)
 **Synching:** Documents, Code, Config folders  
-**Pairing module:** `modules/syncthing/pairing.nix` owns the shared folder set, GUI loopback binding, and user/group/dataDir plumbing behind a single `syncthingPairing.peer` option; each host file declares only its peer (name + id). A flake check asserts both hosts' folder maps are identical.
+**Pairing module:** `modules/syncthing/pairing.nix` owns the shared folder set, GUI loopback binding, and user/group/dataDir plumbing behind a single `syncthingPairing.peer` option; each host file declares only its peer (name + id). A flake check asserts both hosts' folder maps are identical. (A future merge may move the peer ids into the mesh topology declaration.)
 **Folders synced between devices:**
 - **Documents**: `/home/hyjing/Documents` (syncthing folder "default" on both)
 - **Code**: `/home/hyjing/Code` (folder "ajz7t-ucwpu")

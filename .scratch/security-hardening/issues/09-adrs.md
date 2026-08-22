@@ -8,7 +8,3 @@
 
 - [x] ADR for the public repository history recreation
 - [x] ADR for the threat model scope (network attackers + secret leakage only)
-
-## Comments
-
-Implemented 2026-08-22; verified by `nix flake check --no-build` (checks bite-tested red/green). See jj commits on this branch.
