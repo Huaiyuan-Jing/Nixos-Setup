@@ -1,0 +1,188 @@
+# AGENTS.md - NixOS Configuration Guide
+
+## Project Overview
+NixOS configuration for two machines (ThinkPad laptop + Desktop PC) using flake-based modular structure with automatic Syncthing sync between devices.
+
+**Username:** `hyjing`  
+**Window Manager:** niri (KDL config files)  
+**VCS:** jujutsu (`jj`) — commit with `jj commit`, move the bookmark with `jj bookmark move master --to @-`; do not use plain `git commit`.
+
+---
+
+## Directory Structure
+```
+Nixos-Setup/
+├── flake.nix                    # Main flake (thinkpad + desktop hosts, auto-registered checks)
+├── flake.lock                   # Locked dependencies
+├── checks/                      # One assertion file per security area, auto-registered by the flake
+├── scripts/security-wizard.sh   # Interactive wizard for human-only security steps
+├── hosts/                       # Machine-specific configs
+│   ├── thinkpad/                # Laptop configuration
+│   │   ├── default.nix          # ThinkPad NixOS options
+│   │   └── home.nix             # User home-manager config (imports common)
+│   └── desktop/                 # Desktop PC configuration
+│       ├── default.nix          # Desktop NixOS options
+│       ├── home.nix             # User home-manager config (imports common)
+│       └── hardware-configuration.nix  # Auto-generated UUIDs/fs
+├── modules/                     # Shared configurations
+│   ├── system/common.nix        # Core OS settings (locale, firewall, sysctls, users)
+│   ├── system/apps.nix          # System-wide app installations
+│   ├── kernel/kernel.nix        # Kernel policy: self-built NATIVE cachyos-lto (both hosts)
+│   ├── kernel/structured-config.nix # Minimal structured config (MODULES/RUST), see kernel.nix
+│   ├── ssh/ssh.nix              # sshd: pubkey-only, tailnet-only
+│   ├── home/common.nix          # Default home-manager user config
+│   └── [service]/               # Per-service modules
+│       ├── fish/fish.nix        # Fish shell settings
+│       ├── niri/niri.nix        # Window manager (KDL configs)
+│       ├── gpg/gpg.nix          # GPG key management
+│       └── ...                  # Other service modules
+└── .gitignore                   # Excludes sensitive files (*.password.txt, *private.asc, layout.kdl)
+```
+
+---
+
+## Security Posture
+
+### Threat model
+Hardening targets **network attackers** and **secret leakage** only (ADR `docs/adr/0003-threat-model-scope.md`). Physical theft (LUKS + SecureBoot) is already covered; malicious-local-code defenses (trusted-users removal, kernel lockdown) are deliberately out of scope.
+
+### Network exposure
+- **Firewall** (`modules/system/common.nix`): explicit allowlist — TCP 22000 + UDP 22000/21027/41641 globally (Syncthing, tailscale), ports **22 and 11434 only on `tailscale0`**. No trusted interfaces beyond loopback. Changing this trips `checks/03-firewall-sysctl.nix`.
+- **sshd**: pubkey-only, root login disabled, tailnet-only (`modules/ssh/ssh.nix`, `openFirewall = false`); the user's key is read from `~/.ssh/id_ed25519.pub` at activation.
+- **Ollama** (desktop): bound to the desktop's tailnet IP `100.87.13.45:11434`, `OLLAMA_ORIGINS` restricted to the local Open-WebUI origins. ThinkPad has no Ollama.
+- **Open-WebUI**: loopback-only on both hosts; ThinkPad points at the desktop's tailnet IP, desktop at loopback.
+- **Syncthing GUI**: `127.0.0.1:8384` on both hosts; strong password stored in pass (`pass show syncthing/gui-password`). Reach it remotely via SSH port-forward.
+- **Steam ports closed** on both hosts. **Sysctl baseline** in `common.nix` (kptr_restrict, dmesg_restrict, SYN cookies, redirect/source-route hardening, strict kernel-level rp_filter on physical interfaces — the nftables check stays "loose" so tailscale keeps working — unprivileged BPF disabled).
+
+### Secrets
+- **pass**: one store per machine, encrypted to the shared PGP identity keypair (`~/.password-store`). Interactive secrets (e.g., Syncthing GUI password) live here.
+- **No secrets in the repo, ever**: the public history already had to be recreated once (ADR `docs/adr/0002-public-repo-recreation.md`). If a system-level secret ever becomes necessary again, re-introduce sops-nix then — it was removed with aerc (the only managed secret) to keep the setup minimal.
+
+### Boot & disk
+**Disk encryption (LUKS):** Both devices use LUKS device mapping  
+**Boot loader:** lanzaboote with SecureBoot via sbctl (`/var/lib/sbctl`)
+
+---
+
+## Key Features & Configuration
+
+### Multi-Device Setup (ThinkPad ↔ Desktop via Syncthing)
+**Synching:** Documents, Code, Config folders  
+**Folders synced between devices:**
+- **Documents**: `/home/hyjing/Documents` (syncthing folder "default" on both)
+- **Code**: `/home/hyjing/Code` (folder "ajz7t-ucwpu")
+- **Config**: `/home/hyjing/Config`  (folder "skyop-3ukkc")
+- **CalibreLib**: `/home/hyjing/CalibreLib`  (library "wkcpg-nj4tv")
+
+**Note:** `modules/niri/niri/cfg/layout.kdl` is gitignored because it's synced between devices via syncthing and is machine-specific. Modify on the host you want to take effect.
+
+### Machine-Specific Configurations
+**ThinkPad (laptop):**
+- UEFI boot with lanzaboote + SecureBoot, initrd systemd
+- Power management: upower, power-profiles-daemon, powertop
+- Intel graphics
+- No ollama/ROCm (GPU-dependent)
+
+**Desktop (PC/Ryzen 9900X):**
+- UEFI boot with lanzaboote + SecureBoot  
+- AMD kernel modules (`kvm-amd`) + CPU microcode updates
+- **Ollama**: ROCm, tailnet-IP bound (see Security Posture), flash attention on, `q4_0` KV cache type, one parallel slot, 4 CPUs
+- **Honkai Star Rail game launcher**: available but disabled by default
+
+### Kernel Policy
+Both machines share one kernel module (`modules/kernel/kernel.nix`) that rebuilds `linuxPackages_cachyos-lto` through chaotic-nyx's `cachyOverride` with `_processor_opt = "NATIVE"` (`-march=native`): each host compiles its own kernel locally, tuned for its own CPU (Zen 5 + AVX-512 on desktop, Alder Lake on ThinkPad). ThinLTO, `-O3`, BORE + sched_ext are kept; CPU mitigations untouched; `DEBUG_INFO_BTF` stays on for scx/BPF. See `CONTEXT.md` and `docs/adr/0001-kernel-optimization-policy.md`.
+
+---
+
+## Build Commands
+```bash
+# Build and switch to a specific configuration
+nixos-rebuild switch --flake .#hostName  # e.g., thinkpad or desktop
+
+# Security check seam (evaluates both hosts, no builds):
+nix flake check --no-build
+
+# Update dependencies (lock file)
+nix flake update                   # updates all inputs
+```
+
+### Kernel deployment (self-built NATIVE kernels)```bash
+# Fast checks before a multi-hour build (on either machine):
+nix eval .#nixosConfigurations.<host>.config.boot.kernelPackages.kernel.passthru.cachyConfig.mArch   # must print "NATIVE"
+nix flake check --no-build         # evaluates both hosts + all security checks
+
+# Build + boot (run on the TARGET machine only — march=native is machine-specific):
+nixos-rebuild boot --flake .#thinkpad && reboot
+
+# Runtime verify after boot:
+xz -dc /proc/config.gz | grep CONFIG_X86_NATIVE_CPU   # must print CONFIG_X86_NATIVE_CPU=y
+```
+
+## Important Variables & Paths
+
+**Niri (synchronized across devices):**  
+- `NIRI_CONFIG_HOME` → `/home/hyjing/Config/niri/cfg` (autostart, keybinds, layout, display, etc.)
+- Window management layout: `/modules/niri/niri/cfg/layout.kdl` (gitignored due to sync)
+
+**GPG:**  
+- Identity keypair: one shared PGP identity (`lucien@posteo.com`), primary key on the ThinkPad, subkeys exported to the desktop via the Config sync folder
+- Revocation certificate: `~/.gnupg/openpgp-revocs.d/`
+
+**sops age keys:** removed with sops-nix — re-introduce with sops-nix if a system secret appears  
+**pass store:** `~/.password-store` per host  
+
+**Security wizard:** `scripts/security-wizard.sh` — run for credential rotation, runtime verification probes, GUI password setup, and Codeberg repo recreation.
+
+---
+
+## Limitations & Things to Be Aware Of ⚠️
+1. **Syncthing config is unsynchronized**: Each machine has its own Syncthing config directory (`hyjing/syncthing_config/`) — GUI settings (credentials, folder paths) are not shared automatically  
+2. **Syncthing GUI is loopback-only**: use `ssh -L 8384:127.0.0.1:8384 <host>` from the other machine
+3. **Niri layout is device-specific** (`layout.kdl` gitignored): sync happens but the file doesn't — this is by design since layouts differ between screens
+4. **Ollama only on desktop**, reachable solely via the tailnet (`100.87.13.45:11434`); ThinkPad's Open-WebUI depends on tailscale being up
+5. **Honkai Star Rail launcher** is available in flake output but not enabled by default — opt-in in `home.nix`
+6. **Kernels are self-built (NATIVE)**: uncached, machine-specific binaries — each host must compile its own config, never build the desktop config on the ThinkPad (see Kernel Policy above)
+7. **mDNS/avahi (UDP 5353) is still open**: enabled by an upstream module (GNOME/CUPS stack), deliberately left in place; the firewall check pins the current allowlist so any future auto-opened port trips CI
+8. **jj is the VCS**: commit with `jj commit`, then `jj bookmark move master --to @-`; plain git commits desync the working copy
+
+---
+
+## Conventions & Recommendations
+- **New modules go under `modules/[service]/[name].nix`**: Use existing patterns (see `modules/system/common.nix`, `modules/ssh/ssh.nix`)  
+- **Home config for individual users goes in `home.nix` files**, then add service imports if needed. The common home config (`modules/home/common.nix`) is the default; override by adding to host-specific home.nix  
+- **Machine-specific options go only in that machine's default.nix** (e.g., Ollama only on desktop)
+- **Synced settings are managed outside of git**: e.g., Syncthing credentials and Niri layout.kdl don't live in this repository  
+- **Test flake changes locally before switching configs** with `nix flake check --no-build` — security assertions live in `checks/`, one file per area, auto-registered by `flake.nix` (add a file, no flake edit needed)
+- **Secrets**: no secrets in the repo, ever — interactive ones go in `pass`; if a system-level secret is needed, re-introduce sops-nix (see Security Posture)
+
+---
+
+## External Dependencies
+The flake pulls from these sources (check `flake.nix` for URLs):
+- **Chaotic-CX**: Nixpkgs overlay  
+- **Noctalia V5 cachix**  
+- **Lanzaboote**: SecureBoot shim (via nix-community)  
+- **Helium Browser**  
+- **AAGL GTK Launcher** (An Anime Game Launcher) — anime game launcher with GTK GUI
+- **llmit**: Personal CLI tool (hosted on Codeberg: `HYJING/llmit`)  
+- **bypy-nix**: BaiduNetdisk client (`Huaiyuan-Jing/bypy-nix`)  
+
+---
+
+_This file is auto-maintained. Update when significant structural changes are made._
+
+---
+
+## Agent skills
+
+### Issue tracker
+
+Issues live as markdown files under `.scratch/<feature-slug>/` in this repo (local-markdown tracker). See `docs/agents/issue-tracker.md`.
+
+### Triage labels
+
+Default canonical labels (`needs-triage`, `needs-info`, `ready-for-agent`, `ready-for-human`, `wontfix`) used as-is. See `docs/agents/triage-labels.md`.
+
+### Domain docs
+
+Single-context: one `CONTEXT.md` + `docs/adr/` at the repo root. See `docs/agents/domain.md`.

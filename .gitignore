@@ -1,0 +1,10 @@
+# .gitignore
+*-password.txt
+*.p12
+*_private.asc
+.aider*
+/.jj/
+/result
+/result-*
+/.direnv/
+/modules/niri/niri/cfg/layout.kdl

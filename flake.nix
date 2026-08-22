@@ -1,0 +1,120 @@
+# flake.nix
+{
+  nixConfig = {
+    extra-substituters = [
+      "https://noctalia.cachix.org"
+      "https://nyx-cache.chaotic.cx/"
+    ];
+    extra-trusted-public-keys = [
+      "noctalia.cachix.org-1:pCOR47nnMEo5thcxNDtzWpOxNFQsBRglJzxWPp3dkU4="
+      "nyx-cache.chaotic.cx:dJxTrgMC3V3cFfyIiBQDQorG6k1LsqurH/srpMSq7qk="
+    ];
+  };
+  inputs = {
+    nixpkgs.url = "github:nixos/nixpkgs/nixos-unstable";
+    chaotic.url = "github:chaotic-cx/nyx/nyxpkgs-unstable";
+    lanzaboote = {
+      url = "github:nix-community/lanzaboote/master";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
+    helium = {
+      url = "github:schembriaiden/helium-browser-nix-flake";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
+    home-manager = {
+      url = "github:nix-community/home-manager";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
+    aagl = {
+      # an-anime-game-launcher
+      url = "github:ezKEa/aagl-gtk-on-nix";
+      inputs.nixpkgs.follows = "nixpkgs";
+      inputs.rust-overlay.follows = "rust-overlay";
+    };
+    rust-overlay = {
+      url = "github:oxalica/rust-overlay";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
+    # My llmit tool
+    llmit = {
+      url = "git+https://codeberg.org/HYJING/llmit.git";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
+    bypy-nix = {
+      url = "github:Huaiyuan-Jing/bypy-nix";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
+    # Noctalia V5
+    noctalia = {
+      url = "github:noctalia-dev/noctalia/cachix";
+    };
+    superfile = {
+      url = "github:yorukot/superfile";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
+    opencode = {
+      url = "github:anomalyco/opencode";
+    };
+  };
+  outputs = {
+    self,
+    nixpkgs,
+    lanzaboote,
+    home-manager,
+    ...
+  } @ inputs: {
+    nixosConfigurations = {
+      thinkpad = nixpkgs.lib.nixosSystem {
+        specialArgs = {inherit inputs;};
+        modules = [
+          inputs.chaotic.nixosModules.default
+          lanzaboote.nixosModules.lanzaboote
+          ./modules/system/common.nix
+          ./hosts/thinkpad/default.nix
+
+          home-manager.nixosModules.home-manager
+          {
+            home-manager.useGlobalPkgs = true;
+            home-manager.useUserPackages = true;
+            home-manager.extraSpecialArgs = {inherit inputs;};
+            home-manager.users.hyjing = import ./hosts/thinkpad/home.nix;
+            home-manager.backupFileExtension = "bak";
+          }
+        ];
+      };
+
+      desktop = nixpkgs.lib.nixosSystem {
+        specialArgs = {inherit inputs;};
+        modules = [
+          inputs.chaotic.nixosModules.default
+          lanzaboote.nixosModules.lanzaboote
+          ./modules/system/common.nix
+          ./hosts/desktop/default.nix
+          home-manager.nixosModules.home-manager
+          {
+            home-manager.useGlobalPkgs = true;
+            home-manager.useUserPackages = true;
+            home-manager.extraSpecialArgs = {inherit inputs;};
+            home-manager.users.hyjing = import ./hosts/desktop/home.nix;
+            home-manager.backupFileExtension = "bak";
+          }
+        ];
+      };
+    };
+    checks = let
+      checkFiles = builtins.filter (n: n != "lib.nix" && builtins.match ".*\\.nix" n != null) (builtins.attrNames (builtins.readDir ./checks));
+      mkCheck = name: import (./checks + "/${name}") {
+        lib = nixpkgs.lib;
+        pkgs = nixpkgs.legacyPackages.x86_64-linux;
+        thinkpad = self.nixosConfigurations.thinkpad;
+        desktop = self.nixosConfigurations.desktop;
+      };
+    in
+      nixpkgs.lib.genAttrs ["x86_64-linux"] (system:
+        builtins.listToAttrs (map (n: {
+            name = builtins.replaceStrings [".nix"] [""] n;
+            value = mkCheck n;
+          })
+          checkFiles));
+  };
+}

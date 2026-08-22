@@ -1,0 +1,41 @@
+# NixOS Setup
+
+NixOS configuration for two machines (ThinkPad laptop and desktop PC), flake-based and modular, with a shared kernel policy and Syncthing-synced user data.
+
+## Language
+
+**Kernel optimization policy**:
+The rule that every machine runs a kernel compiled for the highest instruction-set level its own CPU supports, while keeping security mitigations enabled.
+_Avoid_: optimized kernel, max kernel
+
+**March target**:
+The CPU generation a kernel binary is compiled for — from generic, to a specific CPU family, to the exact build machine.
+_Avoid_: optimization level, CPU target
+
+**cachyOverride**:
+The upstream package hook used to rebuild the cachyos kernel with different build settings.
+_Avoid_: kernel override
+
+**Self-built kernel**:
+A kernel compiled on the machine that runs it; each machine gets binaries tuned for its own CPU.
+_Avoid_: custom kernel, local kernel
+
+**Cached kernel**:
+A kernel fetched from a shared binary cache; tuning is generic and capped at the newest cached variant.
+_Avoid_: prebuilt kernel
+
+**Threat model**:
+The attackers and leak scenarios the configuration defends against — scoped to network attackers and secret leakage.
+_Avoid_: security posture, risk assessment
+
+**Secret leakage**:
+Credentials or private keys becoming readable by unintended parties, for example through public git history or unencrypted sync.
+_Avoid_: data breach, credential exposure
+
+**Tailnet-only service**:
+A service reachable exclusively through Tailscale, with no listener or firewall exception on physical network interfaces.
+_Avoid_: tailnet service, VPN-only service
+
+**Identity keypair**:
+The single PGP keypair that represents the user's mail identity, shared across both hosts.
+_Avoid_: personal GPG key, per-host key
