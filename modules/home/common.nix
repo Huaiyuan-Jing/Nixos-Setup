@@ -242,5 +242,8 @@ in {
     };
   };
   programs.home-manager.enable = true;
-  programs.password-store.enable = true;
+  programs.password-store = {
+    enable = true;
+    settings = {};
+  };
 }

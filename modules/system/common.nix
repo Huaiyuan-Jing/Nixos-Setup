@@ -101,7 +101,6 @@
     description = "HuaiYuan Jing";
     extraGroups = ["networkmanager" "wheel" "video" "audio"];
     shell = pkgs.fish;
-    openssh.authorizedKeys.keyFiles = ["/home/hyjing/.ssh/id_ed25519.pub"];
   };
 
   # programs.firefox.enable = true;

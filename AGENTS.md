@@ -48,7 +48,7 @@ Hardening targets **network attackers** and **secret leakage** only (ADR `docs/a
 
 ### Network exposure
 - **Firewall** (`modules/system/common.nix`): explicit allowlist — TCP 22000 + UDP 22000/21027/41641 globally (Syncthing, tailscale), ports **22 and 11434 only on `tailscale0`**. No trusted interfaces beyond loopback. Changing this trips `checks/03-firewall-sysctl.nix`.
-- **sshd**: pubkey-only, root login disabled, tailnet-only (`modules/ssh/ssh.nix`, `openFirewall = false`); the user's key is read from `~/.ssh/id_ed25519.pub` at activation.
+- **sshd**: pubkey-only, root login disabled, tailnet-only (`modules/ssh/ssh.nix`, `openFirewall = false`); authorized keys are read at runtime from `~/.ssh/authorized_keys` (populate it on each host before switching).
 - **Ollama** (desktop): bound to the desktop's tailnet IP `100.87.13.45:11434`, `OLLAMA_ORIGINS` restricted to the local Open-WebUI origins. ThinkPad has no Ollama.
 - **Open-WebUI**: loopback-only on both hosts; ThinkPad points at the desktop's tailnet IP, desktop at loopback.
 - **Syncthing GUI**: `127.0.0.1:8384` on both hosts; strong password stored in pass (`pass show syncthing/gui-password`). Reach it remotely via SSH port-forward.
