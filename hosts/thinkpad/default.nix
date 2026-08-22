@@ -4,7 +4,7 @@
   lib,
   ...
 }: let
-  topology = import ../../modules/mesh/topology.nix;
+  mesh = import ../../modules/mesh/mesh.nix;
 in {
   imports = [./hardware-configuration.nix ../../modules/syncthing/pairing.nix];
 
@@ -16,12 +16,7 @@ in {
   services.power-profiles-daemon.enable = true;
   powerManagement.powertop.enable = true;
 
-  services.open-webui.environment.OLLAMA_BASE_URL = "http://${topology.desktopTailnetIP}:${toString topology.ports.ollama}";
-
-  syncthingPairing.peer = {
-    name = "Desktop";
-    id = "FBQMLJC-3TOWQ4Z-NJWZG6P-RKPZ6NY-FFYCHR6-UOJXBYT-GSOVQMX-TGHBWAU";
-  };
+  services.open-webui.environment.OLLAMA_BASE_URL = "http://${mesh.hosts.desktop.tailnetIP}:${toString mesh.ports.ollama}";
 
   hardware.graphics = {
     enable = true;

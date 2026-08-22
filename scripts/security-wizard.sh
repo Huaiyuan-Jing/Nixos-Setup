@@ -186,10 +186,10 @@ finish() {
 
 TOTAL_STAGES=9
 
-# Pairing facts shared with the Nix modules (modules/mesh/topology.json).
+# Pairing facts shared with the Nix modules (modules/mesh/mesh.json).
 # Read once here so probe stages reference the declaration, not hard-coded values.
-TOPO_FILE="$(cd "$(dirname "$0")/.." && pwd)/modules/mesh/topology.json"
-eval "$(python3 -c "import json;d=json.load(open('$TOPO_FILE'));print('DESKTOP_IP=%s' % d['desktopTailnetIP']);[print('P_%s=%s' % (k,v)) for k,v in d['ports'].items()]")"
+MESH_FILE="$(cd "$(dirname "$0")/.." && pwd)/modules/mesh/mesh.json"
+eval "$(python3 -c "import json;d=json.load(open('$MESH_FILE'));print(\"MESH_HOSTS='%s'\" % ' '.join(d['hosts'].keys()));[print('P_%s=%s' % (k,v)) for k,v in d['ports'].items()]")"
 
 banner "NixOS security hardening: credential rotation + repo recreation"
 
@@ -245,31 +245,31 @@ step "Copy that .rev file somewhere offline (USB stick, second drive, printed)."
 step "This is the only way to kill the identity if the primary key is ever lost."
 pause "Stored safely? Press Enter."
 
-# ── Stage 6: switch both hosts ────────────────────────────────────────────
-stage "NixOS: switch both hosts to the hardened config"
+# ── Stage 6: switch all hosts ──────────────────────────────────────────────
+stage "NixOS: switch every host to the hardened config"
 say "This deploys the firewall allowlist, sshd, and the rest."
 warn "NATIVE kernel builds are long (ThinkPad ~1-3h). Build each host on itself only."
 step "First, on EACH host, populate the authorized keys (sshd is pubkey-only):"
 note "cat ~/.ssh/id_ed25519.pub >> ~/.ssh/authorized_keys"
-note "also append the OTHER host's public key so you can ssh between them"
-step "On thinkpad:"
-note "sudo nixos-rebuild boot --flake .#thinkpad && sudo reboot"
-step "On desktop:"
-note "sudo nixos-rebuild boot --flake .#desktop && sudo reboot"
-pause "Both hosts switched and rebooted? Press Enter."
+note "also append every OTHER host's public key so you can ssh between them"
+for h in $MESH_HOSTS; do
+  step "On $h:"
+  note "sudo nixos-rebuild boot --flake .#$h && sudo reboot"
+done
+pause "All hosts switched and rebooted? Press Enter."
 
 # ── Stage 7: runtime verification ─────────────────────────────────────────
 stage "Verify the running systems"
 say "Confirm the real state matches the declared config on EACH host."
 step "Listeners:"
-note "ss -tlnp | grep -E ':(${P_ssh}|${P_syncthingGui}|${P_openwebui})'   # desktop also shows ${P_ollama} on ${DESKTOP_IP}"
+note "ss -tlnp | grep -E ':(${P_ssh}|${P_syncthingGui}|${P_openwebui})'   # the host running ollama additionally shows ${P_ollama} on its declared tailnet IP"
 step "Expect: ${P_syncthingGui} and ${P_openwebui} on 127.0.0.1 only; ${P_ssh} bound but only tailscale0 allows it."
 step "Firewall ruleset matches the allowlist:"
 note "sudo nft list ruleset | grep -E '${P_ssh}|${P_ollama}|${P_syncthingData}'"
 step "Sysctl spot checks:"
 note "sysctl net.ipv4.tcp_syncookies kernel.kptr_restrict   # expect 1 and 2"
 step "SSH between hosts over the tailnet:"
-note "ssh hyjing@\$(tailscale ip -4 desktop)   # from the thinkpad"
+note "ssh hyjing@\$(tailscale ip -4 <other host>)   # from any host"
 step "ThinkPad Open-WebUI chats with the desktop GPU: open http://localhost:${P_openwebui} and send a prompt."
 if confirm "All runtime probes passed?"; then
   say "Excellent. If something failed, fix it before continuing."

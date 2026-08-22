@@ -1,8 +1,8 @@
 {
   lib,
   pkgs,
-  thinkpad,
-  desktop,
+  hosts,
+  ...
 }: let
   c = import ./lib.nix {inherit lib pkgs;};
   baseline = {
@@ -21,7 +21,7 @@
     "net.ipv6.conf.default.accept_redirects" = 0;
     "net.ipv4.icmp_echo_ignore_broadcasts" = 1;
   };
-  assertHost = host: name: ts0: let
+  assertHost = host: name: let
     fw = host.config.networking.firewall;
     sys = host.config.boot.kernel.sysctl;
     exp = host.config.securityExposure;
@@ -34,14 +34,11 @@
     "${name}: firewall allowlist mismatch"
     && lib.assertMsg (contains exp.tcpPorts fw.allowedTCPPorts && contains exp.udpPorts fw.allowedUDPPorts)
     "${name}: firewall config diverged from the declared exposure table"
-    && lib.assertMsg (sorted fw.interfaces.tailscale0.allowedTCPPorts == sorted ts0 && contains exp.tailnetTCPPorts fw.interfaces.tailscale0.allowedTCPPorts)
-    "${name}: tailscale0 ports mismatch"
+    && lib.assertMsg (sorted fw.interfaces.tailscale0.allowedTCPPorts == sorted exp.tailnetTCPPorts)
+    "${name}: tailscale0 ports diverged from the declared exposure table"
     && lib.assertMsg sysctlOk "${name}: sysctl baseline mismatch"
     && lib.assertMsg (exp.sysctl == baseline) "${name}: declared sysctl baseline diverged from the pinned baseline"
     && lib.assertMsg (!steam.remotePlay.openFirewall && !steam.dedicatedServer.openFirewall && !steam.localNetworkGameTransfers.openFirewall)
     "${name}: steam ports still open";
 in
-  c.runCheck "03-firewall-sysctl" (
-    lib.assertMsg (assertHost thinkpad "thinkpad" [22]) "thinkpad firewall check failed"
-    && lib.assertMsg (assertHost desktop "desktop" [22 11434]) "desktop firewall check failed"
-  )
+  c.mkHostCheck "03-firewall-sysctl" assertHost (lib.attrValues hosts)

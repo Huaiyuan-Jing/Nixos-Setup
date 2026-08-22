@@ -1,8 +1,8 @@
 {
   lib,
   pkgs,
-  thinkpad,
-  desktop,
+  hosts,
+  ...
 }: let
   c = import ./lib.nix {inherit lib pkgs;};
   assertHost = host: name: let
@@ -19,4 +19,4 @@
     && lib.assertMsg (source != null && sourceName == wrapperName)
     "${name}: niri source is not the out-of-store wrapper for the declared path (eval seam is weak by design: untracked files like layout.kdl are not observable)";
 in
-  c.mkHostCheck "10-niri" assertHost [thinkpad desktop]
+  c.mkHostCheck "10-niri" assertHost (lib.attrValues hosts)

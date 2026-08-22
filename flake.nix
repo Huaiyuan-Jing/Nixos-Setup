@@ -102,26 +102,27 @@
           ];
       };
   in {
-    nixosConfigurations = {
-      thinkpad = mkHost {
-        hostName = "thinkpad";
-        extraModules = [./hosts/thinkpad/default.nix];
-        home = import ./hosts/thinkpad/home.nix;
+    nixosConfigurations = let
+      mesh = import ./modules/mesh/mesh.nix;
+      mkHostConfig = hostName: mkHost {
+        inherit hostName;
+        extraModules = [(./hosts + "/${hostName}/default.nix")];
+        home = import (./hosts + "/${hostName}/home.nix");
       };
-
-      desktop = mkHost {
-        hostName = "desktop";
-        extraModules = [./hosts/desktop/default.nix];
-        home = import ./hosts/desktop/home.nix;
-      };
-    };
+    in
+      builtins.listToAttrs (map (hostName: {
+          name = hostName;
+          value = mkHostConfig hostName;
+        })
+        (builtins.attrNames mesh.hosts));
     checks = let
+      mesh = import ./modules/mesh/mesh.nix;
       checkFiles = builtins.filter (n: n != "lib.nix" && builtins.match ".*\\.nix" n != null) (builtins.attrNames (builtins.readDir ./checks));
       mkCheck = name: import (./checks + "/${name}") {
         lib = nixpkgs.lib;
         pkgs = nixpkgs.legacyPackages.x86_64-linux;
-        thinkpad = self.nixosConfigurations.thinkpad;
-        desktop = self.nixosConfigurations.desktop;
+        hosts = self.nixosConfigurations;
+        inherit mesh;
       };
     in
       nixpkgs.lib.genAttrs ["x86_64-linux"] (system:

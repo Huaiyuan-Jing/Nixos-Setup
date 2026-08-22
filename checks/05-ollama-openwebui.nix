@@ -1,29 +1,38 @@
 {
   lib,
   pkgs,
-  thinkpad,
-  desktop,
+  hosts,
+  mesh,
 }: let
   c = import ./lib.nix {inherit lib pkgs;};
-  topology = import ../modules/mesh/topology.nix;
-  desktopIP = topology.desktopTailnetIP;
-  ollamaPort = topology.ports.ollama;
-  owuiPort = topology.ports.openwebui;
+  ollamaPort = mesh.ports.ollama;
+  owuiPort = mesh.ports.openwebui;
   origins = "http://localhost:${toString owuiPort},http://127.0.0.1:${toString owuiPort}";
-  owShared = host: name:
+  hostList = lib.attrValues hosts;
+  ollamaHosts = builtins.filter (h: h.config.services.ollama.enable) hostList;
+  ollamaHostName = if ollamaHosts == [] then null else (lib.head ollamaHosts).config.networking.hostName;
+  owShared = host: let
+    name = host.config.networking.hostName;
+  in
     lib.assertMsg (host.config.services.open-webui.host == "127.0.0.1") "${name}: open-webui not bound to loopback"
-    && lib.assertMsg (host.config.services.open-webui.port == owuiPort) "${name}: open-webui port diverged from the declared topology";
-  desktopOk =
-    lib.assertMsg desktop.config.services.ollama.enable "desktop: ollama not enabled"
-    && lib.assertMsg (desktop.config.services.ollama.host == desktopIP) "desktop: ollama not bound to the declared tailnet IP"
-    && lib.assertMsg (desktop.config.services.ollama.environmentVariables.OLLAMA_ORIGINS == origins) "desktop: OLLAMA_ORIGINS too wide"
-    && lib.assertMsg (desktop.config.services.open-webui.environment.OLLAMA_BASE_URL == "http://127.0.0.1:${toString ollamaPort}") "desktop: open-webui base URL not loopback";
-  thinkpadOk =
-    lib.assertMsg (!thinkpad.config.services.ollama.enable) "thinkpad: ollama should not be enabled"
-    && lib.assertMsg (thinkpad.config.services.open-webui.environment.OLLAMA_BASE_URL == "http://${desktopIP}:${toString ollamaPort}") "thinkpad: open-webui base URL should point at the declared desktop tailnet IP";
-  ok = lib.assertMsg (owShared thinkpad "thinkpad") "thinkpad open-webui check failed"
-    && lib.assertMsg (owShared desktop "desktop") "desktop open-webui check failed"
-    && lib.assertMsg desktopOk "desktop ollama check failed"
-    && lib.assertMsg thinkpadOk "thinkpad ollama check failed";
+    && lib.assertMsg (host.config.services.open-webui.port == owuiPort) "${name}: open-webui port diverged from the declared mesh ports";
+  ollamaOk = host: let
+    name = host.config.networking.hostName;
+  in
+    lib.assertMsg (host.config.services.ollama.host == mesh.hosts.${name}.tailnetIP) "${name}: ollama not bound to the declaring host's tailnet IP"
+    && lib.assertMsg (host.config.services.ollama.environmentVariables.OLLAMA_ORIGINS == origins) "${name}: OLLAMA_ORIGINS too wide"
+    && lib.assertMsg (host.config.services.open-webui.environment.OLLAMA_BASE_URL == "http://127.0.0.1:${toString ollamaPort}")
+    "${name}: open-webui base URL not loopback on the ollama host";
+  consumerOk = host: let
+    name = host.config.networking.hostName;
+  in
+    if host.config.services.ollama.enable then true
+    else
+      lib.assertMsg (ollamaHostName != null && host.config.services.open-webui.environment.OLLAMA_BASE_URL == "http://${mesh.hosts.${ollamaHostName}.tailnetIP}:${toString ollamaPort}")
+      "${name}: open-webui base URL should point at the ollama host's tailnet IP";
+  ok = builtins.all owShared hostList
+    && builtins.all ollamaOk ollamaHosts
+    && builtins.all consumerOk hostList
+    && lib.assertMsg (builtins.length ollamaHosts <= 1) "more than one host runs ollama";
 in
   c.runCheck "05-ollama-openwebui" ok

@@ -1,8 +1,8 @@
 {
   lib,
   pkgs,
-  thinkpad,
-  desktop,
+  hosts,
+  ...
 }: let
   c = import ./lib.nix {inherit lib pkgs;};
   assertHost = host: name: let
@@ -15,4 +15,4 @@
     && lib.assertMsg (ssh.settings.PermitRootLogin == "no") "${name}: root login not disabled"
     && lib.assertMsg (ssh.settings.AuthorizedKeysFile == "/home/hyjing/.ssh/authorized_keys") "${name}: authorized keys file not set";
 in
-  c.mkHostCheck "04-sshd" assertHost [thinkpad desktop]
+  c.mkHostCheck "04-sshd" assertHost (lib.attrValues hosts)

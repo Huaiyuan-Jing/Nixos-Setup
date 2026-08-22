@@ -1,5 +1,5 @@
 {pkgs, ...}: let
-  topology = import ../mesh/topology.nix;
+  mesh = import ../mesh/mesh.nix;
 in {
   programs.niri.enable = true;
   programs.xwayland.enable = true;
@@ -34,7 +34,7 @@ in {
   services.open-webui = {
     enable = true;
     host = "127.0.0.1";
-    port = topology.ports.openwebui;
+    port = mesh.ports.openwebui;
   };
   services.snapper = {
     snapshotInterval = "hourly";

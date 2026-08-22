@@ -16,6 +16,8 @@ Nixos-Setup/
 ├── flake.lock                   # Locked dependencies
 ├── checks/                      # One assertion file per security area, auto-registered by the flake
 ├── scripts/security-wizard.sh   # Interactive wizard for human-only security steps
+├── scripts/onboard-bootstrap.sh # One-shot entry: curl this on a fresh NixOS install to join a host
+├── scripts/onboard-host.sh      # Registers the machine as a host (runs from the checkout)
 ├── hosts/                       # Machine-specific configs
 │   ├── thinkpad/                # Laptop configuration
 │   │   ├── default.nix          # ThinkPad NixOS options
@@ -31,7 +33,7 @@ Nixos-Setup/
 │   ├── kernel/kernel.nix        # Kernel policy: self-built NATIVE cachyos-lto (both hosts)
 │   ├── kernel/structured-config.nix # Minimal structured config (MODULES/RUST), see kernel.nix
 │   ├── ssh/ssh.nix              # sshd: pubkey-only, tailnet-only
-│   ├── mesh/topology.json       # Pairing facts: desktop tailnet IP + service ports, shared with the wizard
+│   ├── mesh/mesh.json           # Mesh declaration: per-host tailnet IPs + Syncthing ids + service ports
 │   ├── home/common.nix          # Default home-manager user config
 │   └── [service]/               # Per-service modules
 │       ├── fish/fish.nix        # Fish shell settings
@@ -54,7 +56,7 @@ Hardening targets **network attackers** and **secret leakage** only (ADR `docs/a
 ### Network exposure
 - **Firewall** (`modules/system/security/exposure.nix`): the exposure table declares the explicit allowlist — TCP 22000 + UDP 22000/21027/41641 globally (Syncthing, tailscale), ports **22 and 11434 only on `tailscale0`**. No trusted interfaces beyond loopback. The firewall/sysctl config consumes the table; changing it trips `checks/03-firewall-sysctl.nix`, which compares computed config against the declared table plus a pinned allowlist.
 - **sshd**: pubkey-only, root login disabled, tailnet-only (`modules/ssh/ssh.nix`, `openFirewall = false`); authorized keys are read at runtime from `~/.ssh/authorized_keys` (populate it on each host before switching).
-- **Ollama** (desktop): bound to the desktop's tailnet IP `100.87.13.45:11434` (declared in `modules/mesh/topology.json`), `OLLAMA_ORIGINS` restricted to the local Open-WebUI origins. ThinkPad has no Ollama.
+- **Ollama** (desktop): bound to the desktop's tailnet IP `100.87.13.45:11434` (declared in `modules/mesh/mesh.json`), `OLLAMA_ORIGINS` restricted to the local Open-WebUI origins. ThinkPad has no Ollama.
 - **Open-WebUI**: loopback-only on both hosts; ThinkPad points at the desktop's tailnet IP, desktop at loopback.
 - **Syncthing GUI**: `127.0.0.1:8384` on both hosts; strong password stored in pass (`pass show syncthing/gui-password`). Reach it remotely via SSH port-forward.
 - **Steam ports closed** on both hosts. **Sysctl baseline** in `modules/system/security/exposure.nix` (kptr_restrict, dmesg_restrict, SYN cookies, redirect/source-route hardening, strict kernel-level rp_filter on physical interfaces — the nftables check stays "loose" so tailscale keeps working — unprivileged BPF disabled).
@@ -73,7 +75,7 @@ Hardening targets **network attackers** and **secret leakage** only (ADR `docs/a
 
 ### Multi-Device Setup (ThinkPad ↔ Desktop via Syncthing)
 **Synching:** Documents, Code, Config folders  
-**Pairing module:** `modules/syncthing/pairing.nix` owns the shared folder set, GUI loopback binding, and user/group/dataDir plumbing behind a single `syncthingPairing.peer` option; each host file declares only its peer (name + id). A flake check asserts both hosts' folder maps are identical. (A future merge may move the peer ids into the mesh topology declaration.)
+**Pairing module:** `modules/syncthing/pairing.nix` owns the shared folder set, GUI loopback binding, and user/group/dataDir plumbing. Peers are derived from the mesh declaration: every other registered host is a peer. A flake check asserts all hosts' folder maps are identical and each device set matches the mesh.
 **Folders synced between devices:**
 - **Documents**: `/home/hyjing/Documents` (syncthing folder "default" on both)
 - **Code**: `/home/hyjing/Code` (folder "ajz7t-ucwpu")
@@ -81,6 +83,15 @@ Hardening targets **network attackers** and **secret leakage** only (ADR `docs/a
 - **CalibreLib**: `/home/hyjing/CalibreLib`  (library "wkcpg-nj4tv")
 
 **Note:** `modules/niri/niri/cfg/layout.kdl` is gitignored because it's synced between devices via syncthing and is machine-specific. Modify on the host you want to take effect.
+
+### New Host Onboarding
+Bought a new computer? Install NixOS on it the usual way (LUKS + UEFI, user `hyjing`), then run the one-shot bootstrap on it:
+
+```bash
+curl -fsSL https://codeberg.org/HYJING/Nixos-Setup/raw/branch/master/scripts/onboard-bootstrap.sh | bash
+```
+
+It generates an SSH key (paste it into Codeberg when asked), clones the repo, then hands off to `scripts/onboard-host.sh`, which registers the machine as a host: hostname → hardware-config → SecureBoot enrollment → tailscale login (captures the tailnet IP) → Syncthing device id → mesh entry in `modules/mesh/mesh.json` → host files → jj commit + push → `nixos-rebuild boot` → reboot. Existing hosts pick up the new mesh entry on their next switch (see the checklist the wizard prints). After the first boot, run `scripts/security-wizard.sh` for secrets (pass, PGP, GUI passwords, key ring). Both scripts are idempotent — re-run after a reboot and they continue from saved state (`~/.local/state/nixos-onboard-*.env`).
 
 ### Machine-Specific Configurations
 **ThinkPad (laptop):**
@@ -142,7 +153,7 @@ xz -dc /proc/config.gz | grep CONFIG_X86_NATIVE_CPU   # must print CONFIG_X86_NA
 ---
 
 ## Limitations & Things to Be Aware Of ⚠️
-1. **Syncthing runtime config is per-machine**: Each machine has its own Syncthing config directory (`hyjing/syncthing_config/`) — GUI credentials and runtime folder settings are not shared automatically. The Nix-side pairing (folders, peer, GUI loopback) is declared once in the pairing module; only the peer differs per host.  
+1. **Syncthing runtime config is per-machine**: Each machine has its own Syncthing config directory (`hyjing/syncthing_config/`) — GUI credentials and runtime folder settings are not shared automatically. The Nix-side pairing (folders, GUI loopback) is declared once in the pairing module; peers derive from the mesh declaration.  
 2. **Syncthing GUI is loopback-only**: use `ssh -L 8384:127.0.0.1:8384 <host>` from the other machine
 3. **Niri layout is device-specific** (`layout.kdl` gitignored): sync happens but the file doesn't — this is by design since layouts differ between screens
 4. **Ollama only on desktop**, reachable solely via the tailnet (`100.87.13.45:11434`); ThinkPad's Open-WebUI depends on tailscale being up

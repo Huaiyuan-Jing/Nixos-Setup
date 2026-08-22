@@ -4,6 +4,22 @@ NixOS configuration for two machines (ThinkPad laptop and desktop PC), flake-bas
 
 ## Language
 
+**Host**:
+A machine registered in the setup, with its own declared configuration in the flake.
+_Avoid_: machine, device, node
+
+**Machine**:
+A physical computer before it is registered; becomes a host once onboarded.
+_Avoid_: device, unit
+
+**Onboarding**:
+The process of registering a new machine as a host, driven by a script running on the freshly installed machine.
+_Avoid_: provisioning, setup
+
+**Mesh declaration**:
+The single declaration of per-host identity facts — tailnet IP and Syncthing device id — and shared service ports, consumed by every host.
+_Avoid_: topology file, topology.json
+
 **Kernel optimization policy**:
 The rule that every machine runs a kernel compiled for the highest instruction-set level its own CPU supports, while keeping security mitigations enabled.
 _Avoid_: optimized kernel, max kernel

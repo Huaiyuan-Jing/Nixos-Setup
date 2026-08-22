@@ -1,11 +1,10 @@
 {
   lib,
   pkgs,
-  thinkpad,
-  desktop,
+  hosts,
+  ...
 }: let
   c = import ./lib.nix {inherit lib pkgs;};
-  ok = lib.assertMsg (thinkpad.config.networking.hostName == "thinkpad") "smoke: thinkpad hostName mismatch"
-    && lib.assertMsg (desktop.config.networking.hostName == "desktop") "smoke: desktop hostName mismatch";
+  ok = builtins.all (name: hosts.${name}.config.networking.hostName == name) (builtins.attrNames hosts);
 in
   c.runCheck "00-smoke" ok
