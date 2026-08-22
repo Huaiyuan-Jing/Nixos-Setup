@@ -6,13 +6,6 @@
 }: {
   imports = [./hardware-configuration.nix ../../modules/syncthing/pairing.nix];
 
-  boot.loader.efi.canTouchEfiVariables = true;
-  boot.loader.systemd-boot.enable = lib.mkForce false;
-  boot.lanzaboote = {
-    enable = true;
-    pkiBundle = "/var/lib/sbctl";
-    configurationLimit = 10;
-  };
   boot.initrd.systemd.enable = true;
 
   boot.initrd.luks.devices."luks-cdefac71-2d33-44c5-be1a-add61b405b38".device = "/dev/disk/by-uuid/cdefac71-2d33-44c5-be1a-add61b405b38";
