@@ -120,9 +120,9 @@ xz -dc /proc/config.gz | grep CONFIG_X86_NATIVE_CPU   # must print CONFIG_X86_NA
 
 ## Important Variables & Paths
 
-**Niri (synchronized across devices):**  
-- `NIRI_CONFIG_HOME` → `/home/hyjing/Config/niri/cfg` (autostart, keybinds, layout, display, etc.)
-- Window management layout: `/modules/niri/niri/cfg/layout.kdl` (gitignored due to sync)
+**Niri:**  
+- `~/.config/niri` is a runtime symlink to the repo's `modules/niri/niri/` (out-of-store link, not a store copy — so the gitignored `layout.kdl` is included)
+- Window management layout: `modules/niri/niri/cfg/layout.kdl` (gitignored because it's machine-specific and synced via Syncthing)
 
 **GPG:**  
 - Identity keypair: one shared PGP identity (`lucien@posteo.com`), primary key on the ThinkPad, subkeys exported to the desktop via the Config sync folder
