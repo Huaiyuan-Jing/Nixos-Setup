@@ -46,5 +46,5 @@
     };
   };
   services.open-webui.environment.OLLAMA_BASE_URL = "http://127.0.0.1:11434";
-  networking.firewall.interfaces.tailscale0.allowedTCPPorts = [11434];
+  securityExposure.tailnetTCPPorts = [22 11434];
 }

@@ -4,7 +4,7 @@
   pkgs,
   ...
 }: {
-  imports = [./apps.nix ../kernel/kernel.nix ../ssh/ssh.nix];
+  imports = [./apps.nix ./security/exposure.nix ../kernel/kernel.nix ../ssh/ssh.nix];
 
   time.timeZone = "America/Chicago";
   i18n.defaultLocale = "en_US.UTF-8";
@@ -32,24 +32,6 @@
     enable = true;
     # scheduler = "scx_rusty";
   };
-  boot.kernel.sysctl = {
-    "net.core.default_qdisc" = "fq";
-    "net.ipv4.tcp_congestion_control" = "bbr";
-    "kernel.kptr_restrict" = 2;
-    "kernel.dmesg_restrict" = 1;
-    "kernel.unprivileged_bpf_disabled" = 1;
-    "net.ipv4.tcp_syncookies" = 1;
-    "net.ipv4.conf.default.rp_filter" = 1;
-    "net.ipv4.conf.all.accept_redirects" = 0;
-    "net.ipv4.conf.default.accept_redirects" = 0;
-    "net.ipv4.conf.all.send_redirects" = 0;
-    "net.ipv4.conf.default.send_redirects" = 0;
-    "net.ipv4.conf.all.accept_source_route" = 0;
-    "net.ipv4.conf.default.accept_source_route" = 0;
-    "net.ipv6.conf.all.accept_redirects" = 0;
-    "net.ipv6.conf.default.accept_redirects" = 0;
-    "net.ipv4.icmp_echo_ignore_broadcasts" = 1;
-  };
 
   # zram + zswap
   zramSwap.enable = true;
@@ -67,11 +49,8 @@
   networking.nftables.enable = true;
   networking.firewall = {
     enable = true;
-    allowedTCPPorts = [22000];
-    allowedUDPPorts = [config.services.tailscale.port 22000 21027];
     checkReversePath = "loose";
     allowPing = true;
-    interfaces.tailscale0.allowedTCPPorts = [22];
   };
   networking.networkmanager.unmanaged = ["tailscale0"];
   systemd.services.tailscaled.serviceConfig.Environment = ["TS_DEBUG_FIREWALL_MODE=nftables"];
