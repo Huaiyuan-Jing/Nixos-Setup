@@ -35,6 +35,7 @@ Nixos-Setup/
 │       ├── fish/fish.nix        # Fish shell settings
 │       ├── niri/niri.nix        # Window manager (KDL configs)
 │       ├── gpg/gpg.nix          # GPG key management
+│       ├── syncthing/pairing.nix # Pairing: folders/GUI/ports behind one peer option
 │       └── ...                  # Other service modules
 └── .gitignore                   # Excludes sensitive files (*.password.txt, *private.asc, layout.kdl)
 ```
@@ -68,6 +69,7 @@ Hardening targets **network attackers** and **secret leakage** only (ADR `docs/a
 
 ### Multi-Device Setup (ThinkPad ↔ Desktop via Syncthing)
 **Synching:** Documents, Code, Config folders  
+**Pairing module:** `modules/syncthing/pairing.nix` owns the shared folder set, GUI loopback binding, and user/group/dataDir plumbing behind a single `syncthingPairing.peer` option; each host file declares only its peer (name + id). A flake check asserts both hosts' folder maps are identical.
 **Folders synced between devices:**
 - **Documents**: `/home/hyjing/Documents` (syncthing folder "default" on both)
 - **Code**: `/home/hyjing/Code` (folder "ajz7t-ucwpu")
@@ -136,7 +138,7 @@ xz -dc /proc/config.gz | grep CONFIG_X86_NATIVE_CPU   # must print CONFIG_X86_NA
 ---
 
 ## Limitations & Things to Be Aware Of ⚠️
-1. **Syncthing config is unsynchronized**: Each machine has its own Syncthing config directory (`hyjing/syncthing_config/`) — GUI settings (credentials, folder paths) are not shared automatically  
+1. **Syncthing runtime config is per-machine**: Each machine has its own Syncthing config directory (`hyjing/syncthing_config/`) — GUI credentials and runtime folder settings are not shared automatically. The Nix-side pairing (folders, peer, GUI loopback) is declared once in the pairing module; only the peer differs per host.  
 2. **Syncthing GUI is loopback-only**: use `ssh -L 8384:127.0.0.1:8384 <host>` from the other machine
 3. **Niri layout is device-specific** (`layout.kdl` gitignored): sync happens but the file doesn't — this is by design since layouts differ between screens
 4. **Ollama only on desktop**, reachable solely via the tailnet (`100.87.13.45:11434`); ThinkPad's Open-WebUI depends on tailscale being up
