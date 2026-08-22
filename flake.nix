@@ -87,7 +87,7 @@
               home-manager.users.hyjing = home;
               home-manager.backupFileExtension = "bak";
             }
-            {
+            ({
               lib,
               ...
             }: {
@@ -98,7 +98,7 @@
                 pkiBundle = "/var/lib/sbctl";
                 configurationLimit = 10;
               };
-            }
+            })
           ];
       };
   in {
