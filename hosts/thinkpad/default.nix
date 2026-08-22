@@ -3,7 +3,9 @@
   pkgs,
   lib,
   ...
-}: {
+}: let
+  topology = import ../../modules/mesh/topology.nix;
+in {
   imports = [./hardware-configuration.nix ../../modules/syncthing/pairing.nix];
 
   boot.initrd.systemd.enable = true;
@@ -14,7 +16,7 @@
   services.power-profiles-daemon.enable = true;
   powerManagement.powertop.enable = true;
 
-  services.open-webui.environment.OLLAMA_BASE_URL = "http://100.87.13.45:11434";
+  services.open-webui.environment.OLLAMA_BASE_URL = "http://${topology.desktopTailnetIP}:${toString topology.ports.ollama}";
 
   syncthingPairing.peer = {
     name = "Desktop";

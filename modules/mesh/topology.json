@@ -1,0 +1,9 @@
+{
+  "desktopTailnetIP": "100.87.13.45",
+  "ports": {
+    "ssh": 22,
+    "ollama": 11434,
+    "openwebui": 8080,
+    "syncthingGui": 8384
+  }
+}

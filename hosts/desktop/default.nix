@@ -6,7 +6,9 @@
   pkgs,
   inputs,
   ...
-}: {
+}: let
+  topology = import ../../modules/mesh/topology.nix;
+in {
   imports = [
     # Include the results of the hardware scan.
     ./hardware-configuration.nix
@@ -28,15 +30,15 @@
   services.ollama = {
     enable = true;
     package = pkgs.ollama-rocm;
-    host = "100.87.13.45";
+    host = topology.desktopTailnetIP;
     environmentVariables = {
       OLLAMA_FLASH_ATTENTION = "1";
       OLLAMA_KV_CACHE_TYPE = "q4_0";
       OLLAMA_NUM_PARALLEL = "1";
-      OLLAMA_ORIGINS = "http://localhost:8080,http://127.0.0.1:8080";
+      OLLAMA_ORIGINS = "http://localhost:${toString topology.ports.openwebui},http://127.0.0.1:${toString topology.ports.openwebui}";
       OLLAMA_NUM_CPU = "4";
     };
   };
-  services.open-webui.environment.OLLAMA_BASE_URL = "http://127.0.0.1:11434";
-  securityExposure.tailnetTCPPorts = [22 11434];
+  services.open-webui.environment.OLLAMA_BASE_URL = "http://127.0.0.1:${toString topology.ports.ollama}";
+  securityExposure.tailnetTCPPorts = [topology.ports.ssh topology.ports.ollama];
 }

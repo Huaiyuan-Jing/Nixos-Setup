@@ -186,6 +186,11 @@ finish() {
 
 TOTAL_STAGES=9
 
+# Pairing facts shared with the Nix modules (modules/mesh/topology.json).
+# Read once here so probe stages reference the declaration, not hard-coded values.
+TOPO_FILE="$(cd "$(dirname "$0")/.." && pwd)/modules/mesh/topology.json"
+eval "$(python3 -c "import json;d=json.load(open('$TOPO_FILE'));print('DESKTOP_IP=%s' % d['desktopTailnetIP']);[print('P_%s=%s' % (k,v)) for k,v in d['ports'].items()]")"
+
 banner "NixOS security hardening: credential rotation + repo recreation"
 
 # ── Stage 1: Posteo password ──────────────────────────────────────────────
@@ -257,10 +262,10 @@ pause "Both hosts switched and rebooted? Press Enter."
 stage "Verify the running systems"
 say "Confirm the real state matches the declared config on EACH host."
 step "Listeners:"
-note "ss -tlnp | grep -E ':(22|8384|8080)'   # desktop also shows 11434 on 100.87.13.45"
-step "Expect: 8384 and 8080 on 127.0.0.1 only; 22 bound but only tailscale0 allows it."
+note "ss -tlnp | grep -E ':(${P_ssh}|${P_syncthingGui}|${P_openwebui})'   # desktop also shows ${P_ollama} on ${DESKTOP_IP}"
+step "Expect: ${P_syncthingGui} and ${P_openwebui} on 127.0.0.1 only; ${P_ssh} bound but only tailscale0 allows it."
 step "Firewall ruleset matches the allowlist:"
-note "sudo nft list ruleset | grep -E '22|11434|22000'"
+note "sudo nft list ruleset | grep -E '${P_ssh}|${P_ollama}|22000'"
 step "Sysctl spot checks:"
 note "sysctl net.ipv4.tcp_syncookies kernel.kptr_restrict   # expect 1 and 2"
 step "SSH between hosts over the tailnet:"
