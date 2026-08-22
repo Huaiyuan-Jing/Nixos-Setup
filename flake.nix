@@ -62,43 +62,45 @@
     lanzaboote,
     home-manager,
     ...
-  } @ inputs: {
-    nixosConfigurations = {
-      thinkpad = nixpkgs.lib.nixosSystem {
+  } @ inputs: let
+    mkHost = {
+      hostName,
+      extraModules ? [],
+      home,
+    }:
+      nixpkgs.lib.nixosSystem {
         specialArgs = {inherit inputs;};
-        modules = [
-          inputs.chaotic.nixosModules.default
-          lanzaboote.nixosModules.lanzaboote
-          ./modules/system/common.nix
-          ./hosts/thinkpad/default.nix
-
-          home-manager.nixosModules.home-manager
-          {
-            home-manager.useGlobalPkgs = true;
-            home-manager.useUserPackages = true;
-            home-manager.extraSpecialArgs = {inherit inputs;};
-            home-manager.users.hyjing = import ./hosts/thinkpad/home.nix;
-            home-manager.backupFileExtension = "bak";
-          }
-        ];
+        modules =
+          [
+            inputs.chaotic.nixosModules.default
+            lanzaboote.nixosModules.lanzaboote
+            ./modules/system/common.nix
+          ]
+          ++ extraModules
+          ++ [
+            home-manager.nixosModules.home-manager
+            {
+              networking.hostName = hostName;
+              home-manager.useGlobalPkgs = true;
+              home-manager.useUserPackages = true;
+              home-manager.extraSpecialArgs = {inherit inputs;};
+              home-manager.users.hyjing = home;
+              home-manager.backupFileExtension = "bak";
+            }
+          ];
+      };
+  in {
+    nixosConfigurations = {
+      thinkpad = mkHost {
+        hostName = "thinkpad";
+        extraModules = [./hosts/thinkpad/default.nix];
+        home = import ./hosts/thinkpad/home.nix;
       };
 
-      desktop = nixpkgs.lib.nixosSystem {
-        specialArgs = {inherit inputs;};
-        modules = [
-          inputs.chaotic.nixosModules.default
-          lanzaboote.nixosModules.lanzaboote
-          ./modules/system/common.nix
-          ./hosts/desktop/default.nix
-          home-manager.nixosModules.home-manager
-          {
-            home-manager.useGlobalPkgs = true;
-            home-manager.useUserPackages = true;
-            home-manager.extraSpecialArgs = {inherit inputs;};
-            home-manager.users.hyjing = import ./hosts/desktop/home.nix;
-            home-manager.backupFileExtension = "bak";
-          }
-        ];
+      desktop = mkHost {
+        hostName = "desktop";
+        extraModules = [./hosts/desktop/default.nix];
+        home = import ./hosts/desktop/home.nix;
       };
     };
     checks = let

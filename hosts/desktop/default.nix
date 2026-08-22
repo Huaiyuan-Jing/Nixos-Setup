@@ -14,9 +14,7 @@
     ../../modules/syncthing/pairing.nix
   ];
 
-  networking.hostName = "desktop";
-  boot.loader.systemd-boot.enable = lib.mkForce false;
-  boot.loader.efi.canTouchEfiVariables = true;
+  boot.loader.systemd-boot.enable = lib.mkForce false;  boot.loader.efi.canTouchEfiVariables = true;
   boot.lanzaboote = {
     enable = true;
     pkiBundle = "/var/lib/sbctl";

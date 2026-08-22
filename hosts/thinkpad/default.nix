@@ -6,7 +6,6 @@
 }: {
   imports = [./hardware-configuration.nix ../../modules/syncthing/pairing.nix];
 
-  networking.hostName = "thinkpad";
   boot.loader.efi.canTouchEfiVariables = true;
   boot.loader.systemd-boot.enable = lib.mkForce false;
   boot.lanzaboote = {
