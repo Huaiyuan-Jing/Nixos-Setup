@@ -25,8 +25,9 @@ Nixos-Setup/
 │       ├── home.nix             # User home-manager config (imports common)
 │       └── hardware-configuration.nix  # Auto-generated UUIDs/fs
 ├── modules/                     # Shared configurations
-│   ├── system/common.nix        # Core OS settings (locale, firewall, sysctls, users)
+│   ├── system/common.nix        # Core OS settings (locale, users, services)
 │   ├── system/apps.nix          # System-wide app installations
+│   ├── system/security/exposure.nix # Threat-model surface: firewall allowlist + sysctl baseline, declared once
 │   ├── kernel/kernel.nix        # Kernel policy: self-built NATIVE cachyos-lto (both hosts)
 │   ├── kernel/structured-config.nix # Minimal structured config (MODULES/RUST), see kernel.nix
 │   ├── ssh/ssh.nix              # sshd: pubkey-only, tailnet-only
@@ -48,12 +49,12 @@ Nixos-Setup/
 Hardening targets **network attackers** and **secret leakage** only (ADR `docs/adr/0003-threat-model-scope.md`). Physical theft (LUKS + SecureBoot) is already covered; malicious-local-code defenses (trusted-users removal, kernel lockdown) are deliberately out of scope.
 
 ### Network exposure
-- **Firewall** (`modules/system/common.nix`): explicit allowlist — TCP 22000 + UDP 22000/21027/41641 globally (Syncthing, tailscale), ports **22 and 11434 only on `tailscale0`**. No trusted interfaces beyond loopback. Changing this trips `checks/03-firewall-sysctl.nix`.
+- **Firewall** (`modules/system/security/exposure.nix`): the exposure table declares the explicit allowlist — TCP 22000 + UDP 22000/21027/41641 globally (Syncthing, tailscale), ports **22 and 11434 only on `tailscale0`**. No trusted interfaces beyond loopback. The firewall/sysctl config consumes the table; changing it trips `checks/03-firewall-sysctl.nix`, which compares computed config against the declared table plus a pinned allowlist.
 - **sshd**: pubkey-only, root login disabled, tailnet-only (`modules/ssh/ssh.nix`, `openFirewall = false`); authorized keys are read at runtime from `~/.ssh/authorized_keys` (populate it on each host before switching).
 - **Ollama** (desktop): bound to the desktop's tailnet IP `100.87.13.45:11434`, `OLLAMA_ORIGINS` restricted to the local Open-WebUI origins. ThinkPad has no Ollama.
 - **Open-WebUI**: loopback-only on both hosts; ThinkPad points at the desktop's tailnet IP, desktop at loopback.
 - **Syncthing GUI**: `127.0.0.1:8384` on both hosts; strong password stored in pass (`pass show syncthing/gui-password`). Reach it remotely via SSH port-forward.
-- **Steam ports closed** on both hosts. **Sysctl baseline** in `common.nix` (kptr_restrict, dmesg_restrict, SYN cookies, redirect/source-route hardening, strict kernel-level rp_filter on physical interfaces — the nftables check stays "loose" so tailscale keeps working — unprivileged BPF disabled).
+- **Steam ports closed** on both hosts. **Sysctl baseline** in `modules/system/security/exposure.nix` (kptr_restrict, dmesg_restrict, SYN cookies, redirect/source-route hardening, strict kernel-level rp_filter on physical interfaces — the nftables check stays "loose" so tailscale keeps working — unprivileged BPF disabled).
 
 ### Secrets
 - **pass**: one store per machine, encrypted to the shared PGP identity keypair (`~/.password-store`). Interactive secrets (e.g., Syncthing GUI password) live here.
