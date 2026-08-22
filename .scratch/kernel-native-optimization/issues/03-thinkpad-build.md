@@ -19,3 +19,7 @@ Done: toplevel `/nix/store/kkk0iki...-nixos-system-thinkpad` built successfully.
 ## Comments
 
 First build attempt (empty structured config) failed at the initrd modules-closure step: nixpkgs `buildLinux` derives the kernel's `modules` output from the structured config (`isModular = config.isYes "MODULES"`), so an empty config produced a kernel without `lib/modules` → "Can not derive a closure of kernel modules because no modules were provided." Fixed by switching the committed structured config to a minimal `{CONFIG_MODULES="y"; CONFIG_RUST="y";}` set that matches the generated configfile; kernel outputs are now `["out" "dev" "modules"]`. The kernel compile itself succeeded in the first attempt.
+
+## Comments
+
+Implemented 2026-08-22; verified by `nix flake check --no-build` (checks bite-tested red/green). See jj commits on this branch.

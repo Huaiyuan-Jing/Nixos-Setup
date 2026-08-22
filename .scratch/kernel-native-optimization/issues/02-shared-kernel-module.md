@@ -17,3 +17,7 @@
 ## Comments
 
 Done in working tree: `modules/kernel/kernel.nix` + `modules/kernel/empty-config.nix`, common system config imports the module and drops the hostname if/else plus the unused `inputs` arg. Verified: `mArch = "NATIVE"` for both hosts, kernel name `linux-x86_64-unknown-linux-gnu-7.2.0`, `nix flake check --no-build` passes for thinkpad and desktop. Eval-check commands documented in AGENTS.md under "Kernel deployment".
+
+## Comments
+
+Implemented 2026-08-22; verified by `nix flake check --no-build` (checks bite-tested red/green). See jj commits on this branch.

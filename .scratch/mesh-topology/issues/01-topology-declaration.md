@@ -9,3 +9,7 @@
 - [ ] Data file declares the desktop tailnet IP and the four service port numbers
 - [ ] Shape is readable by both Nix evaluation and the wizard script (key-value or JSON)
 - [ ] No config behavior changed by this ticket alone; checks still green
+
+## Comments
+
+Implemented 2026-08-22; verified by `nix flake check --no-build` (checks bite-tested red/green). See jj commits on this branch.

@@ -11,3 +11,7 @@
 - [ ] The four folders, ids, paths, ignorePerms, GUI loopback address, and openDefaultPorts behavior are unchanged
 - [ ] No secrets added; GUI password remains in pass
 - [ ] `nix flake check --no-build` passes for both hosts
+
+## Comments
+
+Implemented 2026-08-22; verified by `nix flake check --no-build` (checks bite-tested red/green). See jj commits on this branch.

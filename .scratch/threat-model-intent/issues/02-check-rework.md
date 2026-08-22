@@ -11,3 +11,7 @@
 - [ ] Allowlist pin kept: ports outside the table still fail the check
 - [ ] Per-host tailnet bindings still asserted per host
 - [ ] `nix flake check --no-build` passes for both hosts
+
+## Comments
+
+Implemented 2026-08-22; verified by `nix flake check --no-build` (checks bite-tested red/green). See jj commits on this branch.

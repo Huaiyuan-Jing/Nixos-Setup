@@ -11,3 +11,7 @@
 - [x] Steam Remote Play, dedicated server, and LAN-transfer port openings removed
 - [x] Hardening sysctls set (kptr_restrict, dmesg_restrict, SYN cookies, redirect hardening, strict reverse-path filtering on physical interfaces, unprivileged BPF disabled)
 - [x] Check file asserts firewall + sysctl options for both hosts; `nix flake check --no-build` passes
+
+## Comments
+
+Implemented 2026-08-22; verified by `nix flake check --no-build` (checks bite-tested red/green). See jj commits on this branch.

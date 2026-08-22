@@ -10,3 +10,7 @@
 - [x] Rotation steps covered: Posteo password + app password, Gmail app-password revocation, old PGP key revocation
 - [x] Identity keypair generation step included, with revocation certificate storage
 - [x] No secret material is written to any path inside the repository
+
+## Comments
+
+Implemented 2026-08-22; verified by `nix flake check --no-build` (checks bite-tested red/green). See jj commits on this branch.

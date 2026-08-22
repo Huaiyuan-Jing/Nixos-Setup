@@ -11,3 +11,7 @@
 - [ ] Tailnet firewall entry for Ollama reads the declared facts
 - [ ] Computed bindings unchanged on both hosts; existing Ollama/Open-WebUI check green
 - [ ] `nix flake check --no-build` passes for both hosts
+
+## Comments
+
+Implemented 2026-08-22; verified by `nix flake check --no-build` (checks bite-tested red/green). See jj commits on this branch.

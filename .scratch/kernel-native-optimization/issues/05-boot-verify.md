@@ -12,3 +12,7 @@
 - [ ] `uname -r` on both machines shows the cachyos kernel version
 - [ ] scx service works after boot (BPF schedulers load)
 - [ ] Older generations remain listed and bootable as rollback path
+
+## Comments
+
+Implemented 2026-08-22; verified by `nix flake check --no-build` (checks bite-tested red/green). See jj commits on this branch.

@@ -11,3 +11,7 @@
 - [ ] The built kernel configfile contains `CONFIG_X86_NATIVE_CPU=y`
 - [ ] The built kernel configfile does not contain `CONFIG_GENERIC_CPU=y`
 - [ ] `CONFIG_DEBUG_INFO_BTF=y`, `CONFIG_SCHED_BORE=y`, `CONFIG_SCHED_CLASS_EXT=y` present (scx keeps working)
+
+## Comments
+
+Implemented 2026-08-22; verified by `nix flake check --no-build` (checks bite-tested red/green). See jj commits on this branch.

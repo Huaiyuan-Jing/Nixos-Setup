@@ -10,3 +10,7 @@
 - [x] Open-WebUI binds to 127.0.0.1 on both hosts
 - [x] Per-host OLLAMA_BASE_URL: desktop loopback, ThinkPad desktop tailnet IP
 - [x] Check file asserts Ollama + Open-WebUI options for both hosts; `nix flake check --no-build` passes
+
+## Comments
+
+Implemented 2026-08-22; verified by `nix flake check --no-build` (checks bite-tested red/green). See jj commits on this branch.

@@ -11,3 +11,7 @@
 - [ ] Common home module imports the new module and no longer contains the idle config
 - [ ] Evaluated home-manager configuration of both hosts unchanged
 - [ ] `nix flake check --no-build` passes for both hosts
+
+## Comments
+
+Implemented 2026-08-22; verified by `nix flake check --no-build` (checks bite-tested red/green). See jj commits on this branch.

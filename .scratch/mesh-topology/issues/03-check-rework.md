@@ -9,3 +9,7 @@
 - [ ] Check reads expectations from the topology declaration, not hand-typed values
 - [ ] Strict bind assertions kept (Ollama tailnet-only, Open-WebUI loopback-only, ThinkPad → desktop)
 - [ ] `nix flake check --no-build` passes for both hosts
+
+## Comments
+
+Implemented 2026-08-22; verified by `nix flake check --no-build` (checks bite-tested red/green). See jj commits on this branch.

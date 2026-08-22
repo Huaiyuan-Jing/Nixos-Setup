@@ -11,3 +11,7 @@
 - [ ] Home-manager wiring declared once, identical settings as today
 - [ ] Existing checks all stay green for both hosts (`nix flake check --no-build`)
 - [ ] Check auto-registration untouched
+
+## Comments
+
+Implemented 2026-08-22; verified by `nix flake check --no-build` (checks bite-tested red/green). See jj commits on this branch.

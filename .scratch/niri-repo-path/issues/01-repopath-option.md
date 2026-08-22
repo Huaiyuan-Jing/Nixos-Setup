@@ -10,3 +10,7 @@
 - [ ] Out-of-store symlink implementation unchanged
 - [ ] No host file needs editing for current behavior
 - [ ] `nix flake check --no-build` passes for both hosts
+
+## Comments
+
+Implemented 2026-08-22; verified by `nix flake check --no-build` (checks bite-tested red/green). See jj commits on this branch.

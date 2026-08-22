@@ -10,3 +10,7 @@
 - [ ] Check asserts the source equals the declared repo path
 - [ ] Limitation (untracked files invisible at eval) recorded in the check and the repo guide
 - [ ] `nix flake check --no-build` passes for both hosts
+
+## Comments
+
+Implemented 2026-08-22; verified by `nix flake check --no-build` (checks bite-tested red/green). See jj commits on this branch.

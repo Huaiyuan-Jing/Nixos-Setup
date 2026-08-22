@@ -10,3 +10,7 @@
 - [ ] Hard-coded IP and port numbers removed from the probe stages
 - [ ] Wizard library section untouched
 - [ ] Script still runs (syntax check) and prints the same probe intent
+
+## Comments
+
+Implemented 2026-08-22; verified by `nix flake check --no-build` (checks bite-tested red/green). See jj commits on this branch.

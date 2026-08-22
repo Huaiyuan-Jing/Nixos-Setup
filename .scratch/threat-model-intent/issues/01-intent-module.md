@@ -11,3 +11,7 @@
 - [ ] Sysctl configuration consumes the baseline from the table
 - [ ] Computed settings on both hosts are unchanged: existing firewall/sysctl check still green
 - [ ] Threat-model scope untouched: no new hardening, avahi exception still pinned
+
+## Comments
+
+Implemented 2026-08-22; verified by `nix flake check --no-build` (checks bite-tested red/green). See jj commits on this branch.

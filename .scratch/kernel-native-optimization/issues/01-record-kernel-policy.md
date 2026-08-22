@@ -13,3 +13,7 @@
 ## Comments
 
 Done in working tree: `CONTEXT.md` glossary (five terms; "cached kernel" added as the antonym of "self-built kernel") and `docs/adr/0001-kernel-optimization-policy.md` with `status: accepted` frontmatter. Definitions kept free of implementation details per review feedback.
+
+## Comments
+
+Implemented 2026-08-22; verified by `nix flake check --no-build` (checks bite-tested red/green). See jj commits on this branch.

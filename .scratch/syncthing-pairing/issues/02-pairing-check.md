@@ -11,3 +11,7 @@
 - [ ] Check asserts the GUI loopback binding on both hosts (absorbing the old GUI check)
 - [ ] The absorbed Syncthing GUI check no longer exists as a separate check
 - [ ] `nix flake check --no-build` passes for both hosts
+
+## Comments
+
+Implemented 2026-08-22; verified by `nix flake check --no-build` (checks bite-tested red/green). See jj commits on this branch.

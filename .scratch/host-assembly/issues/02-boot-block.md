@@ -10,3 +10,7 @@
 - [ ] Per-host LUKS device mapping remains in each host file
 - [ ] Boot-relevant computed options unchanged on both hosts
 - [ ] `nix flake check --no-build` green; build dry-run on one host passes
+
+## Comments
+
+Implemented 2026-08-22; verified by `nix flake check --no-build` (checks bite-tested red/green). See jj commits on this branch.

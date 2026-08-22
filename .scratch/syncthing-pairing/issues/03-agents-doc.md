@@ -9,3 +9,7 @@
 - [ ] Pairing module documented as the single home of folders, GUI loopback, and peer ids
 - [ ] Stale text about the previous per-host declaration removed
 - [ ] Runtime-config limitation (unsynchronized GUI credentials/config dir) stays accurate
+
+## Comments
+
+Implemented 2026-08-22; verified by `nix flake check --no-build` (checks bite-tested red/green). See jj commits on this branch.

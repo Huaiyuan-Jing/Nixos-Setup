@@ -16,3 +16,7 @@
 ## Comments
 
 Reopened after review: the user no longer uses aerc. The aerc modules, the encrypted secret, the sops-nix scaffolding (flake input, sops config, .sops.yaml), the sops wizard stages, and check 08 were all removed. `pass` remains the only secret store. Re-open sops-nix only if a system-level secret reappears.
+
+## Comments
+
+Implemented 2026-08-22; verified by `nix flake check --no-build` (checks bite-tested red/green). See jj commits on this branch.

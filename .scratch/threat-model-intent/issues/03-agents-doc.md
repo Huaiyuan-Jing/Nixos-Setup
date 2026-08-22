@@ -9,3 +9,7 @@
 - [ ] Network-exposure documentation points at the intent module
 - [ ] Firewall check description matches the declared-table comparison
 - [ ] No stale claims about hand-maintained expected values remain
+
+## Comments
+
+Implemented 2026-08-22; verified by `nix flake check --no-build` (checks bite-tested red/green). See jj commits on this branch.
