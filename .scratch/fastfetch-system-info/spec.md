@@ -36,7 +36,7 @@ All three lines come from the single shared config shipped to both hosts, so beh
 ## Implementation Decisions
 
 - The OS line renders kernel name, kernel release, and kernel arch from the os module's kernel fields (in fastfetch 2.67 the release is available as the kernel-release argument; the config previously used an older placeholder mapping that printed the distro id). The distro id is dropped.
-- Public IP uses the publicip module defaults: IPv4 only, location from the built-in ip-api.com response (city, country). It makes one network request per banner run; the module handles failures gracefully by omitting the line.
+- Public IP uses the publicip module defaults: IPv4 only, location from the built-in ipinfo.io response (city, country). It makes one network request per banner run; the module handles failures gracefully by omitting the line.
 - OS life has no native module; fastfetch's custom module cannot run shell commands (that is the separate command module). The line is a command module running: read the root filesystem birth time via `stat` (birth field, falling back to modification time when the filesystem reports none — xfs and btrfs both expose birth time), compute elapsed days by epoch-subtracting from now, and print `N days (YYYY-MM-DD)`. Depends only on coreutils (stat, date), always present.
 - All three lines live in the single shared fastfetch config shipped to both hosts through home-manager, so one config change covers every host.
 - Placement: Public IP directly under Local IP; OS life directly under Uptime; the OS line stays in its existing position.

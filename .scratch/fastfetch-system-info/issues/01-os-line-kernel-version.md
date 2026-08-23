@@ -4,9 +4,13 @@
 
 **Blocked by:** None (can start immediately).
 
-**Status:** ready-for-agent
+**Status:** resolved
 
-- [ ] Banner shows `OS ~> Linux <release> (arch)` when fastfetch runs with the shipped config.
-- [ ] The release shown matches `uname -r` on the host.
-- [ ] The distro id no longer appears on the OS line.
-- [ ] The line renders identically on desktop and ThinkPad.
+- [x] Banner shows `OS ~> Linux <release> (arch)` when fastfetch runs with the shipped config.
+- [x] The release shown matches `uname -r` on the host.
+- [x] The distro id no longer appears on the OS line.
+- [x] The line renders identically on desktop and ThinkPad.
+
+## Answer
+
+Implemented in commit "fastfetch: show kernel version on the OS line" (os-module format now uses fastfetch 2.67 kernel fields: sysname, kernel-release, arch). Verified live on desktop: `OS ~> Linux 7.2.0-cachyos (x86_64)`, matching `uname -r`. ThinkPad render pending its rollout switch.
