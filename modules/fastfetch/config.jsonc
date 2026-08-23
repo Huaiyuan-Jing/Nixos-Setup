@@ -49,7 +49,7 @@
     "separator",
     {
       "type": "os",
-      "format": "{#blue}{4}{#} {?6}({#yellow}{6}{#}){?} {?12}{12}{?}"
+      "format": "{#blue}{1}{#} {#yellow}{13}{#} ({#blue}{12}{#})"
     },
     {
       "type": "localip",
