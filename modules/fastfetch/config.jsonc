@@ -57,6 +57,9 @@
       "showMac": false,
       "compact": true
     },
+    {
+      "type": "publicip"
+    },
     "shell",
     "break",
     "uptime",
