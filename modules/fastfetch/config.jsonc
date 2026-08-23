@@ -64,6 +64,11 @@
     "break",
     "uptime",
     {
+      "type": "command",
+      "key": "OS life",
+      "text": "b=$(stat -c %w /); [ \"$b\" = \"-\" ] && b=$(stat -c %y /); d=$(( ($(date +%s) - $(date -d \"$b\" +%s)) / 86400 )); printf '%s days (%s)' \"$d\" \"$(date -d \"$b\" +%F)\""
+    },
+    {
       "type": "cpu",
       "showPeCoreCount": true,
       "temp": true
