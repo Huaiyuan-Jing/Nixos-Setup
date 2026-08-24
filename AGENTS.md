@@ -42,6 +42,7 @@ Nixos-Setup/
 │       ├── syncthing/pairing.nix # Pairing: folders/GUI/ports behind one peer option
 │       ├── helix/helix.nix      # Helix editor config
 │       ├── swayidle/swayidle.nix # Lock/display idle timeouts
+│       ├── docker/docker.nix    # Rootless Docker daemon (no rootful socket/group)
 │       └── ...                  # Other service modules
 └── .gitignore                   # Excludes sensitive files (*.password.txt, *private.asc, layout.kdl)
 ```
@@ -105,6 +106,9 @@ It generates an SSH key (paste it into Codeberg when asked), clones the repo, th
 - AMD kernel modules (`kvm-amd`) + CPU microcode updates
 - **Ollama**: ROCm, tailnet-IP bound (see Security Posture), flash attention on, `q4_0` KV cache type, one parallel slot, 4 CPUs
 - **Honkai Star Rail game launcher**: available but disabled by default
+
+### Docker (rootless, both hosts)
+`modules/docker/docker.nix` runs Docker **rootless only**: a per-user `dockerd-rootless` systemd service on `$XDG_RUNTIME_DIR/docker.sock`, no `/run/docker.sock`, no docker group. `DOCKER_HOST` is set automatically for login shells; `docker-compose` is installed system-wide. `checks/06-docker.nix` pins the no-rootful-daemon decision.
 
 ### Kernel Policy
 Both machines share one kernel module (`modules/kernel/kernel.nix`) that rebuilds `linuxPackages_cachyos-lto` through chaotic-nyx's `cachyOverride` with `_processor_opt = "NATIVE"` (`-march=native`): each host compiles its own kernel locally, tuned for its own CPU (Zen 5 + AVX-512 on desktop, Alder Lake on ThinkPad). ThinLTO, `-O3`, BORE + sched_ext are kept; CPU mitigations untouched; `DEBUG_INFO_BTF` stays on for scx/BPF. See `CONTEXT.md` and `docs/adr/0001-kernel-optimization-policy.md`.

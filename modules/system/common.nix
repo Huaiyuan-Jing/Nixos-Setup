@@ -4,7 +4,7 @@
   pkgs,
   ...
 }: {
-  imports = [./apps.nix ./security/exposure.nix ../kernel/kernel.nix ../ssh/ssh.nix];
+  imports = [./apps.nix ./security/exposure.nix ../kernel/kernel.nix ../ssh/ssh.nix ../docker/docker.nix];
 
   time.timeZone = "America/Chicago";
   i18n.defaultLocale = "en_US.UTF-8";
