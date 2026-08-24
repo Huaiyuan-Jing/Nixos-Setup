@@ -13,7 +13,6 @@ in {
     ../kitty/kitty.nix
     ../helix/helix.nix
     ../swayidle/swayidle.nix
-    inputs.noctalia.homeModules.default
   ];
   home.stateVersion = "24.11";
 
