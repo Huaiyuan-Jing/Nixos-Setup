@@ -32,6 +32,7 @@ Nixos-Setup/
 │   ├── system/security/exposure.nix # Threat-model surface: firewall allowlist + sysctl baseline, declared once
 │   ├── kernel/kernel.nix        # Kernel policy: self-built NATIVE cachyos-lto (both hosts)
 │   ├── kernel/structured-config.nix # Minimal structured config (MODULES/RUST), see kernel.nix
+│   ├── ffmpeg/ffmpeg.nix        # Native ffmpeg: global overlay -march=native + CLI (both hosts)
 │   ├── ssh/ssh.nix              # sshd: pubkey-only, tailnet-only
 │   ├── mesh/mesh.json           # Mesh declaration: per-host tailnet IPs + Syncthing ids + service ports
 │   ├── home/common.nix          # Default home-manager user config
@@ -112,6 +113,9 @@ It generates an SSH key (paste it into Codeberg when asked), clones the repo, th
 
 ### Kernel Policy
 Both machines share one kernel module (`modules/kernel/kernel.nix`) that rebuilds `linuxPackages_cachyos-lto` through chaotic-nyx's `cachyOverride` with `_processor_opt = "NATIVE"` (`-march=native`): each host compiles its own kernel locally, tuned for its own CPU (Zen 5 + AVX-512 on desktop, Alder Lake on ThinkPad). ThinLTO, `-O3`, BORE + sched_ext are kept; CPU mitigations untouched; `DEBUG_INFO_BTF` stays on for scx/BPF. See `CONTEXT.md` and `docs/adr/0001-kernel-optimization-policy.md`.
+
+### Native ffmpeg
+`modules/ffmpeg/ffmpeg.nix` applies the same `-march=native` policy to ffmpeg via a global overlay: every ffmpeg variant (`ffmpeg_4`…`ffmpeg_9`, `-headless`, `-full`) is rebuilt through nixpkgs' `impureUseNativeOptimizations` stdenv adapter, which appends `-march=native` to `NIX_CFLAGS_COMPILE` **and** sets `NIX_ENFORCE_NO_NATIVE = false` (otherwise cc-wrapper strips the flag as impure) plus `allowSubstitutes = false`. The `ffmpeg` CLI is added to `environment.systemPackages`. Binaries are self-built and uncached — build on the target machine only, like the kernel. `checks/07-ffmpeg.nix` pins both the flag and the `NIX_ENFORCE_NO_NATIVE` disablement on the installed ffmpeg.
 
 ---
 
