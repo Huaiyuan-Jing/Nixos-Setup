@@ -1,15 +1,11 @@
 ---
-status: accepted
+status: rejected
 ---
 
-# Userspace optimization policy: -march=native -O3 for a curated package set
+# Userspace optimization: -O3 -march=native for a curated package set
 
-Extending the kernel optimization policy (ADR-0001) to userspace: a small overlay rebuilds a curated set of CPU-bound packages with `-O3 -march=native`, so each machine compiles its own tuned copies — machine-specific and uncached, matching the self-built-kernel pattern.
+Proposal: extend the kernel optimization policy (ADR-0001) to userspace — an overlay rebuilding a curated set of CPU-bound packages (`zstd`, `xz`, `lz4`, `brotli`, `ffmpeg`, `x264`, `x265`, `svt-av1`) with `-O3 -march=native`, staged behind a `zstd` probe.
 
-The scope is compression libraries (`zstd`, `xz`, `lz4`, `brotli`) and media encoders (`ffmpeg`, `x264`, `x265`, `svt-av1`). We deliberately exclude `openssl` and `zlib` despite their ubiquity: both already carry hand-written assembly with runtime CPUID dispatch, so `-march`/`-O3` buys little, while rebuilding either cascades through almost the whole dependency graph (openssl -> curl/git/ssh, zlib -> nearly everything). The chosen compression libraries are pure-C inner loops where compiler auto-vectorization actually bites, and the encoders are the classic v3/v4 rebuild targets. Note zram and btrfs compression are unaffected — those run in-kernel and were already covered by ADR-0001.
+Rejected. The probe measured `zstd` (the flagship compression library) on the desktop's Zen 5 CPU and found ~0% gain: `-b1` 667.5 vs 657.0 MB/s, `-b3` 356.6 vs 359.2 MB/s (stock marginally faster), decompression ~identical. These packages either dispatch hand-written SIMD at runtime (zstd/xz/lz4, media encoders) or are memory-bandwidth-bound, so compiler `-march`/`-O3` adds nothing. The same argument the proposal used to exclude `openssl`/`zlib` turns out to apply to the compression libraries and media encoders as well.
 
-Flags are `-O3 -march=native` only — no LTO, no PGO. That is enough for compression without LTO's build-time cost and breakage risk.
-
-Considered options: the Chaotic-Nyx `pkgsAMD64Microarchs` full-rebuild set (rebuilds the entire closure, no cache); a global `hostPlatform.gcc.arch` override (rebuilds even the toolchain); `-march=x86-64-v3` instead of native (shareable across both hosts, but we already accept machine-specific builds for the kernel and want the last few percent). A per-package overlay was the only way to keep the blast radius bounded.
-
-Consequences: these packages and their reverse dependencies have no binary cache, so every `nixos-unstable` update recompiles them locally. The rollout is staged — `zstd` first as a probe to measure the rebuild cascade and the actual speedup before widening the list. Rollback is simply dropping the overlay. The `-march=native` literal evaluates identically on both hosts but compiles to machine-specific store paths, so neither host's build can serve the other (consistent with the kernel).
+Consequence: userspace `-march=native` is not pursued. The in-kernel compression that motivated the concern (zram, btrfs) remains covered by ADR-0001, where `-march=native` genuinely matters. If a future user-space package appears with non-assembly, compiler-vectorizable hot loops, this decision can be reopened with a fresh probe.

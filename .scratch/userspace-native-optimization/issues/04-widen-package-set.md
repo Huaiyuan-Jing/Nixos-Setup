@@ -4,8 +4,12 @@
 
 **Blocked by:** 03 - zstd probe.
 
-**Status:** ready-for-agent
+**Status:** wontfix
 
 - [ ] The declared list is the full curated set, with `openssl` and `zlib` still absent
 - [ ] The check's pinned allowlist matches the widened list and still passes
 - [ ] Both hosts' NixOS configurations evaluate green
+
+## Comments
+
+Not actioned: the zstd probe (03) returned NO-GO (~0% gain), so widening was cancelled. See ADR-0005 (status: rejected).

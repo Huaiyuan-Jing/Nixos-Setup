@@ -29,7 +29,7 @@ Rebuilding a curated set of CPU-bound user packages with `-O3 -march=native`, mi
 _Avoid_: optimized packages, userspace march
 
 **March target**:
-The CPU generation a binary is compiled for — from generic, to a specific CPU family, to the exact build machine.
+The CPU generation a kernel binary is compiled for — from generic, to a specific CPU family, to the exact build machine.
 _Avoid_: optimization level, CPU target
 
 **cachyOverride**:

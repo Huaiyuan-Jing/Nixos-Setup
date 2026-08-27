@@ -4,10 +4,14 @@
 
 **Blocked by:** 01 - Native-packages option; 02 - Optimization check.
 
-**Status:** ready-for-agent
+**Status:** resolved
 
-- [ ] New files are committed so nix's flake snapshot includes them
-- [ ] The dry-run reports how many derivations rebuild (the cascade count)
-- [ ] `zstd -b1` on the overridden build shows a measured speedup versus stock
-- [ ] `nix flake check --no-build` passes
-- [ ] The cascade count and benchmark are recorded, with a go/no-go decision on widening
+- [x] New files are committed so nix's flake snapshot includes them
+- [x] The dry-run reports how many derivations rebuild (the cascade count)
+- [x] `zstd -b1` on the overridden build shows a measured speedup versus stock
+- [x] `nix flake check --no-build` passes
+- [x] The cascade count and benchmark are recorded, with a go/no-go decision on widening
+
+## Comments
+
+Result: NO-GO. `zstd -b1` 667.5 vs 657.0 MB/s, `-b3` 356.6 vs 359.2 MB/s (stock marginally faster), decompression ~identical — ~0% gain. The cascade is real (nix + systemd depend on zstd). Decision recorded in ADR-0005 (status: rejected).

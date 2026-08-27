@@ -4,9 +4,13 @@
 
 **Blocked by:** 01 - Native-packages option.
 
-**Status:** ready-for-agent
+**Status:** resolved
 
-- [ ] The check reads the package list from the module option, not a hardcoded copy
-- [ ] The check fails when a package is added to or removed from the list without updating the pinned allowlist
-- [ ] The check fails when a listed package's derivation loses `-O3` or `-march=native`
-- [ ] `nix flake check --no-build` passes for both hosts
+- [x] The check reads the package list from the module option, not a hardcoded copy
+- [x] The check fails when a package is added to or removed from the list without updating the pinned allowlist
+- [x] The check fails when a listed package's derivation loses `-O3` or `-march=native`
+- [x] `nix flake check --no-build` passes for both hosts
+
+## Comments
+
+Implemented and reverted: the probe (03) showed ~0% gain for zstd, so the feature was rejected (ADR-0005 status: rejected) and the code removed.
