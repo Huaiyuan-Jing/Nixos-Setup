@@ -36,4 +36,7 @@ in {
   };
   services.open-webui.environment.OLLAMA_BASE_URL = "http://127.0.0.1:${toString mesh.ports.ollama}";
   securityExposure.tailnetTCPPorts = [mesh.ports.ssh mesh.ports.ollama];
+
+  # Zen 5: znver4 is the highest cached variant; znver4 binaries run on Zen 5.
+  kernelVariant = "cachyos-lto-znver4";
 }

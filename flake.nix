@@ -122,7 +122,7 @@
         lib = nixpkgs.lib;
         pkgs = nixpkgs.legacyPackages.x86_64-linux;
         hosts = self.nixosConfigurations;
-        inherit mesh;
+        inherit inputs mesh;
       };
     in
       nixpkgs.lib.genAttrs ["x86_64-linux"] (system:

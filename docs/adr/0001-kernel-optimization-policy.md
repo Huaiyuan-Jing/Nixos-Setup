@@ -1,5 +1,6 @@
 ---
-status: accepted
+status: superseded
+superseded-by: 0006
 ---
 
 # Kernel optimization policy: self-built NATIVE cachyos-lto kernels on all devices

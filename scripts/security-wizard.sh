@@ -248,7 +248,6 @@ pause "Stored safely? Press Enter."
 # ── Stage 6: switch all hosts ──────────────────────────────────────────────
 stage "NixOS: switch every host to the hardened config"
 say "This deploys the firewall allowlist, sshd, and the rest."
-warn "NATIVE kernel builds are long (ThinkPad ~1-3h). Build each host on itself only."
 step "First, on EACH host, populate the authorized keys (sshd is pubkey-only):"
 note "cat ~/.ssh/id_ed25519.pub >> ~/.ssh/authorized_keys"
 note "also append every OTHER host's public key so you can ssh between them"

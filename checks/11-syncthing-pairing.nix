@@ -3,6 +3,7 @@
   pkgs,
   hosts,
   mesh,
+  ...
 }: let
   c = import ./lib.nix {inherit lib pkgs;};
   expectedFolders = {

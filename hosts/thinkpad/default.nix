@@ -22,4 +22,7 @@ in {
     enable = true;
     enable32Bit = true;
   };
+
+  # Alder Lake: no Intel march variant is cached; lto is the best prebuilt available.
+  kernelVariant = "cachyos-lto";
 }

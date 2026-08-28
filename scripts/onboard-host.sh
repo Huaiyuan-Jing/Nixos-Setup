@@ -376,12 +376,12 @@ pause "Press Enter to continue."
 
 # ── Stage 10: build and boot ──────────────────────────────────────────────
 stage "Build and boot the new host config"
-say "This compiles the machine-specific NATIVE kernel — it takes a while."
+say "This builds the new host config — the kernel comes prebuilt from the nyx cache."
 if confirm "Run 'sudo nixos-rebuild boot --flake .#$NEW_HOST' now?"; then
   sudo env "PATH=$PATH" nixos-rebuild boot --flake ".#$NEW_HOST"
   say "Build done — the new config is set as the next boot."
-  note "After booting, verify the native kernel:"
-  note "  xz -dc /proc/config.gz | grep CONFIG_X86_NATIVE_CPU"
+  note "After booting, verify the prebuilt kernel:"
+  note "  xz -dc /proc/config.gz | grep CONFIG_X86_64_VERSION"
   if confirm "Reboot into the new config now?"; then
     sudo reboot
   else
