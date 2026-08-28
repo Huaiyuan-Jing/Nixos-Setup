@@ -7,6 +7,8 @@ in {
   programs.dconf.enable = true;
   programs.steam = {
     enable = true;
+    # CachyOS's x86-64-v3-compiled Proton build, cached by chaotic-nyx.
+    extraCompatPackages = [pkgs.proton-cachyos_x86_64_v3];
   };
   nixpkgs.overlays = [
     (final: prev: {

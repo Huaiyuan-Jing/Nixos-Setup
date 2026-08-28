@@ -109,6 +109,9 @@ It generates an SSH key (paste it into Codeberg when asked), clones the repo, th
 ### Docker (rootless, both hosts)
 `modules/docker/docker.nix` runs Docker **rootless only**: a per-user `dockerd-rootless` systemd service on `$XDG_RUNTIME_DIR/docker.sock`, no `/run/docker.sock`, no docker group. `DOCKER_HOST` is set automatically for login shells; `docker-compose` is installed system-wide. `checks/06-docker.nix` pins the no-rootful-daemon decision.
 
+### Steam (both hosts)
+Steam runs with CachyOS's x86-64-v3-compiled Proton (`proton-cachyos_x86_64_v3`, cached by chaotic-nyx) as its Steam Play compatibility tool, wired via `programs.steam.extraCompatPackages` in `modules/system/apps.nix`. `checks/12-steam-proton.nix` pins it.
+
 ### Kernel Policy
 Both machines share one kernel module (`modules/kernel/kernel.nix`) that declares a `kernelVariant` option (enum of chaotic-nyx's **cached prebuilt** cachyos variants) and sets `boot.kernelPackages` straight to the chaotic attribute — no local compilation. Each host picks its variant in its own `default.nix`:
 - **desktop** (Zen 5): `cachyos-lto-znver4` (highest cached AMD variant; znver4 binaries run on Zen 5)
