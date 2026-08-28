@@ -21,7 +21,7 @@ The single declaration of per-host identity facts — tailnet IP and Syncthing d
 _Avoid_: topology file, topology.json
 
 **Kernel optimization policy**:
-The rule that every machine runs the highest-optimized chaotic-cached prebuilt kernel its CPU supports: znver4-tuned on the desktop, generic ThinLTO on the ThinkPad, mitigations always on.
+The rule that every machine runs a kernel compiled for the highest instruction-set level its own CPU supports, while keeping security mitigations enabled.
 _Avoid_: optimized kernel, max kernel
 
 **Userspace optimization**:
@@ -33,11 +33,11 @@ The CPU generation a kernel binary is compiled for — from generic, to a specif
 _Avoid_: optimization level, CPU target
 
 **cachyOverride**:
-The upstream package hook used to rebuild the cachyos kernel with different build settings; no longer used here (the setup consumes cached kernels directly).
+The upstream package hook used to rebuild the cachyos kernel with different build settings.
 _Avoid_: kernel override
 
 **Self-built kernel**:
-A kernel compiled on the machine that runs it; abandoned by ADR-0006 in favor of cached kernels.
+A kernel compiled on the machine that runs it; each machine gets binaries tuned for its own CPU.
 _Avoid_: custom kernel, local kernel
 
 **Cached kernel**:

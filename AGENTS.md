@@ -30,7 +30,8 @@ Nixos-Setup/
 │   ├── system/common.nix        # Core OS settings (locale, users, services)
 │   ├── system/apps.nix          # System-wide app installations
 │   ├── system/security/exposure.nix # Threat-model surface: firewall allowlist + sysctl baseline, declared once
-│   ├── kernel/kernel.nix        # Kernel policy: cached prebuilt cachyos variant per host (kernelVariant option)
+│   ├── kernel/kernel.nix        # Kernel policy: self-built NATIVE cachyos-lto (both hosts)
+│   ├── kernel/structured-config.nix # Minimal structured config (MODULES/RUST), see kernel.nix
 │   ├── ssh/ssh.nix              # sshd: pubkey-only, tailnet-only
 │   ├── mesh/mesh.json           # Mesh declaration: per-host tailnet IPs + Syncthing ids + service ports
 │   ├── home/common.nix          # Default home-manager user config
@@ -113,11 +114,7 @@ It generates an SSH key (paste it into Codeberg when asked), clones the repo, th
 Steam runs with CachyOS's x86-64-v3-compiled Proton (`proton-cachyos_x86_64_v3`, cached by chaotic-nyx) as its Steam Play compatibility tool, wired via `programs.steam.extraCompatPackages` in `modules/system/apps.nix`. `checks/12-steam-proton.nix` pins it.
 
 ### Kernel Policy
-Both machines share one kernel module (`modules/kernel/kernel.nix`) that declares a `kernelVariant` option (enum of chaotic-nyx's **cached prebuilt** cachyos variants) and sets `boot.kernelPackages` straight to the chaotic attribute — no local compilation. Each host picks its variant in its own `default.nix`:
-- **desktop** (Zen 5): `cachyos-lto-znver4` (highest cached AMD variant; znver4 binaries run on Zen 5)
-- **thinkpad** (Alder Lake): `cachyos-lto` (generic clang ThinLTO; nyx caches no Intel march variant)
-
-Both variants keep ThinLTO, `-O3`, BORE + sched_ext, CPU mitigations, and `DEBUG_INFO_BTF` — scx/BPF keeps working. `checks/07-kernel-cached.nix` pins the drvPath of each host's kernel to the cached chaotic derivation, so a local rebuild (e.g. the old NATIVE override) trips the check. See `CONTEXT.md` and `docs/adr/0006-prebuilt-kernel-policy.md` (supersedes ADR-0001).
+Both machines share one kernel module (`modules/kernel/kernel.nix`) that rebuilds `linuxPackages_cachyos-lto` through chaotic-nyx's `cachyOverride` with `_processor_opt = "NATIVE"` (`-march=native`): each host compiles its own kernel locally, tuned for its own CPU (Zen 5 + AVX-512 on desktop, Alder Lake on ThinkPad). ThinLTO, `-O3`, BORE + sched_ext are kept; CPU mitigations untouched; `DEBUG_INFO_BTF` stays on for scx/BPF. See `CONTEXT.md` and `docs/adr/0001-kernel-optimization-policy.md`.
 
 ---
 
@@ -133,17 +130,16 @@ nix flake check --no-build
 nix flake update                   # updates all inputs
 ```
 
-### Kernel deployment (prebuilt cached variants)
-```bash
-# Fast checks before switching (on either machine):
-nix eval .#nixosConfigurations.<host>.config.kernelVariant   # cachyos-lto-znver4 (desktop) / cachyos-lto (thinkpad)
+### Kernel deployment (self-built NATIVE kernels)```bash
+# Fast checks before a multi-hour build (on either machine):
+nix eval .#nixosConfigurations.<host>.config.boot.kernelPackages.kernel.passthru.cachyConfig.mArch   # must print "NATIVE"
 nix flake check --no-build         # evaluates both hosts + all security checks
 
-# Build + boot (kernel comes from the nyx cache, no local compile):
+# Build + boot (run on the TARGET machine only — march=native is machine-specific):
 nixos-rebuild boot --flake .#thinkpad && reboot
 
 # Runtime verify after boot:
-xz -dc /proc/config.gz | grep CONFIG_X86_64_VERSION   # ZEN4 on desktop, 1 (generic) on thinkpad
+xz -dc /proc/config.gz | grep CONFIG_X86_NATIVE_CPU   # must print CONFIG_X86_NATIVE_CPU=y
 ```
 
 ## Important Variables & Paths
@@ -169,7 +165,7 @@ xz -dc /proc/config.gz | grep CONFIG_X86_64_VERSION   # ZEN4 on desktop, 1 (gene
 3. **Niri layout is device-specific** (`layout.kdl` gitignored): sync happens but the file doesn't — this is by design since layouts differ between screens
 4. **Ollama only on desktop**, reachable solely via the tailnet (`100.87.13.45:11434`); ThinkPad's Open-WebUI depends on tailscale being up
 5. **Honkai Star Rail launcher** is available in flake output but not enabled by default — opt-in in `home.nix`
-6. **Kernels come from the nyx cache, march-capped**: desktop runs znver4 tuning (Zen 5 CPU, no znver5 cached), ThinkPad runs the generic baseline build (no Intel variant cached) — `checks/07-kernel-cached.nix` fails if anyone reintroduces local rebuilds (see Kernel Policy above)
+6. **Kernels are self-built (NATIVE)**: uncached, machine-specific binaries — each host must compile its own config, never build the desktop config on the ThinkPad (see Kernel Policy above)
 7. **mDNS/avahi (UDP 5353) is still open**: enabled by an upstream module (GNOME/CUPS stack), deliberately left in place; the firewall check pins the current allowlist so any future auto-opened port trips CI
 8. **jj is the VCS**: commit with `jj commit`, then `jj bookmark move master --to @-`; plain git commits desync the working copy
 
