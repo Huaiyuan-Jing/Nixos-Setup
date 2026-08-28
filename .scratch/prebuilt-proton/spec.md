@@ -19,7 +19,7 @@ Both hosts run Steam with whatever Proton builds Steam ships itself. The owner w
 ## Implementation Decisions
 
 - Shared module change only (`modules/system/apps.nix`); both hosts already enable Steam there.
-- `checks/12-steam-proton.nix` asserts each host's `extraCompatPackages` contains the exact `proton-cachyos_x86_64_v3` drvPath.
+- `checks/12-steam-proton.nix` asserts each host's `extraCompatPackages` contains the chaotic `proton-cachyos_x86_64_v3` drvPath, and that its source tarball is the `x86_64_v3` build.
 - The v3 variant is identified by its `-x86_64_v3.tar.xz` tarball in nyx's `pkgs/proton-bin` override; the drvPath comparison covers it exactly.
 
 ## Out of Scope
