@@ -15,6 +15,8 @@ if status is-interactive
     abbr -a jund jj undo
     abbr -a bd bypy --downloader aria2c --downloader-arguments \"-x 8 -s 8 -k 1M\" download
     abbr -a spf superfile
+    abbr -a vpn ~/Nixos-Setup/scripts/vpn-up.sh
+    abbr -a vpnd ~/Nixos-Setup/scripts/vpn-down.sh
 end
 
 function localcode --description "Launch OpenCode connecting to remote Desktop Ollama via Tailscale"

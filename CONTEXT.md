@@ -56,6 +56,10 @@ _Avoid_: data breach, credential exposure
 A service reachable exclusively through Tailscale, with no listener or firewall exception on physical network interfaces.
 _Avoid_: tailnet service, VPN-only service
 
+**School VPN**:
+The OpenConnect client connection to the university network (split tunnel), used on-demand to reach school VMs; credentials live in pass, never in the repo.
+_Avoid_: campus VPN, UIUC VPN, university VPN
+
 **Identity keypair**:
 The single PGP keypair that represents the user's mail identity, shared across both hosts.
 _Avoid_: personal GPG key, per-host key
