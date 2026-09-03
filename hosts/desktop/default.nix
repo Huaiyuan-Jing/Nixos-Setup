@@ -33,5 +33,16 @@ in {
       OLLAMA_NUM_CPU = "4";
     };
   };
+  # Ollama binds the tailnet IP, which tailscaled assigns only after login.
+  # Without ordering + restart, a boot-time bind failure leaves the unit failed
+  # permanently (systemd never retries); retry until the address is up.
+  systemd.services.ollama = {
+    after = ["tailscaled.service"];
+    wants = ["tailscaled.service"];
+    serviceConfig = {
+      Restart = "on-failure";
+      RestartSec = "5s";
+    };
+  };
   securityExposure.tailnetTCPPorts = [mesh.ports.ssh mesh.ports.ollama];
 }
