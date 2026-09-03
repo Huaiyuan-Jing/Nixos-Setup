@@ -1,6 +1,4 @@
-{pkgs, ...}: let
-  mesh = import ../mesh/mesh.nix;
-in {
+{pkgs, ...}: {
   programs.niri.enable = true;
   programs.xwayland.enable = true;
   programs.fish.enable = true;
@@ -33,11 +31,6 @@ in {
     yubioath-flutter
   ];
   services.pcscd.enable = true;
-  services.open-webui = {
-    enable = true;
-    host = "127.0.0.1";
-    port = mesh.ports.openwebui;
-  };
   services.snapper = {
     snapshotInterval = "hourly";
     cleanupInterval = "1d";

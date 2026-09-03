@@ -12,7 +12,6 @@
   "ports": {
     "ssh": 22,
     "ollama": 11434,
-    "openwebui": 8080,
     "syncthingGui": 8384,
     "syncthingData": 22000
   }

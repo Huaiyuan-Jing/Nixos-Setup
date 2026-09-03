@@ -3,9 +3,7 @@
   pkgs,
   lib,
   ...
-}: let
-  mesh = import ../../modules/mesh/mesh.nix;
-in {
+}: {
   imports = [./hardware-configuration.nix ../../modules/syncthing/pairing.nix];
 
   boot.initrd.systemd.enable = true;
@@ -15,8 +13,6 @@ in {
   services.upower.enable = true;
   services.power-profiles-daemon.enable = true;
   powerManagement.powertop.enable = true;
-
-  services.open-webui.environment.OLLAMA_BASE_URL = "http://${mesh.hosts.desktop.tailnetIP}:${toString mesh.ports.ollama}";
 
   hardware.graphics = {
     enable = true;

@@ -30,10 +30,8 @@ in {
       OLLAMA_FLASH_ATTENTION = "1";
       OLLAMA_KV_CACHE_TYPE = "q4_0";
       OLLAMA_NUM_PARALLEL = "1";
-      OLLAMA_ORIGINS = "http://localhost:${toString mesh.ports.openwebui},http://127.0.0.1:${toString mesh.ports.openwebui}";
       OLLAMA_NUM_CPU = "4";
     };
   };
-  services.open-webui.environment.OLLAMA_BASE_URL = "http://127.0.0.1:${toString mesh.ports.ollama}";
   securityExposure.tailnetTCPPorts = [mesh.ports.ssh mesh.ports.ollama];
 }

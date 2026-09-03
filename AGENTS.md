@@ -60,8 +60,7 @@ Hardening targets **network attackers** and **secret leakage** only (ADR `docs/a
 ### Network exposure
 - **Firewall** (`modules/system/security/exposure.nix`): the exposure table declares the explicit allowlist — TCP 22000 + UDP 22000/21027/41641 globally (Syncthing, tailscale), ports **22 and 11434 only on `tailscale0`**. No trusted interfaces beyond loopback. The firewall/sysctl config consumes the table; changing it trips `checks/03-firewall-sysctl.nix`, which compares computed config against the declared table plus a pinned allowlist.
 - **sshd**: pubkey-only, root login disabled, tailnet-only (`modules/ssh/ssh.nix`, `openFirewall = false`); authorized keys are read at runtime from `~/.ssh/authorized_keys` (populate it on each host before switching).
-- **Ollama** (desktop): bound to the desktop's tailnet IP `100.87.13.45:11434` (declared in `modules/mesh/mesh.json`), `OLLAMA_ORIGINS` restricted to the local Open-WebUI origins. ThinkPad has no Ollama.
-- **Open-WebUI**: loopback-only on both hosts; ThinkPad points at the desktop's tailnet IP, desktop at loopback.
+- **Ollama** (desktop): bound to the desktop's tailnet IP `100.87.13.45:11434` (declared in `modules/mesh/mesh.json`), no `OLLAMA_ORIGINS` override so browser origins stay at ollama's default. ThinkPad has no Ollama (no local Open-WebUI front-end anymore; the ollama CLI reaches the desktop over the tailnet).
 - **Syncthing GUI**: `127.0.0.1:8384` on both hosts; strong password stored in pass (`pass show syncthing/gui-password`). Reach it remotely via SSH port-forward.
 - **Steam ports closed** on both hosts. **Sysctl baseline** in `modules/system/security/exposure.nix` (kptr_restrict, dmesg_restrict, SYN cookies, redirect/source-route hardening, strict kernel-level rp_filter on physical interfaces — the nftables check stays "loose" so tailscale keeps working — unprivileged BPF disabled).
 - **School VPN** (both hosts): outbound-only OpenConnect client (split tunnel, `vpn.illinois.edu`), so no firewall change was needed. The NM openconnect plugin is fed a per-session cookie minted by `scripts/vpn-up.sh`; NetID + campus password live in pass (`vpn/uiuc`), never in the repo. ADR `docs/adr/0006-school-vpn-access.md`.
@@ -170,7 +169,7 @@ xz -dc /proc/config.gz | grep CONFIG_X86_NATIVE_CPU   # must print CONFIG_X86_NA
 1. **Syncthing runtime config is per-machine**: Each machine has its own Syncthing config directory (`hyjing/syncthing_config/`) — GUI credentials and runtime folder settings are not shared automatically. The Nix-side pairing (folders, GUI loopback) is declared once in the pairing module; peers derive from the mesh declaration.  
 2. **Syncthing GUI is loopback-only**: use `ssh -L 8384:127.0.0.1:8384 <host>` from the other machine
 3. **Niri layout is device-specific** (`layout.kdl` gitignored): sync happens but the file doesn't — this is by design since layouts differ between screens
-4. **Ollama only on desktop**, reachable solely via the tailnet (`100.87.13.45:11434`); ThinkPad's Open-WebUI depends on tailscale being up
+4. **Ollama only on desktop**, reachable solely via the tailnet (`100.87.13.45:11434`); the desktop must be up and tailscale connected for the ThinkPad's ollama CLI to reach it
 5. **Honkai Star Rail launcher** is available in flake output but not enabled by default — opt-in in `home.nix`
 6. **Kernels are self-built (NATIVE)**: uncached, machine-specific binaries — each host must compile its own config, never build the desktop config on the ThinkPad (see Kernel Policy above)
 7. **mDNS/avahi (UDP 5353) is still open**: enabled by an upstream module (GNOME/CUPS stack), deliberately left in place; the firewall check pins the current allowlist so any future auto-opened port trips CI

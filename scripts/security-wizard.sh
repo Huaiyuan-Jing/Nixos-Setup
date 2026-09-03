@@ -189,7 +189,7 @@ TOTAL_STAGES=9
 # Pairing facts shared with the Nix modules (modules/mesh/mesh.json).
 # Read once here so probe stages reference the declaration, not hard-coded values.
 MESH_FILE="$(cd "$(dirname "$0")/.." && pwd)/modules/mesh/mesh.json"
-eval "$(python3 -c "import json;d=json.load(open('$MESH_FILE'));print(\"MESH_HOSTS='%s'\" % ' '.join(d['hosts'].keys()));[print('P_%s=%s' % (k,v)) for k,v in d['ports'].items()]")"
+eval "$(python3 -c "import json;d=json.load(open('$MESH_FILE'));print(\"MESH_HOSTS='%s'\" % ' '.join(d['hosts'].keys()));[print('P_%s=%s' % (k,v)) for k,v in d['ports'].items()];[print('IP_%s=%s' % (h,d['hosts'][h]['tailnetIP'])) for h in d['hosts']]")"
 
 banner "NixOS security hardening: credential rotation + repo recreation"
 
@@ -262,15 +262,16 @@ pause "All hosts switched and rebooted? Press Enter."
 stage "Verify the running systems"
 say "Confirm the real state matches the declared config on EACH host."
 step "Listeners:"
-note "ss -tlnp | grep -E ':(${P_ssh}|${P_syncthingGui}|${P_openwebui})'   # the host running ollama additionally shows ${P_ollama} on its declared tailnet IP"
-step "Expect: ${P_syncthingGui} and ${P_openwebui} on 127.0.0.1 only; ${P_ssh} bound but only tailscale0 allows it."
+note "ss -tlnp | grep -E ':(${P_ssh}|${P_syncthingGui})'   # the desktop additionally shows ${P_ollama} on its declared tailnet IP"
+step "Expect: ${P_syncthingGui} on 127.0.0.1 only; ${P_ssh} bound but only tailscale0 allows it."
 step "Firewall ruleset matches the allowlist:"
 note "sudo nft list ruleset | grep -E '${P_ssh}|${P_ollama}|${P_syncthingData}'"
 step "Sysctl spot checks:"
 note "sysctl net.ipv4.tcp_syncookies kernel.kptr_restrict   # expect 1 and 2"
 step "SSH between hosts over the tailnet:"
 note "ssh hyjing@\$(tailscale ip -4 <other host>)   # from any host"
-step "ThinkPad Open-WebUI chats with the desktop GPU: open http://localhost:${P_openwebui} and send a prompt."
+step "ThinkPad reaches the desktop's Ollama over the tailnet:"
+note "OLLAMA_HOST=http://${IP_desktop}:${P_ollama} ollama list   # from the ThinkPad, expect the model list"
 if confirm "All runtime probes passed?"; then
   say "Excellent. If something failed, fix it before continuing."
 else
