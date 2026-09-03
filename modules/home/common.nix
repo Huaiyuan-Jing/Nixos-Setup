@@ -28,6 +28,7 @@ in {
     tor-browser
     calibre
     obsidian
+    piliplus
     inputs.llmit.packages.${pkgs.stdenv.hostPlatform.system}.default
     prismlauncher
     libreoffice
