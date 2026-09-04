@@ -24,6 +24,7 @@ in {
     p7zip
     inputs.helium.packages.${pkgs.stdenv.hostPlatform.system}.default
     signal-desktop
+    sshfs
     tree
     tor-browser
     calibre
