@@ -13,6 +13,7 @@
       steam = prev.steam.override {
         extraArgs = "-cef-disable-gpu-compositing";
       };
+      piliplus = final.callPackage ../../pkgs/piliplus/package.nix {};
     })
   ];
   environment.systemPackages = with pkgs; [

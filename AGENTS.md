@@ -47,6 +47,7 @@ Nixos-Setup/
 │       ├── swayidle/swayidle.nix # Lock/display idle timeouts
 │       ├── docker/docker.nix    # Rootless Docker daemon (no rootful socket/group)
 │       └── ...                  # Other service modules
+├── pkgs/piliplus/               # Vendored piliplus (upstream 2.1.3 Linux release bundle; nixpkgs pins 2.1.0)
 └── .gitignore                   # Excludes sensitive files (*.password.txt, *private.asc, layout.kdl)
 ```
 
