@@ -15,6 +15,6 @@ The wizard walks you through: SSH key → Codeberg → clone → hostname → ha
 ## Overview
 
 - **Hosts**: `hosts/<name>/` — one directory per machine (hardware config + role-specific options)
-- **Mesh**: `modules/mesh/mesh.json` — single declaration of per-host tailnet IPs, Syncthing ids, and service ports; the flake and all checks derive from it
+- **Mesh**: `modules/mesh/mesh.json` — single declaration of per-host tailnet IPs, Syncthing ids (+ external devices), and service ports; the flake and all checks derive from it
 - **Kernel**: self-built NATIVE cachyos-lto per host
-- **Sync**: Documents, Code, Config, CalibreLib synced between hosts via Syncthing
+- **Sync**: Documents, Code, CalibreLib synced between every host and the TrueNAS via Syncthing

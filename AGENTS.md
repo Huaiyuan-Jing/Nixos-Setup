@@ -36,7 +36,7 @@ Nixos-Setup/
 │   ├── kernel/structured-config.nix # Minimal structured config (MODULES/RUST), see kernel.nix
 │   ├── ssh/ssh.nix              # sshd: pubkey-only, tailnet-only
 │   ├── vpn/school.nix           # School VPN: NM openconnect plugin + openconnect (profile is runtime state, ADR 0006)
-│   ├── mesh/mesh.json           # Mesh declaration: per-host tailnet IPs + Syncthing ids + service ports
+│   ├── mesh/mesh.json           # Mesh declaration: per-host tailnet IPs + Syncthing ids + external devices + service ports
 │   ├── home/common.nix          # Default home-manager user config
 │   └── [service]/               # Per-service modules
 │       ├── fish/fish.nix        # Fish shell settings
@@ -78,13 +78,14 @@ Hardening targets **network attackers** and **secret leakage** only (ADR `docs/a
 ## Key Features & Configuration
 
 ### Multi-Device Setup (ThinkPad ↔ Desktop via Syncthing)
-**Synching:** Documents, Code, Config folders  
-**Pairing module:** `modules/syncthing/pairing.nix` owns the shared folder set, GUI loopback binding, and user/group/dataDir plumbing. Peers are derived from the mesh declaration: every other registered host is a peer. A flake check asserts all hosts' folder maps are identical and each device set matches the mesh.
+**Synching:** Documents, Code, CalibreLib folders  
+**Pairing module:** `modules/syncthing/pairing.nix` owns the shared folder set, GUI loopback binding, and user/group/dataDir plumbing. Peers are derived from the mesh declaration: every other registered host is a peer, plus the external devices (`mesh.externalDevices`, e.g. the TrueNAS) that share the same folder set. A flake check asserts all hosts' folder maps are identical and each device set matches the mesh.
 **Folders synced between devices:**
 - **Documents**: `/home/hyjing/Documents` (syncthing folder "default" on both)
 - **Code**: `/home/hyjing/Code` (folder "ajz7t-ucwpu")
-- **Config**: `/home/hyjing/Config`  (folder "skyop-3ukkc")
 - **CalibreLib**: `/home/hyjing/CalibreLib`  (library "wkcpg-nj4tv")
+**External devices (share all synced folders):**
+- **TrueNAS**: device `truenas` (syncthing id in `modules/mesh/mesh.json`)
 
 **Note:** `modules/niri/niri/cfg/layout.kdl` is gitignored because it's synced between devices via syncthing and is machine-specific. Modify on the host you want to take effect.
 
@@ -155,7 +156,7 @@ xz -dc /proc/config.gz | grep CONFIG_X86_NATIVE_CPU   # must print CONFIG_X86_NA
 - Window management layout: `modules/niri/niri/cfg/layout.kdl` (gitignored because it's machine-specific and synced via Syncthing)
 
 **GPG:**  
-- Identity keypair: one shared PGP identity (`lucien@posteo.com`), primary key on the ThinkPad, subkeys exported to the desktop via the Config sync folder
+- Identity keypair: one shared PGP identity (`lucien@posteo.com`), primary key on the ThinkPad, subkeys exported to the desktop over the tailnet (see `scripts/security-wizard.sh`)
 - Revocation certificate: `~/.gnupg/openpgp-revocs.d/`
 
 **sops age keys:** removed with sops-nix — re-introduce with sops-nix if a system secret appears  

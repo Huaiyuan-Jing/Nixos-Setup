@@ -6,14 +6,16 @@
 }: let
   mesh = import ../mesh/mesh.nix;
   hostName = config.networking.hostName;
-  peers = builtins.filter (n: n != hostName) (builtins.attrNames mesh.hosts);
+  ids = mesh.syncthingDeviceIds;
+  hostPeers = builtins.filter (n: n != hostName) (builtins.attrNames mesh.hosts);
+  deviceNames = hostPeers ++ builtins.attrNames mesh.externalDevices;
   devices = builtins.listToAttrs (map (name: {
-      name = name;
+      inherit name;
       value = {
-        id = mesh.hosts.${name}.syncthingId;
+        id = ids.${name};
       };
     })
-    peers);
+    deviceNames);
 in {
   config.services.syncthing = {
     enable = true;
@@ -31,25 +33,19 @@ in {
         "Documents" = {
           id = "default";
           path = "/home/hyjing/Documents";
-          devices = peers;
+          devices = deviceNames;
           ignorePerms = true;
         };
         "Code" = {
           id = "ajz7t-ucwpu";
           path = "/home/hyjing/Code";
-          devices = peers;
-          ignorePerms = true;
-        };
-        "Config" = {
-          id = "skyop-3ukkc";
-          path = "/home/hyjing/Config";
-          devices = peers;
+          devices = deviceNames;
           ignorePerms = true;
         };
         "CalibreLib" = {
           id = "wkcpg-nj4tv";
           path = "/home/hyjing/CalibreLib";
-          devices = peers;
+          devices = deviceNames;
           ignorePerms = true;
         };
       };

@@ -9,6 +9,11 @@
       "syncthingId": "FBQMLJC-3TOWQ4Z-NJWZG6P-RKPZ6NY-FFYCHR6-UOJXBYT-GSOVQMX-TGHBWAU"
     }
   },
+  "externalDevices": {
+    "truenas": {
+      "syncthingId": "NULRS4H-JTTGQXA-FIXTE7M-GL53VZN-3CVV6SB-H4BAM36-ERXTYT6-Q64PAAX"
+    }
+  },
   "ports": {
     "ssh": 22,
     "ollama": 11434,
