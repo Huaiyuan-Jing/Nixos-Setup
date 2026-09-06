@@ -46,9 +46,9 @@ in {
 
   xdg.configFile."mimeapps.list".text = ''
     [Default Applications]
-    x-scheme-handler/http=librewolf.desktop
-    x-scheme-handler/https=librewolf.desktop
-    text/html=librewolf.desktop
+    x-scheme-handler/http=helium.desktop
+    x-scheme-handler/https=helium.desktop
+    text/html=helium.desktop
   '';
   xdg.configFile."mimeapps.list".force = true;
 
