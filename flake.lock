@@ -412,11 +412,11 @@
         "nixpkgs": "nixpkgs_4"
       },
       "locked": {
-        "lastModified": 1788669166,
-        "narHash": "sha256-ZR+C1H07ZLRi/Ywg9TxaMIUFRjsb9bt3qxkTNrATbh8=",
+        "lastModified": 1788616292,
+        "narHash": "sha256-jzAcUR2VvZqp0N5i2pxQCiR4MmLPbFiOlvcNLQRjr2I=",
         "owner": "anomalyco",
         "repo": "opencode",
-        "rev": "337fd144d2ba144743368f78d9579a99cce175bd",
+        "rev": "bbd72fb8b0bb6de580d2041a0150016227c63ac0",
         "type": "github"
       },
       "original": {
