@@ -1,6 +1,12 @@
 {
+  pkgs,
   ...
-}: {
+}: let
+  # Flex is not one of the grammars nixpkgs compiles into the helix runtime
+  # store, so build the parser .so ourselves (same cc invocation helix's
+  # `--grammar build` would use) and drop it into the config runtime dir.
+  flexGrammar = pkgs.callPackage ../../pkgs/helix-flex-grammar.nix {};
+in {
   programs.helix = {
     enable = true;
     defaultEditor = true;
@@ -168,17 +174,19 @@
           name = "flex";
           source = {
             git = "https://github.com/m4rch3n1ng/tree-sitter-flex";
-            rev = "ba7ed75dd3ef98c9046e76526f0ed3a18f3dcb63";
+            rev = flexGrammar.version;
           };
         }
       ];
     };
   };
 
-  # Helix reads queries from its runtime dirs, not from grammar sources, so
-  # ship the grammar's own queries under the config runtime (the grammar build
-  # lands in ~/.config/helix/runtime/grammars/ too). See
+  # Helix reads queries and grammar binaries from its runtime dirs, not from
+  # grammar sources, so ship both under the config runtime: the parser .so is
+  # compiled here (flex is not in the nixpkgs helix runtime store) and the
+  # grammar's own queries are vendored above. See
   # https://docs.helix-editor.org/master/guides/adding_languages.html
   xdg.configFile."helix/runtime/queries/flex/highlights.scm".source = ./queries/flex/highlights.scm;
   xdg.configFile."helix/runtime/queries/flex/injections.scm".source = ./queries/flex/injections.scm;
+  xdg.configFile."helix/runtime/grammars/flex.so".source = flexGrammar + "/flex.so";
 }

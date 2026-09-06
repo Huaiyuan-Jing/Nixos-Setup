@@ -115,6 +115,8 @@
           value = mkHostConfig hostName;
         })
         (builtins.attrNames mesh.hosts));
+    packages.x86_64-linux."helix-flex-grammar" =
+      nixpkgs.legacyPackages.x86_64-linux.callPackage ./pkgs/helix-flex-grammar.nix {};
     checks = let
       mesh = import ./modules/mesh/mesh.nix;
       checkFiles = builtins.filter (n: n != "lib.nix" && builtins.match ".*\\.nix" n != null) (builtins.attrNames (builtins.readDir ./checks));
