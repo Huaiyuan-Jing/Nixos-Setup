@@ -123,6 +123,16 @@
             args = ["--style={IndentWidth: 8, UseTab: Never}"];
           };
         }
+        {
+          name = "flex";
+          scope = "source.flex";
+          injection-regex = "flex";
+          file-types = ["l" "lex" "flex"];
+          block-comment-tokens = {
+            start = "/*";
+            end = "*/";
+          };
+        }
       ];
 
       language-server = {
@@ -152,7 +162,23 @@
             rev = "master";
           };
         }
+        {
+          # Flex is not bundled upstream; pin the grammar rev so the vendored
+          # queries below stay in lockstep with the grammar's node names.
+          name = "flex";
+          source = {
+            git = "https://github.com/m4rch3n1ng/tree-sitter-flex";
+            rev = "ba7ed75dd3ef98c9046e76526f0ed3a18f3dcb63";
+          };
+        }
       ];
     };
   };
+
+  # Helix reads queries from its runtime dirs, not from grammar sources, so
+  # ship the grammar's own queries under the config runtime (the grammar build
+  # lands in ~/.config/helix/runtime/grammars/ too). See
+  # https://docs.helix-editor.org/master/guides/adding_languages.html
+  xdg.configFile."helix/runtime/queries/flex/highlights.scm".source = ./queries/flex/highlights.scm;
+  xdg.configFile."helix/runtime/queries/flex/injections.scm".source = ./queries/flex/injections.scm;
 }
