@@ -35,6 +35,7 @@ in {
     prismlauncher
     libreoffice
     inputs.opencode.packages.${pkgs.stdenv.hostPlatform.system}.default
+    mistral-vibe
     ollama
     inputs.bypy-nix.packages.${pkgs.stdenv.hostPlatform.system}.default
     aria2
