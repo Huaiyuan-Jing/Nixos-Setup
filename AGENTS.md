@@ -48,7 +48,7 @@ Nixos-Setup/
 │       ├── swayidle/swayidle.nix # Lock/display idle timeouts
 │       ├── docker/docker.nix    # Rootless Docker daemon (no rootful socket/group)
 │       ├── llm-router/llm-router.nix # Per-host LiteLLM proxy: alias chains (DeepSeek→Gemini), loopback-only (ADR 0007)
-│       ├── opencode/opencode.nix # Generates ~/.config/opencode/opencode.jsonc; agents pin to the proxy aliases
+│       ├── opencode/opencode.nix # Generates ~/.config/opencode/opencode.jsonc + skills symlinks; agents pin to the proxy aliases
 │       └── ...                  # Other service modules
 ├── pkgs/piliplus/               # Vendored piliplus (upstream 2.1.3 Linux release bundle; nixpkgs pins 2.1.0)
 └── .gitignore                   # Excludes sensitive files (*.password.txt, *private.asc, layout.kdl)
@@ -126,6 +126,8 @@ Steam runs with CachyOS's x86-64-v3-compiled Proton (`proton-cachyos_x86_64_v3`,
 
 ### OpenCode model routing (both hosts, LiteLLM proxy)
 `modules/llm-router/llm-router.nix` runs a per-host LiteLLM proxy (loopback `127.0.0.1:8080`) in front of opencode; `modules/opencode/opencode.nix` generates `~/.config/opencode/opencode.jsonc` (the kimchi plugin is removed) whose agents pin to the proxy's alias models `reasoning` / `coding` / `quick`. Each alias is an ordered **deployment chain** (DeepSeek primary → Gemini backstop); the proxy absorbs quota exhaustion (429/402/5xx) with ordered fallback + a cooldown fuse so a mid-task DeepSeek balance-out never interrupts the run. Provider keys are **runtime state**: `scripts/llm-router-up.sh` renders them from `pass` entries `litellm/deepseek` and `litellm/gemini` into `/run/llm-router.env` and restarts the proxy (re-run after every reboot, like `vpn-up.sh`). The proxy master key is a fixed loopback-only string, not a secret. Glossary in `modules/opencode/CONTEXT.md`; ADR `docs/adr/0007-opencode-model-routing-litellm.md`. `checks/16-opencode-router.nix` pins: loopback-only, both hosts identical, kimchi removed, no secret-shaped literals. Free-tier providers (Copilot/Ollama Cloud) are deferred — add them as extra `quick` deployments via the `llmRouter.models` option once their auth/model ids are confirmed.
+
+**Skills sync:** `~/.config/opencode/skills` is single-sourced too — `skills/matt` is the pinned `matt-skills` flake input (`github:mattpocock/skills`, rev pinned in `flake.nix`; bump the rev + re-lock to update), and `skills/uiux` is vendored under `modules/opencode/skills/uiux/`. `node_modules/` and `package*.json` stay per-host (opencode's own plugin build artifacts, gitignored by `~/.config/opencode/.gitignore`) — do not sync those.
 
 ### Kernel Policy
 Both machines share one kernel module (`modules/kernel/kernel.nix`) that rebuilds `linuxPackages_cachyos-lto` through chaotic-nyx's `cachyOverride` with `_processor_opt = "NATIVE"` (`-march=native`): each host compiles its own kernel locally, tuned for its own CPU (Zen 5 + AVX-512 on desktop, Alder Lake on ThinkPad). ThinLTO, `-O3`, BORE + sched_ext are kept; CPU mitigations untouched; `DEBUG_INFO_BTF` stays on for scx/BPF. See `CONTEXT.md` and `docs/adr/0001-kernel-optimization-policy.md`.

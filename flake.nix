@@ -55,6 +55,12 @@
     opencode = {
       url = "github:anomalyco/opencode";
     };
+    # matt-pocock skills: synced declaratively into ~/.config/opencode/skills/matt
+    # (pinned to a rev; bump here to update the skills, then re-lock).
+    matt-skills = {
+      url = "github:mattpocock/skills/5b15a47f2d7150f545fbcacbfe381787fc0230dc";
+      flake = false;
+    };
   };
   outputs = {
     self,
@@ -87,10 +93,7 @@
               home-manager.users.hyjing = home;
               home-manager.backupFileExtension = "bak";
             }
-            ({
-              lib,
-              ...
-            }: {
+            ({lib, ...}: {
               boot.loader.efi.canTouchEfiVariables = true;
               boot.loader.systemd-boot.enable = lib.mkForce false;
               boot.lanzaboote = {
@@ -104,11 +107,12 @@
   in {
     nixosConfigurations = let
       mesh = import ./modules/mesh/mesh.nix;
-      mkHostConfig = hostName: mkHost {
-        inherit hostName;
-        extraModules = [(./hosts + "/${hostName}/default.nix")];
-        home = import (./hosts + "/${hostName}/home.nix");
-      };
+      mkHostConfig = hostName:
+        mkHost {
+          inherit hostName;
+          extraModules = [(./hosts + "/${hostName}/default.nix")];
+          home = import (./hosts + "/${hostName}/home.nix");
+        };
     in
       builtins.listToAttrs (map (hostName: {
           name = hostName;
@@ -120,12 +124,13 @@
     checks = let
       mesh = import ./modules/mesh/mesh.nix;
       checkFiles = builtins.filter (n: n != "lib.nix" && builtins.match ".*\\.nix" n != null) (builtins.attrNames (builtins.readDir ./checks));
-      mkCheck = name: import (./checks + "/${name}") {
-        lib = nixpkgs.lib;
-        pkgs = nixpkgs.legacyPackages.x86_64-linux;
-        hosts = self.nixosConfigurations;
-        inherit inputs mesh;
-      };
+      mkCheck = name:
+        import (./checks + "/${name}") {
+          lib = nixpkgs.lib;
+          pkgs = nixpkgs.legacyPackages.x86_64-linux;
+          hosts = self.nixosConfigurations;
+          inherit inputs mesh;
+        };
     in
       nixpkgs.lib.genAttrs ["x86_64-linux"] (system:
         builtins.listToAttrs (map (n: {

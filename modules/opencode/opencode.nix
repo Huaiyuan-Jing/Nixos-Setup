@@ -10,7 +10,16 @@
 # The master key + baseURL must match modules/llm-router/llm-router.nix;
 # checks/16-opencode-router.nix asserts they stay in agreement and that no
 # secret-shaped literal lands in this generated file.
-{lib, ...}: let
+#
+# Skills: ~/.config/opencode/skills is single-sourced too — `matt` comes from
+# the pinned matt-skills flake input (github:mattpocock/skills), `uiux` is
+# vendored under ./skills/uiux. node_modules/ and package*.json stay per-host
+# (build artifacts, gitignored by opencode itself).
+{
+  lib,
+  inputs,
+  ...
+}: let
   masterKey = "sk-local-llm-router"; # loopback-only, not a secret
   port = 8080; # must match llmRouter.port
   baseURL = "http://127.0.0.1:${builtins.toString port}/v1";
@@ -111,4 +120,9 @@ in {
     text = opencodeJson;
     force = true;
   };
+
+  # Skills are non-machine-specific and shared identically across both hosts:
+  # `matt` is the pinned flake input (store path, read-only); `uiux` is vendored.
+  xdg.configFile."opencode/skills/matt".source = inputs.matt-skills;
+  xdg.configFile."opencode/skills/uiux".source = ./skills/uiux;
 }
