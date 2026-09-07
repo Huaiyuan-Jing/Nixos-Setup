@@ -13,6 +13,7 @@ in {
     ../kitty/kitty.nix
     ../helix/helix.nix
     ../swayidle/swayidle.nix
+    ../opencode/opencode.nix
   ];
   home.stateVersion = "24.11";
 
