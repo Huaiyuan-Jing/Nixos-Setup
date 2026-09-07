@@ -61,6 +61,13 @@
       url = "github:mattpocock/skills/5b15a47f2d7150f545fbcacbfe381787fc0230dc";
       flake = false;
     };
+    # ui-ux-pro-max skill family (nextlevelbuilder). Synced declaratively into
+    # ~/.config/opencode/skills/uiux from the repo's .claude/skills subdir.
+    # Pinned to a rev; bump here to update, then re-lock.
+    uiux-skills = {
+      url = "github:nextlevelbuilder/ui-ux-pro-max-skill/4aad0584d92131626b16d4ff4d77f0455385013c";
+      flake = false;
+    };
   };
   outputs = {
     self,

@@ -478,7 +478,8 @@
         "noctalia": "noctalia",
         "opencode": "opencode",
         "rust-overlay": "rust-overlay_2",
-        "superfile": "superfile"
+        "superfile": "superfile",
+        "uiux-skills": "uiux-skills"
       }
     },
     "rust-overlay": {
@@ -587,6 +588,23 @@
       "original": {
         "owner": "nix-systems",
         "repo": "default",
+        "type": "github"
+      }
+    },
+    "uiux-skills": {
+      "flake": false,
+      "locked": {
+        "lastModified": 1788694163,
+        "narHash": "sha256-W04fYlu0pRIz+fW8jFVz33TRxe2rEi2Nrcw+XoZo/jA=",
+        "owner": "nextlevelbuilder",
+        "repo": "ui-ux-pro-max-skill",
+        "rev": "4aad0584d92131626b16d4ff4d77f0455385013c",
+        "type": "github"
+      },
+      "original": {
+        "owner": "nextlevelbuilder",
+        "repo": "ui-ux-pro-max-skill",
+        "rev": "4aad0584d92131626b16d4ff4d77f0455385013c",
         "type": "github"
       }
     },

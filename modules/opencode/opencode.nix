@@ -12,8 +12,9 @@
 # secret-shaped literal lands in this generated file.
 #
 # Skills: ~/.config/opencode/skills is single-sourced too — `matt` comes from
-# the pinned matt-skills flake input (github:mattpocock/skills), `uiux` is
-# vendored under ./skills/uiux. node_modules/ and package*.json stay per-host
+# the pinned matt-skills flake input (github:mattpocock/skills), `uiux` comes
+# from the pinned uiux-skills input (github:nextlevelbuilder/ui-ux-pro-max-skill,
+# its .claude/skills subtree). node_modules/ and package*.json stay per-host
 # (build artifacts, gitignored by opencode itself).
 {
   lib,
@@ -121,8 +122,9 @@ in {
     force = true;
   };
 
-  # Skills are non-machine-specific and shared identically across both hosts:
-  # `matt` is the pinned flake input (store path, read-only); `uiux` is vendored.
+  # Skills are non-machine-specific and shared identically across both hosts.
+  # Both are pinned flake inputs (read-only store paths); `uiux` maps to the
+  # upstream repo's .claude/skills subtree.
   xdg.configFile."opencode/skills/matt".source = inputs.matt-skills;
-  xdg.configFile."opencode/skills/uiux".source = ./skills/uiux;
+  xdg.configFile."opencode/skills/uiux".source = "${inputs.uiux-skills}/.claude/skills";
 }
