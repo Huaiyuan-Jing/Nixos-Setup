@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
-# Render the LiteLLM provider keys into /run/llm-router.env and (re)start the
-# proxy. See ADR 0007 and modules/llm-router/llm-router.nix.
+# Render the LiteLLM provider keys (Mistral / DeepSeek / Gemini) into
+# /run/llm-router.env and (re)start the proxy. See ADR 0007 and
+# modules/llm-router/llm-router.nix.
 #
 # The proxy is loopback-only; its master key is a fixed non-secret. Only the
 # provider keys are secrets, and they follow the repo rule: pass -> pipe ->
@@ -12,6 +13,7 @@ set -euo pipefail
 ENVFILE=/run/llm-router.env
 DEEPSEEK_PASS_ENTRY="litellm/deepseek"
 GEMINI_PASS_ENTRY="litellm/gemini"
+MISTRAL_PASS_ENTRY="litellm/mistral"
 
 # ── 1. credentials (auto-setup on first use, like vpn-up.sh) ──────────────
 ensure_key() {
@@ -36,13 +38,17 @@ ensure_key() {
 
 ensure_key "$DEEPSEEK_PASS_ENTRY" "DeepSeek"
 ensure_key "$GEMINI_PASS_ENTRY" "Gemini"
+ensure_key "$MISTRAL_PASS_ENTRY" "Mistral"
 
 deepseek_key=$(pass show "$DEEPSEEK_PASS_ENTRY" | sed -n 1p)
 gemini_key=$(pass show "$GEMINI_PASS_ENTRY" | sed -n 1p)
+mistral_key=$(pass show "$MISTRAL_PASS_ENTRY" | sed -n 1p)
 
-if [[ -z "$deepseek_key" || -z "$gemini_key" ]]; then
+if [[ -z "$deepseek_key" || -z "$gemini_key" || -z "$mistral_key" ]]; then
   echo "a pass entry is empty" >&2
-  echo "fix with:  pass edit $DEEPSEEK_PASS_ENTRY   (line 1 = key)" >&2
+  echo "fix with:  pass edit $DEEPSEEK_PASS_ENTRY  (line 1 = key)" >&2
+  echo "            pass edit $GEMINI_PASS_ENTRY   (line 1 = key)" >&2
+  echo "            pass edit $MISTRAL_PASS_ENTRY  (line 1 = key)" >&2
   exit 1
 fi
 
@@ -50,8 +56,8 @@ fi
 # The proxy service is hardened (DynamicUser); systemd reads this file as the
 # manager and passes the env vars in, so it must be root-readable only.
 umask 077
-printf 'DEEPSEEK_API_KEY=%s\nGEMINI_API_KEY=%s\n' \
-  "$deepseek_key" "$gemini_key" \
+printf 'DEEPSEEK_API_KEY=%s\nGEMINI_API_KEY=%s\nMISTRAL_API_KEY=%s\n' \
+  "$deepseek_key" "$gemini_key" "$mistral_key" \
   | sudo tee "$ENVFILE" >/dev/null
 sudo chmod 600 "$ENVFILE"
 
