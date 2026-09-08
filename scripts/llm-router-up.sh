@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Render the LiteLLM provider keys (DeepSeek / Gemini) into
+# Render the LiteLLM provider keys (OpenCode Go / DeepSeek / Gemini) into
 # /run/llm-router.env and (re)start the proxy. See ADR 0007 and
 # modules/llm-router/llm-router.nix.
 #
@@ -11,6 +11,7 @@
 set -euo pipefail
 
 ENVFILE=/run/llm-router.env
+OPENCODE_GO_PASS_ENTRY="litellm/opencode-go"
 DEEPSEEK_PASS_ENTRY="litellm/deepseek"
 GEMINI_PASS_ENTRY="litellm/gemini"
 
@@ -35,15 +36,18 @@ ensure_key() {
   fi
 }
 
+ensure_key "$OPENCODE_GO_PASS_ENTRY" "OpenCode Go"
 ensure_key "$DEEPSEEK_PASS_ENTRY" "DeepSeek"
 ensure_key "$GEMINI_PASS_ENTRY" "Gemini"
 
+go_key=$(pass show "$OPENCODE_GO_PASS_ENTRY" | sed -n 1p)
 deepseek_key=$(pass show "$DEEPSEEK_PASS_ENTRY" | sed -n 1p)
 gemini_key=$(pass show "$GEMINI_PASS_ENTRY" | sed -n 1p)
 
-if [[ -z "$deepseek_key" || -z "$gemini_key" ]]; then
+if [[ -z "$go_key" || -z "$deepseek_key" || -z "$gemini_key" ]]; then
   echo "a pass entry is empty" >&2
-  echo "fix with:  pass edit $DEEPSEEK_PASS_ENTRY  (line 1 = key)" >&2
+  echo "fix with:  pass edit $OPENCODE_GO_PASS_ENTRY (line 1 = key)" >&2
+  echo "            pass edit $DEEPSEEK_PASS_ENTRY  (line 1 = key)" >&2
   echo "            pass edit $GEMINI_PASS_ENTRY   (line 1 = key)" >&2
   exit 1
 fi
@@ -52,8 +56,8 @@ fi
 # The proxy service is hardened (DynamicUser); systemd reads this file as the
 # manager and passes the env vars in, so it must be root-readable only.
 umask 077
-printf 'DEEPSEEK_API_KEY=%s\nGEMINI_API_KEY=%s\n' \
-  "$deepseek_key" "$gemini_key" \
+printf 'OPENCODE_GO_API_KEY=%s\nDEEPSEEK_API_KEY=%s\nGEMINI_API_KEY=%s\n' \
+  "$go_key" "$deepseek_key" "$gemini_key" \
   | sudo tee "$ENVFILE" >/dev/null
 sudo chmod 600 "$ENVFILE"
 

@@ -14,11 +14,11 @@ The highest-ranked model currently assigned to a tier. When a message is routed 
 ## Providers and roles
 
 **Primary provider (主力)**:
-The provider that carries the bulk of the work because it is smart enough and cheap. There is no single provider heading every tier: DeepSeek (V4 Pro) heads `reasoning`; DeepSeek (V4 Flash) heads `coding` and `quick`. DeepSeek is prepaid/quota-bounded (see Quota-bounded provider).
+The provider that carries the bulk of the work because it is smart enough and cheap. Currently the OpenCode Go plan, a $10/month subscription served from a single OpenAI-compatible endpoint, heads every tier with a different model: DeepSeek V4 Pro heads `reasoning`, Kimi K2.7 Code heads `coding`, DeepSeek V4 Flash heads `quick`. Go is quota-bounded (see Quota-bounded provider).
 _Avoid_: main, default
 
 **Quota-bounded provider**:
-A provider whose included or prepaid usage does not auto-recharge, so exhaustion is sticky until a manual top-up or the plan's monthly reset. Currently DeepSeek. Its deployments carry the quota cooldown fuse so an exhausted account is not re-probed on every request; the auto-renewing backstop carries no fuse.
+A provider whose included or prepaid usage does not auto-recharge, so exhaustion is sticky until a manual top-up or the plan's window/budget reset. Currently both the OpenCode Go plan (usage hard-stops at $12/5h, $30/week, $60/month) and the direct prepaid DeepSeek account. Their deployments carry the quota cooldown fuse so an exhausted account is not re-probed on every request; the auto-renewing backstop carries no fuse.
 _Avoid_: prepaid, pay-as-you-go (too vague)
 
 **Backstop provider (兜底)**:
@@ -31,7 +31,7 @@ GitHub Copilot and Ollama Cloud. Meter-free, but each has its own usage caps. Th
 ## Failover
 
 **Quota exhaustion**:
-The condition that marks a provider unavailable for the session. Triggered by HTTP 429 (rate limit), 402 (insufficient balance), or 5xx (server error). Auth failures (401/403) are NOT quota exhaustion. Exception: a quota-bounded provider's plan-budget hard stop can surface as 401/402/429 (key/plan dependent) — on DeepSeek, repeated 401/402/429 after earlier successes should be treated as exhaustion.
+The condition that marks a provider unavailable for the session. Triggered by HTTP 429 (rate limit), 402 (insufficient balance), or 5xx (server error). Auth failures (401/403) are NOT quota exhaustion. Exception: a quota-bounded provider's plan-budget hard stop can surface as 401/402/429 (key/plan dependent) — on OpenCode Go and DeepSeek, repeated 401/402/429 after earlier successes should be treated as exhaustion.
 _Avoid_: rate limit, out of balance (these are causes, not the state)
 
 **Sticky failover**:
@@ -42,7 +42,7 @@ _Avoid_: transient, per-request failover
 The user action that clears sticky failover state and returns traffic to the tier's head provider (e.g. after topping up the balance).
 
 **Cross-provider failover**:
-Moving a still-running task to a *different provider's* model after quota exhaustion (DeepSeek → Gemini on the code tiers; DeepSeek → Gemini on `reasoning`). Contrast with **intra-provider fallback**, which swaps to another model of the *same* provider.
+Moving a still-running task to a *different provider's* model after quota exhaustion (every tier: OpenCode Go → direct DeepSeek → Gemini). Contrast with **intra-provider fallback**, which swaps to another model of the *same* provider.
 _Avoid_: failover (alone, ambiguous — always state which axis)
 
 **Sticky backstop**:
@@ -55,7 +55,7 @@ A logical model name (e.g. `reasoning`, `coding`, `quick`) that an opencode agen
 _Avoid_: model name, deployment (alias is the client-facing name; deployment is a concrete provider model)
 
 **Deployment chain**:
-The ordered list of real provider+model pairs behind one alias, e.g. `coding` = DeepSeek V4 Flash → Gemini flash (`quick` mirrors `coding`; `reasoning` is DeepSeek V4 Pro → Gemini pro). The fabric walks the chain when the head deployment exhausts or errors.
+The ordered list of real provider+model pairs behind one alias, e.g. `reasoning` = Go DeepSeek V4 Pro → direct DeepSeek V4 Pro → Gemini pro; `coding` = Go Kimi K2.7 Code → direct DeepSeek V4 Flash → Gemini flash; `quick` = Go DeepSeek V4 Flash → direct DeepSeek V4 Flash → Gemini flash. The fabric walks the chain when the head deployment exhausts or errors.
 _Avoid_: fallback list (chain is the full ordered set, not just the fallback tail)
 
 **Routing fabric**:

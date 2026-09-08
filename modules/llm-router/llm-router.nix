@@ -3,12 +3,17 @@
 #
 # opencode agents pin to three alias models (reasoning / coding / quick);
 # each alias resolves here to an ORDERED cross-provider deployment chain.
-# reasoning = DeepSeek V4 Pro -> Gemini 2.5 Pro. coding & quick = DeepSeek
-# V4 Flash -> Gemini flash backstop. DeepSeek is prepaid/quota-bounded
-# (no auto-recharge), so its deployments carry the quota cooldown fuse;
-# Gemini is the auto-renewing backstop and carries none. The proxy absorbs
-# quota exhaustion with ordered fallback + cooldown, so a mid-task
-# DeepSeek balance-out never interrupts the run.
+# reasoning = Go DeepSeek V4 Pro -> DeepSeek V4 Pro -> Gemini 2.5 Pro.
+# coding = Go Kimi K2.7 Code -> DeepSeek V4 Flash -> Gemini flash backstop.
+# quick = Go DeepSeek V4 Flash -> DeepSeek V4 Flash -> Gemini flash backstop.
+# Go (the OpenCode Go plan) serves its models from the single OpenAI-compatible
+# endpoint https://opencode.ai/zen/go/v1 (model ids deepseek-v4-pro /
+# kimi-k2.7-code / deepseek-v4-flash). Go usage hard-stops at $12/5h,
+# $30/week, $60/month and the direct prepaid DeepSeek account is quota-bounded
+# too, so their deployments carry the quota cooldown fuse; Gemini is the
+# auto-renewing backstop and carries none. The proxy absorbs quota exhaustion
+# with ordered fallback + cooldown, so a mid-task quota balance-out never
+# interrupts the run.
 #
 # Secrets: provider keys are read from the env file at /run/llm-router.env,
 # which scripts/llm-router-up.sh renders from pass. The proxy master key is a
@@ -45,8 +50,9 @@
     // lib.optionalAttrs (d.cooldownTime != null) {
       # Best-effort 402 fuse: `allowed_fails` failures in the rolling window
       # trip a `cooldown_time` cool-down, so an exhausted prepaid quota-bounded
-      # provider (DeepSeek) is not re-probed on every request (see ADR 0007 —
-      # litellm has no native 402 class, so this is an approximation).
+      # provider (OpenCode Go plan / direct DeepSeek) is not re-probed on every
+      # request (see ADR 0007 — litellm has no native 402 class, so this is an
+      # approximation).
       model_info = {
         allowed_fails = d.allowedFails;
         cooldown_time = d.cooldownTime;
@@ -100,45 +106,66 @@ in {
       default = {
         reasoning = [
           {
+            model = "openai/deepseek-v4-pro";
+            apiKeyEnv = "OPENCODE_GO_API_KEY";
+            order = 1;
+            apiBase = "https://opencode.ai/zen/go/v1";
+            cooldownTime = 3600;
+          }
+          {
             model = "deepseek/deepseek-v4-pro";
             apiKeyEnv = "DEEPSEEK_API_KEY";
-            order = 1;
+            order = 2;
             cooldownTime = 3600;
           }
           {
             model = "gemini/gemini-2.5-pro";
             apiKeyEnv = "GEMINI_API_KEY";
-            order = 2;
+            order = 3;
           }
         ];
         coding = [
           {
+            model = "openai/kimi-k2.7-code";
+            apiKeyEnv = "OPENCODE_GO_API_KEY";
+            order = 1;
+            apiBase = "https://opencode.ai/zen/go/v1";
+            cooldownTime = 3600;
+          }
+          {
             model = "deepseek/deepseek-v4-flash";
             apiKeyEnv = "DEEPSEEK_API_KEY";
-            order = 1;
+            order = 2;
             cooldownTime = 3600;
           }
           {
             model = "gemini/gemini-2.5-flash";
             apiKeyEnv = "GEMINI_API_KEY";
-            order = 2;
+            order = 3;
           }
         ];
         quick = [
           {
+            model = "openai/deepseek-v4-flash";
+            apiKeyEnv = "OPENCODE_GO_API_KEY";
+            order = 1;
+            apiBase = "https://opencode.ai/zen/go/v1";
+            cooldownTime = 3600;
+          }
+          {
             model = "deepseek/deepseek-v4-flash";
             apiKeyEnv = "DEEPSEEK_API_KEY";
-            order = 1;
+            order = 2;
             cooldownTime = 3600;
           }
           {
             model = "gemini/gemini-2.5-flash";
             apiKeyEnv = "GEMINI_API_KEY";
-            order = 2;
+            order = 3;
           }
         ];
       };
-      description = "Alias name -> ordered deployment chain (reasoning: DeepSeek -> Gemini; coding/quick: DeepSeek -> Gemini).";
+      description = "Alias name -> ordered deployment chain (every alias: OpenCode Go -> DeepSeek -> Gemini).";
     };
   };
 

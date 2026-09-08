@@ -5,10 +5,13 @@
 # literal in the module, the generated opencode config, or the secret script
 # — the secrets path is pass -> pipe -> /run/llm-router.env, never the repo.
 #
-# Chain-shape pin: `reasoning` = DeepSeek V4 Pro -> Gemini 2.5 Pro.
-# `coding` and `quick` = DeepSeek V4 Flash -> Gemini flash. DeepSeek is
-# prepaid/quota-bounded so its deployments carry the quota cooldown fuse;
-# Gemini deployments do not.
+# Chain-shape pin: every alias is a 3-deployment chain — order 1 is the
+# OpenCode Go plan model (reasoning deepseek-v4-pro / coding kimi-k2.7-code /
+# quick deepseek-v4-flash) served from the shared OpenAI-compatible endpoint
+# https://opencode.ai/zen/go/v1; order 2 is direct DeepSeek; order 3 is the
+# Gemini auto-renew backstop. Go (usage hard-stops at $12/5h, $30/week,
+# $60/month) and DeepSeek (prepaid) are quota-bounded so their deployments
+# carry the quota cooldown fuse; Gemini deployments do not.
 {
   lib,
   pkgs,
@@ -39,35 +42,34 @@
     models = host.config.llmRouter.models;
     # findFirst's "not found" default; model = null makes the shape assertions
     # below fail cleanly when an order slot is missing.
-    notFound = {model = null; apiKeyEnv = null; cooldownTime = null; allowedFails = null;};
+    notFound = {model = null; apiKeyEnv = null; apiBase = null; cooldownTime = null; allowedFails = null;};
     depl = alias: order: lib.findFirst (d: d.order == order) notFound models.${alias};
     showModel = d: if d.model == null then "<missing>" else d.model;
 
-    # coding & quick are DeepSeek V4 Flash -> Gemini flash.
-    codeShape = alias:
-      lib.assertMsg (builtins.length models.${alias} == 2) "${name}: ${alias} must have exactly 2 deployments"
-      && lib.assertMsg ((depl alias 1).model == "deepseek/deepseek-v4-flash")
-      "${name}: ${alias} order 1 must be deepseek/deepseek-v4-flash (got ${showModel (depl alias 1)})"
-      && lib.assertMsg ((depl alias 1).apiKeyEnv == "DEEPSEEK_API_KEY") "${name}: ${alias} order 1 must read DEEPSEEK_API_KEY"
-      && lib.assertMsg ((depl alias 1).cooldownTime == 3600) "${name}: ${alias} order 1 (DeepSeek) quota fuse must cool down for 3600s"
-      && lib.assertMsg ((depl alias 1).allowedFails == 1) "${name}: ${alias} order 1 (DeepSeek) quota fuse must trip after 1 allowed fail"
-      && lib.assertMsg ((depl alias 2).model == "gemini/gemini-2.5-flash")
-      "${name}: ${alias} order 2 must be gemini/gemini-2.5-flash (got ${showModel (depl alias 2)})"
-      && lib.assertMsg ((depl alias 2).apiKeyEnv == "GEMINI_API_KEY") "${name}: ${alias} order 2 must read GEMINI_API_KEY"
-      && lib.assertMsg ((depl alias 2).cooldownTime == null) "${name}: ${alias} order 2 (Gemini) must NOT carry the cooldown fuse";
-
-    # reasoning: DeepSeek V4 Pro -> Gemini 2.5 Pro.
-    reasoningShape =
-      lib.assertMsg (builtins.length models.reasoning == 2) "${name}: reasoning must have exactly 2 deployments"
-      && lib.assertMsg ((depl "reasoning" 1).model == "deepseek/deepseek-v4-pro")
-      "${name}: reasoning order 1 must stay deepseek/deepseek-v4-pro (got ${showModel (depl "reasoning" 1)})"
-      && lib.assertMsg ((depl "reasoning" 1).apiKeyEnv == "DEEPSEEK_API_KEY") "${name}: reasoning order 1 must read DEEPSEEK_API_KEY"
-      && lib.assertMsg ((depl "reasoning" 1).cooldownTime == 3600) "${name}: reasoning order 1 (DeepSeek) quota fuse must cool down for 3600s"
-      && lib.assertMsg ((depl "reasoning" 1).allowedFails == 1) "${name}: reasoning order 1 (DeepSeek) quota fuse must trip after 1 allowed fail"
-      && lib.assertMsg ((depl "reasoning" 2).model == "gemini/gemini-2.5-pro")
-      "${name}: reasoning order 2 must stay gemini/gemini-2.5-pro (got ${showModel (depl "reasoning" 2)})"
-      && lib.assertMsg ((depl "reasoning" 2).apiKeyEnv == "GEMINI_API_KEY") "${name}: reasoning order 2 must read GEMINI_API_KEY"
-      && lib.assertMsg ((depl "reasoning" 2).cooldownTime == null) "${name}: reasoning order 2 (Gemini) must NOT carry the cooldown fuse";
+    # Generic 3-deployment chain pin shared by every alias: order 1 is the
+    # OpenCode Go plan model (api_base = https://opencode.ai/zen/go/v1), order 2
+    # is direct prepaid DeepSeek, order 3 is the Gemini auto-renew backstop.
+    # Go and DeepSeek carry the quota cooldown fuse; Gemini carries none.
+    checkChain = alias: m1: m2: m3:
+      lib.assertMsg (builtins.length models.${alias} == 3) "${name}: ${alias} must have exactly 3 deployments"
+      && lib.assertMsg ((depl alias 1).model == m1)
+      "${name}: ${alias} order 1 must be ${m1} (got ${showModel (depl alias 1)})"
+      && lib.assertMsg ((depl alias 1).apiKeyEnv == "OPENCODE_GO_API_KEY") "${name}: ${alias} order 1 must read OPENCODE_GO_API_KEY"
+      && lib.assertMsg ((depl alias 1).apiBase == "https://opencode.ai/zen/go/v1")
+      "${name}: ${alias} order 1 must point at the OpenCode Go endpoint https://opencode.ai/zen/go/v1"
+      && lib.assertMsg ((depl alias 1).cooldownTime == 3600) "${name}: ${alias} order 1 (OpenCode Go) quota fuse must cool down for 3600s"
+      && lib.assertMsg ((depl alias 1).allowedFails == 1) "${name}: ${alias} order 1 (OpenCode Go) quota fuse must trip after 1 allowed fail"
+      && lib.assertMsg ((depl alias 2).model == m2)
+      "${name}: ${alias} order 2 must be ${m2} (got ${showModel (depl alias 2)})"
+      && lib.assertMsg ((depl alias 2).apiKeyEnv == "DEEPSEEK_API_KEY") "${name}: ${alias} order 2 must read DEEPSEEK_API_KEY"
+      && lib.assertMsg ((depl alias 2).apiBase == null) "${name}: ${alias} order 2 (DeepSeek) must not override api_base"
+      && lib.assertMsg ((depl alias 2).cooldownTime == 3600) "${name}: ${alias} order 2 (DeepSeek) quota fuse must cool down for 3600s"
+      && lib.assertMsg ((depl alias 2).allowedFails == 1) "${name}: ${alias} order 2 (DeepSeek) quota fuse must trip after 1 allowed fail"
+      && lib.assertMsg ((depl alias 3).model == m3)
+      "${name}: ${alias} order 3 must be ${m3} (got ${showModel (depl alias 3)})"
+      && lib.assertMsg ((depl alias 3).apiKeyEnv == "GEMINI_API_KEY") "${name}: ${alias} order 3 must read GEMINI_API_KEY"
+      && lib.assertMsg ((depl alias 3).apiBase == null) "${name}: ${alias} order 3 (Gemini) must not override api_base"
+      && lib.assertMsg ((depl alias 3).cooldownTime == null) "${name}: ${alias} order 3 (Gemini) must NOT carry the cooldown fuse";
   in
     lib.assertMsg lit.enable "${name}: litellm proxy not enabled"
     && lib.assertMsg (lit.host == "127.0.0.1") "${name}: litellm must be loopback-bound"
@@ -78,9 +80,9 @@
     && lib.assertMsg (!lib.hasInfix "kimchi" ocGen) "${name}: kimchi plugin/provider/agent must be removed from opencode config"
     && lib.assertMsg (lib.hasInfix baseURL ocGen) "${name}: opencode baseURL must point at the litellm loopback port"
     && lib.assertMsg (!secretish ocGen) "${name}: no secret-shaped literal allowed in the generated opencode config"
-    && codeShape "coding"
-    && codeShape "quick"
-    && reasoningShape;
+    && checkChain "reasoning" "openai/deepseek-v4-pro" "deepseek/deepseek-v4-pro" "gemini/gemini-2.5-pro"
+    && checkChain "coding" "openai/kimi-k2.7-code" "deepseek/deepseek-v4-flash" "gemini/gemini-2.5-flash"
+    && checkChain "quick" "openai/deepseek-v4-flash" "deepseek/deepseek-v4-flash" "gemini/gemini-2.5-flash";
 
   firstLit = (lib.head hostList).config.services.litellm.settings.model_list;
   firstOc = opencodeText (lib.head hostList);
@@ -99,7 +101,13 @@
     && lib.assertMsg (lib.hasInfix "DEEPSEEK_API_KEY" scriptText)
     "scripts/llm-router-up.sh must render DEEPSEEK_API_KEY into /run/llm-router.env"
     && lib.assertMsg (lib.hasInfix "GEMINI_API_KEY" scriptText)
-    "scripts/llm-router-up.sh must render GEMINI_API_KEY into /run/llm-router.env";
+    "scripts/llm-router-up.sh must render GEMINI_API_KEY into /run/llm-router.env"
+    && lib.assertMsg (lib.hasInfix "OPENCODE_GO_API_KEY" scriptText)
+    "scripts/llm-router-up.sh must render OPENCODE_GO_API_KEY into /run/llm-router.env"
+    && lib.assertMsg (lib.hasInfix "OPENCODE_GO_API_KEY" modText)
+    "modules/llm-router must read OPENCODE_GO_API_KEY for the OpenCode Go deployments"
+    && lib.assertMsg (lib.hasInfix "https://opencode.ai/zen/go/v1" modText)
+    "modules/llm-router must point the OpenCode Go deployments at https://opencode.ai/zen/go/v1";
 
   ok =
     fileChecks
