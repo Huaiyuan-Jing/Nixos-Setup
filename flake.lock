@@ -66,26 +66,6 @@
         "type": "github"
       }
     },
-    "codex-desktop-nixos": {
-      "inputs": {
-        "nixpkgs": [
-          "nixpkgs"
-        ]
-      },
-      "locked": {
-        "lastModified": 1778138562,
-        "narHash": "sha256-S18c87PgnupLlKBXFWSLm63Y21bzmapX3dFOnxq0tEk=",
-        "owner": "mwmdev",
-        "repo": "codex-desktop-nixos",
-        "rev": "6ffcb61932671a267afe906dd26090f770416986",
-        "type": "github"
-      },
-      "original": {
-        "owner": "mwmdev",
-        "repo": "codex-desktop-nixos",
-        "type": "github"
-      }
-    },
     "crane": {
       "locked": {
         "lastModified": 1788465171,
@@ -489,7 +469,6 @@
         "aagl": "aagl",
         "bypy-nix": "bypy-nix",
         "chaotic": "chaotic",
-        "codex-desktop-nixos": "codex-desktop-nixos",
         "helium": "helium",
         "home-manager": "home-manager_2",
         "lanzaboote": "lanzaboote",

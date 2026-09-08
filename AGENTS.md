@@ -49,7 +49,6 @@ Nixos-Setup/
 │       ├── docker/docker.nix    # Rootless Docker daemon (no rootful socket/group)
 │       ├── llm-router/llm-router.nix # Per-host LiteLLM proxy: alias chains (every alias: Go→DeepSeek→Gemini), loopback-only (ADR 0007)
 │       ├── opencode/opencode.nix # Generates ~/.config/opencode/opencode.jsonc + skills symlinks; agents pin to the proxy aliases
-│       ├── codex-desktop/codex-desktop.nix # Codex Desktop: mwmdev wrapper around a user-provided official Electron bundle at ~/Code/codex-app (runtime state) + codex CLI
 │       └── ...                  # Other service modules
 ├── pkgs/piliplus/               # Vendored piliplus (upstream 2.1.3 Linux release bundle; nixpkgs pins 2.1.0)
 └── .gitignore                   # Excludes sensitive files (*.password.txt, *private.asc, layout.kdl)
@@ -130,9 +129,6 @@ Steam runs with CachyOS's x86-64-v3-compiled Proton (`proton-cachyos_x86_64_v3`,
 
 **Skills sync:** `~/.config/opencode/skills` is single-sourced too — `skills/matt` is the pinned `matt-skills` flake input (`github:mattpocock/skills`, rev pinned in `flake.nix`; bump the rev + re-lock to update), and `skills/uiux` is the pinned `uiux-skills` input (`github:nextlevelbuilder/ui-ux-pro-max-skill`, its `.claude/skills` subtree). `node_modules/` and `package*.json` stay per-host (opencode's own plugin build artifacts, gitignored by `~/.config/opencode/.gitignore`) — do not sync those.
 
-### Codex Desktop (both hosts)
-Codex Desktop + the codex CLI are installed via home-manager from `modules/codex-desktop/codex-desktop.nix`, backed by the pinned `github:mwmdev/codex-desktop-nixos` flake input. The codex CLI (`pkgs.codex`, nixpkgs) is installed unconditionally; the Electron wrapper from the upstream flake is attached **only** while a *complete* unpacked official bundle is present at `~/Code/codex-app` (runtime state) — the module probes the required artifacts at eval (electron, `resources/app.asar`, `content/webview/index.html`, bundled `openai-bundled` plugin marketplace), so a half-synced bundle is treated as absent: builds never break while the bundle is missing or mid-sync. An incomplete bundle emits an **evaluation** warning listing the missing files and skips the wrapper (never a broken eval) while the codex CLI stays installed — finish the sync, then rebuild. A complete-but-corrupt bundle still fails the wrapper *build* loudly (upstream `package.nix` installPhase) — deliberate. The bundle is OpenAI-proprietary, never in git — it is Syncthing-synced between hosts since `~/Code` is synced and both hosts are x86_64. Also note that once a complete bundle is present, `nix flake check` copies the whole bundle dir into the store at eval time (checks/09 forces toplevel drvPath), so keep the dir free of junk. `checks/18-codex-desktop.nix` pins the wiring.
-
 ### Kernel Policy
 Both machines share one kernel module (`modules/kernel/kernel.nix`) that rebuilds `linuxPackages_cachyos-lto` through chaotic-nyx's `cachyOverride` with `_processor_opt = "NATIVE"` (`-march=native`): each host compiles its own kernel locally, tuned for its own CPU (Zen 5 + AVX-512 on desktop, Alder Lake on ThinkPad). ThinLTO, `-O3`, BORE + sched_ext are kept; CPU mitigations untouched; `DEBUG_INFO_BTF` stays on for scx/BPF. See `CONTEXT.md` and `docs/adr/0001-kernel-optimization-policy.md`.
 
@@ -211,7 +207,6 @@ The flake pulls from these sources (check `flake.nix` for URLs):
 - **AAGL GTK Launcher** (An Anime Game Launcher) — anime game launcher with GTK GUI
 - **llmit**: Personal CLI tool (hosted on Codeberg: `HYJING/llmit`)  
 - **bypy-nix**: BaiduNetdisk client (`Huaiyuan-Jing/bypy-nix`)  
-- **codex-desktop-nixos**: Nix packaging for a user-provided Codex Desktop Electron bundle (`mwmdev/codex-desktop-nixos`)  
 
 ---
 
