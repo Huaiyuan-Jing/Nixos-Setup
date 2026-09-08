@@ -14,7 +14,7 @@ in {
     ../helix/helix.nix
     ../swayidle/swayidle.nix
     ../opencode/opencode.nix
-    ../vibe/vibe.nix
+    ../codex-desktop/codex-desktop.nix
   ];
   home.stateVersion = "24.11";
 
@@ -36,7 +36,6 @@ in {
     prismlauncher
     libreoffice
     inputs.opencode.packages.${pkgs.stdenv.hostPlatform.system}.default
-    mistral-vibe
     ollama
     inputs.bypy-nix.packages.${pkgs.stdenv.hostPlatform.system}.default
     aria2

@@ -68,6 +68,13 @@
       url = "github:nextlevelbuilder/ui-ux-pro-max-skill/4aad0584d92131626b16d4ff4d77f0455385013c";
       flake = false;
     };
+    # Codex Desktop (OpenAI): mwmdev's NixOS packaging around a user-provided
+    # unpacked official Electron bundle (bundle is runtime state at
+    # ~/Code/codex-app, synced between hosts via Syncthing — never in git).
+    codex-desktop-nixos = {
+      url = "github:mwmdev/codex-desktop-nixos";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
   };
   outputs = {
     self,

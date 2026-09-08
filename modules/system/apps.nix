@@ -14,18 +14,6 @@
         extraArgs = "-cef-disable-gpu-compositing";
       };
       piliplus = final.callPackage ../../pkgs/piliplus/package.nix {};
-      # mistral-vibe: the nixpkgs build runs the upstream pytest suite as an
-      # install check. A handful of Textual-UI tests with ~2s timing deadlines
-      # flake under xdist parallel load (`-n auto` = 12 workers here), randomly
-      # breaking `nixos-rebuild switch`. Known upstream (open):
-      # https://github.com/mistralai/mistral-vibe/issues/975
-      # Skip the check in our builds (suite still runs in nixpkgs/upstream CI).
-      # NOTE: `doInstallCheck = false` (the workaround suggested in #975) does
-      # NOT stop the pytest phase in this nixpkgs rev -- it runs as a dist-phase
-      # hook gated by doCheck.
-      mistral-vibe = prev.mistral-vibe.overridePythonAttrs (old: {
-        doCheck = false;
-      });
     })
   ];
   environment.systemPackages = with pkgs; [
