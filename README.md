@@ -17,4 +17,5 @@ The wizard walks you through: SSH key → Codeberg → clone → hostname → ha
 - **Hosts**: `hosts/<name>/` — one directory per machine (hardware config + role-specific options)
 - **Mesh**: `modules/mesh/mesh.json` — single declaration of per-host tailnet IPs, Syncthing ids (+ external devices), and service ports; the flake and all checks derive from it
 - **Kernel**: self-built NATIVE cachyos-lto per host
+- **OpenCode**: installed declaratively as a single default agent (minimal generated config; skills synced from pinned flake inputs). Models/auth are per-host opencode-native — run `opencode auth login` (ChatGPT/Codex subscription first). The local model-routing proxy was removed (ADR 0008).
 - **Sync**: Documents, Code, CalibreLib synced between every host and the TrueNAS via Syncthing

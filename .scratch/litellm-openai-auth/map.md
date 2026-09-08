@@ -3,6 +3,8 @@
 > 研究底稿（map），非 ticket；无 `Status:` 认领、无已批准工作、无子决策票。不包含凭据，无鉴权调用。pinned 版本见文末。
 > 结论先行：不能靠"指向同一 auth.json"复用，也不能靠字段拷贝共享；共享同一 OAuth grant 需要真实适配器改造。本仓库推荐**独立专用登录**（仅提案）。代理当前只有 Go→DeepSeek→Gemini 链，无任何真实 OpenAI/chatgpt 部署。
 
+> 已批准实现 spec（2026-09-08）：见同目录 [`spec.md`](spec.md)。本 map 保留为研究历史；spec 记录了与旧链路（Go）相关的最终取舍。
+
 ## 1. 当前架构与本问题落点
 
 - 代理 `../../modules/llm-router/llm-router.nix`：`services.litellm`（nixpkgs 模块）以 **DynamicUser + ProtectHome** 运行、stateDir `/var/lib/litellm`；provider 密钥运行时经 `/run/llm-router.env` 注入（`../../scripts/llm-router-up.sh` 渲染自 pass）。`llmRouter.models` 默认链为 Go→DeepSeek→Gemini，**未含任何 OpenAI**。
