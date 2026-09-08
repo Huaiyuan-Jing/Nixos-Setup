@@ -3,11 +3,13 @@
 #   - the desktop module is imported from the shared home config and consumes
 #     the pinned codex-desktop-nixos flake input
 #   - the codex CLI (pkgs.codex) is in home.packages whenever the feature is on
-#   - the Electron wrapper is attached ONLY while the unpacked official bundle
-#     exists at the shared bundlePath (~/Code/codex-app, runtime state). The
-#     wrapper's src is that directory, so referencing it while missing would
-#     break checks/09-toplevel-drv (drvPath eval) — the gate must never be
-#     "simplified" away.
+#   - the Electron wrapper is attached ONLY while a *complete* unpacked
+#     official bundle is present at the shared bundlePath (~/Code/codex-app,
+#     runtime state): the module gates on artifact completeness via ./bundle.nix
+#     (electron, resources/app.asar, content/webview/index.html, bundled
+#     openai-bundled marketplace), so a half-synced bundle is treated as absent
+#     and never reaches a derivation src (checks/09-toplevel-drv forces drvPath
+#     eval) — the gate must never be "simplified" away.
 {
   lib,
   pkgs,
@@ -15,6 +17,7 @@
   ...
 }: let
   c = import ./lib.nix {inherit lib pkgs;};
+  bundleCheck = import ../modules/codex-desktop/bundle.nix {inherit lib;};
 
   moduleText = builtins.readFile ../modules/codex-desktop/codex-desktop.nix;
   commonText = builtins.readFile ../modules/home/common.nix;
@@ -25,8 +28,10 @@
     "codex-desktop module must consume the codex-desktop-nixos flake input"
     && lib.assertMsg (lib.hasInfix "pkgs.codex" moduleText)
     "codex-desktop module must install the codex CLI from nixpkgs"
-    && lib.assertMsg (lib.hasInfix "pathExists" moduleText)
-    "codex-desktop module must gate the Electron wrapper on bundle presence (a missing bundle path must never reach a derivation src)"
+    && lib.assertMsg (lib.hasInfix "./bundle.nix" moduleText)
+    "codex-desktop module must share the bundle-usability predicate via ./bundle.nix"
+    && lib.assertMsg (lib.hasInfix "missingArtifacts" moduleText)
+    "codex-desktop module must gate the Electron wrapper on bundle artifact completeness (a half-synced bundle must never reach a derivation src)"
     && lib.assertMsg (lib.hasInfix "../codex-desktop/codex-desktop.nix" commonText)
     "modules/home/common.nix must import ../codex-desktop/codex-desktop.nix";
 
@@ -36,7 +41,7 @@
     codexNames = builtins.filter (n: lib.hasPrefix "codex-" n) (builtins.map (p: p.name or "") (hm.home.packages or []));
     hasCli = builtins.any (n: !lib.hasPrefix "codex-desktop-nixos" n) codexNames;
     hasDesktop = builtins.any (n: lib.hasPrefix "codex-desktop-nixos" n) codexNames;
-    bundleHere = builtins.pathExists bundlePath;
+    bundleHere = bundleCheck.usable bundlePath;
   in
     lib.assertMsg (cdx != null && cdx.enable == true)
     "${name}: programs.codex-desktop must be enabled"
@@ -45,7 +50,7 @@
     && lib.assertMsg hasCli
     "${name}: codex CLI (pkgs.codex) must be in home.packages"
     && lib.assertMsg (if bundleHere then hasDesktop else !hasDesktop)
-    "${name}: codex-desktop wrapper presence must track bundle existence at ${toString bundlePath} (present: ${if bundleHere then "yes" else "no"}, wrapper installed: ${if hasDesktop then "yes" else "no"})";
+    "${name}: codex-desktop wrapper presence must track bundle *usability* (complete artifacts present) at ${toString bundlePath} (usable: ${if bundleHere then "yes" else "no"}, wrapper installed: ${if hasDesktop then "yes" else "no"})";
 
   ok =
     fileChecks
