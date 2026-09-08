@@ -3,13 +3,12 @@
 #
 # opencode agents pin to three alias models (reasoning / coding / quick);
 # each alias resolves here to an ORDERED cross-provider deployment chain.
-# reasoning = DeepSeek V4 Pro -> Gemini 2.5 Pro. coding & quick = Mistral
-# Codestral (student coding plan, monthly included usage that hard-stops) ->
-# DeepSeek V4 Flash -> Gemini flash backstop. Mistral and DeepSeek are
-# prepaid/quota-bounded (no auto-recharge), so their deployments carry the
-# quota cooldown fuse; Gemini is the auto-renewing backstop and carries none.
-# The proxy absorbs quota exhaustion with ordered fallback + cooldown, so a
-# mid-task Mistral/DeepSeek balance-out never interrupts the run.
+# reasoning = DeepSeek V4 Pro -> Gemini 2.5 Pro. coding & quick = DeepSeek
+# V4 Flash -> Gemini flash backstop. DeepSeek is prepaid/quota-bounded
+# (no auto-recharge), so its deployments carry the quota cooldown fuse;
+# Gemini is the auto-renewing backstop and carries none. The proxy absorbs
+# quota exhaustion with ordered fallback + cooldown, so a mid-task
+# DeepSeek balance-out never interrupts the run.
 #
 # Secrets: provider keys are read from the env file at /run/llm-router.env,
 # which scripts/llm-router-up.sh renders from pass. The proxy master key is a
@@ -46,9 +45,8 @@
     // lib.optionalAttrs (d.cooldownTime != null) {
       # Best-effort 402 fuse: `allowed_fails` failures in the rolling window
       # trip a `cooldown_time` cool-down, so an exhausted prepaid quota-bounded
-      # provider (Mistral student plan / DeepSeek) is not re-probed on every
-      # request (see ADR 0007 — litellm has no native 402 class, so this is an
-      # approximation).
+      # provider (DeepSeek) is not re-probed on every request (see ADR 0007 —
+      # litellm has no native 402 class, so this is an approximation).
       model_info = {
         allowed_fails = d.allowedFails;
         cooldown_time = d.cooldownTime;
@@ -115,44 +113,32 @@ in {
         ];
         coding = [
           {
-            model = "mistral/codestral-latest";
-            apiKeyEnv = "MISTRAL_API_KEY";
-            order = 1;
-            cooldownTime = 3600;
-          }
-          {
             model = "deepseek/deepseek-v4-flash";
             apiKeyEnv = "DEEPSEEK_API_KEY";
-            order = 2;
+            order = 1;
             cooldownTime = 3600;
           }
           {
             model = "gemini/gemini-2.5-flash";
             apiKeyEnv = "GEMINI_API_KEY";
-            order = 3;
+            order = 2;
           }
         ];
         quick = [
           {
-            model = "mistral/codestral-latest";
-            apiKeyEnv = "MISTRAL_API_KEY";
-            order = 1;
-            cooldownTime = 3600;
-          }
-          {
             model = "deepseek/deepseek-v4-flash";
             apiKeyEnv = "DEEPSEEK_API_KEY";
-            order = 2;
+            order = 1;
             cooldownTime = 3600;
           }
           {
             model = "gemini/gemini-2.5-flash";
             apiKeyEnv = "GEMINI_API_KEY";
-            order = 3;
+            order = 2;
           }
         ];
       };
-      description = "Alias name -> ordered deployment chain (reasoning: DeepSeek -> Gemini; coding/quick: Mistral -> DeepSeek -> Gemini).";
+      description = "Alias name -> ordered deployment chain (reasoning: DeepSeek -> Gemini; coding/quick: DeepSeek -> Gemini).";
     };
   };
 
