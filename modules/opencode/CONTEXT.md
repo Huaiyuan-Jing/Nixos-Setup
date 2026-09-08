@@ -4,7 +4,9 @@ What opencode is here: the AI coding agent installed declaratively on both hosts
 
 ## Config & skills
 
-The generated config (`~/.config/opencode/opencode.jsonc`) is minimal — schema only (`{"$schema": "https://opencode.ai/config.json"}`), no `provider`, no `agent`, no `model`, no `small_model` — so opencode's own defaults and native provider resolution apply.
+The generated config (`~/.config/opencode/opencode.jsonc`) declares the schema and the Entangle plugin, with no `provider`, `agent`, `model`, or `small_model`, so opencode's own defaults and native provider resolution apply.
+
+Entangle adds phone control of an existing conversation on every host. Restart OpenCode after activating the Home Manager configuration; OpenCode installs the pinned npm plugin at startup. Plugin dependencies stay local to each host. This declaration does not open firewall ports or pair a phone; network access needs separate configuration. Upstream usage: https://github.com/duality-institute/entangle#readme.
 
 `~/.config/opencode/skills` is single-sourced from the pinned flake inputs: `skills/matt` (`github:mattpocock/skills`) and `skills/uiux` (`github:nextlevelbuilder/ui-ux-pro-max-skill`, its `.claude/skills` subtree). Bump the pinned revs in `flake.nix` and re-lock to update. `node_modules/` and `package*.json` stay per-host (opencode's own build artifacts, gitignored by opencode itself) — do not sync them.
 

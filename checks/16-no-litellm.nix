@@ -3,7 +3,7 @@
 # the opencode multi-agent routing architecture are gone. No host may enable a
 # litellm proxy; the llm-router module/script/package/test tree is absent from
 # the active config; and the generated opencode config is the minimal default
-# (schema only — no provider, no custom agent definitions, no pinned model), so
+# (no provider, no custom agent definitions, no pinned model), so
 # opencode runs as a single default agent with per-host native auth.
 {
   lib,
@@ -26,7 +26,7 @@
     && lib.assertMsg (!(oc ? provider) && !(oc ? agent) && !(oc ? model) && !(oc ? small_model))
     "${name}: generated opencode config must be the minimal default (no provider/agent/model — single default agent)"
     && lib.assertMsg ((oc."$schema" or null) == "https://opencode.ai/config.json")
-    "${name}: generated opencode config must be schema-only";
+    "${name}: generated opencode config must declare the opencode schema";
 
   missing = p: !(builtins.pathExists p);
 

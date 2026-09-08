@@ -21,6 +21,7 @@
   xdg.configFile."opencode/opencode.jsonc" = {
     text = builtins.toJSON {
       "$schema" = "https://opencode.ai/config.json";
+      plugin = ["@dualityinstitute/entangle@0.1.2"];
     };
     force = true;
   };
