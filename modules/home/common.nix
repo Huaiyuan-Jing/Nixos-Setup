@@ -36,6 +36,7 @@ in {
     libreoffice
     inputs.opencode.packages.${pkgs.stdenv.hostPlatform.system}.default
     ollama
+    rtk
     inputs.bypy-nix.packages.${pkgs.stdenv.hostPlatform.system}.default
     aria2
     jujutsu
