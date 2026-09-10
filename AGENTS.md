@@ -46,7 +46,7 @@ Nixos-Setup/
 │       ├── helix/helix.nix      # Helix editor config
 │       ├── swayidle/swayidle.nix # Lock/display idle timeouts
 │       ├── docker/docker.nix    # Rootless Docker daemon (no rootful socket/group)
-│       ├── opencode/opencode.nix # Generates ~/.config/opencode/opencode.jsonc (schema-only) + skills symlinks; single default agent, per-host native auth (ADR 0008)
+│       ├── opencode/opencode.nix # Native token economy + skills symlinks; single default agent, per-host native auth (ADR 0008)
 │       └── ...                  # Other service modules
 ├── pkgs/piliplus/               # Vendored piliplus (upstream 2.1.3 Linux release bundle; nixpkgs pins 2.1.0)
 └── .gitignore                   # Excludes sensitive files (*.password.txt, *private.asc, layout.kdl)
@@ -123,11 +123,9 @@ Steam runs with CachyOS's x86-64-v3-compiled Proton (`proton-cachyos_x86_64_v3`,
 `modules/vpn/school.nix` installs the NM openconnect plugin + openconnect CLI. The connection profile is **runtime state** (created by `vpn-up.sh` on first run, like the Syncthing runtime config) because NM forks edited declarative profiles — see ADR `docs/adr/0006-school-vpn-access.md`. Usage: `scripts/vpn-up.sh [push|sms|code]` (default push) / `scripts/vpn-down.sh`, wired as fish abbreviations `vpn` / `vpnd`; Duo is interactive every time. The pass entry `vpn/uiuc` (line 1 = NetID, line 2 = campus password) is set up interactively by vpn-up on first run if missing. The auth group constant `OpenConnect1 (Split)` lives in `scripts/vpn-up.sh` — if the school renames it, openconnect prints the valid groups on stderr. `checks/13-school-vpn.nix` pins gateway/plugin/script decisions.
 
 ### OpenCode (single default agent)
-opencode is installed declaratively on both hosts (`modules/home/common.nix` keeps it in `home.packages`) and runs as a SINGLE default agent. The per-host model-routing proxy and the custom agent zoo were removed from the active config — history: ADR 0007; removal decision: ADR 0008 (both under `docs/adr/`).
+OpenCode runs with native per-host auth/model selection and one default agent (ADR 0008). `modules/opencode/opencode.nix` configures recoverable output previews, short workflow instructions and `OPENCODE_PURE=1` (external plugins skipped); RTK is a CLI, not a plugin. Checks 16/17 pin the architecture and token-economy behavior.
 
-`modules/opencode/opencode.nix` generates schema-only `~/.config/opencode/opencode.jsonc` on all hosts (no plugins, no provider, no agent, no model), and `~/.config/opencode/skills` is single-sourced from the pinned flake inputs: `skills/matt` (`github:mattpocock/skills`) and `skills/uiux` (`github:nextlevelbuilder/ui-ux-pro-max-skill`, its `.claude/skills` subtree). Bump the pinned revs in `flake.nix` + re-lock to update. `node_modules/` and `package*.json` stay per-host (opencode's own plugin build artifacts, gitignored by `~/.config/opencode/.gitignore`) — do not sync those.
-
-Models/auth are opencode-native runtime state per host: run `opencode auth login` on each host (ChatGPT/Codex subscription first); tokens live in opencode's own auth state, never in the repo or pass. A dedicated flake check pins the removal decision: no routing proxy enabled, the deleted module/script/package/test paths stay absent, and the generated opencode config keeps native agent/model defaults.
+When changing OpenCode configuration, skills, auth or token economy, read `modules/opencode/README.md` for the source-of-truth paths, deployment steps and runtime caveats. Tokens stay in OpenCode's native auth state, never in the repo or pass.
 
 ### Kernel Policy
 Both machines share one kernel module (`modules/kernel/kernel.nix`) that rebuilds `linuxPackages_cachyos-lto` through chaotic-nyx's `cachyOverride` with `_processor_opt = "NATIVE"` (`-march=native`): each host compiles its own kernel locally, tuned for its own CPU (Zen 5 + AVX-512 on desktop, Alder Lake on ThinkPad). ThinLTO, `-O3`, BORE + sched_ext are kept; CPU mitigations untouched; `DEBUG_INFO_BTF` stays on for scx/BPF. See `CONTEXT.md` and `docs/adr/0001-kernel-optimization-policy.md`.

@@ -4,8 +4,8 @@
 # The model-routing architecture (per-host proxy + custom agent zoo pinned to
 # the reasoning/coding/quick proxy aliases) is removed (ADR 0007 superseded by
 # ADR 0008). opencode is now a SINGLE default agent: the
-# generated config is minimal (no provider, no custom agent definitions, no
-# pinned model), so opencode's native per-host auth decides the model at
+# generated config adds only recoverable output previews and shared workflow
+# instructions (no provider, custom agents or pinned model). Native auth decides the model at
 # runtime (`opencode auth login`; ChatGPT/Codex subscription first). No
 # secret-shaped literal or provider key ever belongs in this file.
 #
@@ -15,15 +15,28 @@
 # its .claude/skills subtree). node_modules/ and package*.json stay per-host
 # (build artifacts, gitignored by opencode itself).
 {
+  config,
   inputs,
   ...
 }: {
+  # An empty plugin list alone does not disable auto-discovered plugins/*.ts.
+  # Pure mode skips external plugins while retaining built-in native auth.
+  home.sessionVariables.OPENCODE_PURE = "1";
+
   xdg.configFile."opencode/opencode.jsonc" = {
     text = builtins.toJSON {
       "$schema" = "https://opencode.ai/config.json";
+      # Full output stays on disk; this limits only the initial context preview.
+      tool_output = {
+        max_lines = 1000;
+        max_bytes = 32768;
+      };
+      instructions = ["${config.xdg.configHome}/opencode/token-economy.md"];
     };
     force = true;
   };
+
+  xdg.configFile."opencode/token-economy.md".source = ./token-economy.md;
 
   xdg.configFile."opencode/skills/matt".source = inputs.matt-skills;
   xdg.configFile."opencode/skills/uiux".source = "${inputs.uiux-skills}/.claude/skills";
