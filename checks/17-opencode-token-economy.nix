@@ -14,10 +14,10 @@
     home = host.config.home-manager.users.hyjing;
     oc = builtins.fromJSON home.xdg.configFile."opencode/opencode.jsonc".text;
   in
-    lib.assertMsg ((home.home.sessionVariables.OPENCODE_PURE or null) == "1")
-    "${name}: OpenCode must skip external plugins, including auto-discovered local plugins"
+    lib.assertMsg (!(home.home.sessionVariables ? OPENCODE_PURE))
+    "${name}: ordinary opencode startup must allow the existing RTK plugin without a pure-mode environment variable"
     && lib.assertMsg ((oc.plugin or []) == [])
-    "${name}: OpenCode token economy must not depend on plugins"
+    "${name}: locally discovered plugins must not be registered a second time"
     && lib.assertMsg (
       (oc.tool_output or {})
       == {
@@ -36,7 +36,6 @@ in
   (c.mkHostCheck "17-opencode-token-economy" assertHost (lib.attrValues hosts)).overrideAttrs {
     buildCommand = ''
       ${pkgs.python3}/bin/python3 ${./opencode-runtime.py} ${generated} \
-        ${lib.escapeShellArg firstHome.home.sessionVariables.OPENCODE_PURE} \
         ${opencode}/bin/opencode -v
       touch "$out"
     '';

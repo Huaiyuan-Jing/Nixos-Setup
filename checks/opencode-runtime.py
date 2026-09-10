@@ -1,4 +1,4 @@
-"""Exercise the installed CLI without model requests, user auth or external plugins."""
+"""Exercise normal CLI startup and local plugins without model requests or user auth."""
 
 import json
 import os
@@ -11,7 +11,6 @@ import unittest
 
 
 CONFIG = json.loads(Path(sys.argv.pop(1)).read_text())
-PURE = sys.argv.pop(1)
 OPENCODE = sys.argv.pop(1)
 
 
@@ -30,6 +29,11 @@ class OpenCodeRuntime(unittest.TestCase):
             + ', "loaded"); return {}; };'
         )
         (self.config_dir / "opencode.json").write_text(json.dumps(CONFIG))
+        # The sentinel has no npm dependencies. Keep its config read-only so
+        # OpenCode does not bootstrap npm packages in the offline Nix sandbox.
+        (self.config_dir / ".gitignore").write_text("")
+        self.config_dir.chmod(0o555)
+        self.addCleanup(lambda: self.config_dir.chmod(0o755))
         self.env = {
             "PATH": os.environ["PATH"],
             "HOME": str(self.root),
@@ -37,7 +41,6 @@ class OpenCodeRuntime(unittest.TestCase):
             "XDG_DATA_HOME": str(self.root / "data"),
             "XDG_CACHE_HOME": str(self.root / "cache"),
             "XDG_STATE_HOME": str(self.root / "state"),
-            "OPENCODE_PURE": PURE,
             "OPENCODE_DISABLE_MODELS_FETCH": "1",
             "OPENCODE_DISABLE_PROJECT_CONFIG": "1",
         }
@@ -63,7 +66,7 @@ class OpenCodeRuntime(unittest.TestCase):
         resolved = self.cli("config")
         for key, value in CONFIG.items():
             self.assertEqual(resolved[key], value, key)
-        # Discovery is allowed; execution must be skipped even for a local plugin.
+        # Local plugins are discovered without an explicit plugin config entry.
         self.assertTrue(any("sentinel.js" in p for p in resolved["plugin"]))
 
     def test_long_output_is_recoverable_and_exit_status_survives(self):
@@ -82,7 +85,7 @@ class OpenCodeRuntime(unittest.TestCase):
                 self.assertIn(str(saved), result["output"])
                 self.assertEqual(saved.read_text(), text)
                 self.assertLess(len(result["output"]), len(text))
-                self.assertFalse(self.marker.exists(), "external plugin executed")
+                self.assertTrue(self.marker.exists(), "ordinary startup must load local plugins")
 
 
 if __name__ == "__main__":

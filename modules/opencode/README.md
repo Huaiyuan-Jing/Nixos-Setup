@@ -12,11 +12,11 @@ OpenCode is installed on both hosts with native model selection and per-host aut
 
 Model/provider are opencode-native **runtime state per host**: run `opencode auth login` on each machine (ChatGPT/Codex subscription first). Tokens live in opencode's own auth state on the host — never in the repo and never in pass.
 
-## Token economy without external plugins
+## Token economy with RTK
 
-- Home Manager exports `OPENCODE_PURE=1`. This skips external plugins, including auto-discovered `plugins/*.ts` such as a previously installed RTK plugin. An absent or empty `plugin` list alone does not do that. Built-in native auth still loads; `OPENCODE_DISABLE_DEFAULT_PLUGINS` is deliberately unset.
+- Start with plain `opencode`: Home Manager does not set `OPENCODE_PURE`. The existing per-host `~/.config/opencode/plugins/rtk.ts` is auto-discovered and rewrites supported shell commands through `rtk rewrite`. Keep that local plugin; it is not generated or installed by this module. No duplicate `plugin` config entry is needed.
 - Native tool previews are capped at 1000 lines / 32 KiB (upstream defaults: 2000 lines / 50 KiB). Tools using OpenCode's truncation service save the full output and return its path; search/read that file for omitted diagnostics. Some tools, such as Read/Grep, have their own pagination limits. Saved truncation files are temporary (currently cleaned after seven days), not an archive.
-- The shared instructions steer scoped reads, context reuse, concise answers, appropriate checks and explicit RTK CLI use when summaries suffice. Exact source, diffs and structured data stay unfiltered. RTK is already installed via `modules/home/common.nix`; no `rtk init` or command-rewriting hook is needed.
+- The shared instructions steer scoped reads, context reuse, concise answers and appropriate checks. For exact source, diffs and structured data, use dedicated file tools or `rtk proxy <command>` to bypass automatic filtering. The RTK CLI is installed via `modules/home/common.nix`.
 - Skills remain available on demand. Old-tool pruning, earlier compaction, smaller models and reduced reasoning budgets are not used as savings mechanisms.
 
 These settings reduce avoidable context and repetition, not the task's completion criteria. Savings depend on the workload; preview thresholds are not a measured percentage reduction in total tokens. A truncated result may require an additional targeted read. `rtk gain` measures RTK's estimates only, not total OpenCode usage or provider billing.
@@ -29,7 +29,7 @@ On each target host, switch its configuration from this checkout:
 sudo nixos-rebuild switch --flake .#"$(hostname)"
 ```
 
-Log out and back in to load the Home Manager session variables, then **quit and restart OpenCode**. For an existing login session, launch `OPENCODE_PURE=1 opencode` after switching. OpenCode loads configuration only at startup.
+**Quit and restart OpenCode** with plain `opencode`; configuration loads only at startup. If a prior system switch installed the old pure-mode session variable, log out and back in after switching to clear the inherited value.
 
 ```sh
 # Public Nix option/type and architecture checks on both hosts:
@@ -37,7 +37,7 @@ nix flake check --no-build
 # Focused CLI integration check (sandboxed, no auth or model requests):
 nix build .#checks.x86_64-linux.17-opencode-token-economy --no-link -L
 # Inspect the merged config; projects can override global instructions/limits:
-opencode --pure debug config
+opencode debug config
 ```
 
-`debug config` can still list discovered plugin origins in pure mode; this is discovery metadata, not evidence of execution. The integration check exercises the pinned OpenCode CLI with a sentinel local plugin, both output limits, complete saved output, and a failing command's exit status. `checks/16-no-litellm.nix` continues to pin the removed proxy/model-routing architecture.
+`debug config` lists discovered plugin origins; discovery alone is not evidence of execution. The integration check verifies that ordinary startup executes a self-contained local sentinel plugin, and exercises both output limits, complete saved output, and a failing command's exit status. RTK itself remains per-host runtime state. `checks/16-no-litellm.nix` continues to pin the removed proxy/model-routing architecture.

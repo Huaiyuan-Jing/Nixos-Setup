@@ -19,10 +19,7 @@
   inputs,
   ...
 }: {
-  # An empty plugin list alone does not disable auto-discovered plugins/*.ts.
-  # Pure mode skips external plugins while retaining built-in native auth.
-  home.sessionVariables.OPENCODE_PURE = "1";
-
+  # Normal startup retains locally installed plugins such as plugins/rtk.ts.
   xdg.configFile."opencode/opencode.jsonc" = {
     text = builtins.toJSON {
       "$schema" = "https://opencode.ai/config.json";
