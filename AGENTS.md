@@ -47,6 +47,7 @@ Nixos-Setup/
 │       ├── swayidle/swayidle.nix # Lock/display idle timeouts
 │       ├── docker/docker.nix    # Rootless Docker daemon (no rootful socket/group)
 │       ├── opencode/opencode.nix # Native token economy + skills symlinks; single default agent, per-host native auth (ADR 0008)
+│       ├── hermes/hermes.nix    # Hermes Agent CLI (Nous Research), upstream Home Manager module, CLI-only
 │       └── ...                  # Other service modules
 ├── pkgs/piliplus/               # Vendored piliplus (upstream 2.1.3 Linux release bundle; nixpkgs pins 2.1.0)
 └── .gitignore                   # Excludes sensitive files (*.password.txt, *private.asc, layout.kdl)
@@ -127,6 +128,11 @@ OpenCode runs with native per-host auth/model selection and one default agent (A
 
 When changing OpenCode configuration, skills, auth or token economy, read `modules/opencode/README.md` for the source-of-truth paths, deployment steps and runtime caveats. Tokens stay in OpenCode's native auth state, never in the repo or pass.
 
+### Hermes Agent (CLI, both hosts)
+`modules/hermes/hermes.nix` imports Nous Research's upstream Home Manager module (`github:NousResearch/hermes-agent`, `homeManagerModules.default`) and enables the `hermes` CLI only (`programs.hermes-agent.enable`). State lives in `~/.hermes` (`HERMES_HOME`) and provider auth is configured natively with `hermes model` — no keys in the repo or pass. The gateway/backend systemd services (`services.hermes-agent.enable`) and the Electron desktop app stay opt-in and off for now. `checks/18-hermes.nix` pins the CLI-only decision.
+
+The upstream package builds its web dashboard and TUI through import-from-derivation, so `nix flake check --no-build` only passes after the package is built once (see limitation 10).
+
 ### Kernel Policy
 Both machines share one kernel module (`modules/kernel/kernel.nix`) that rebuilds `linuxPackages_cachyos-lto` through chaotic-nyx's `cachyOverride` with `_processor_opt = "NATIVE"` (`-march=native`): each host compiles its own kernel locally, tuned for its own CPU (Zen 5 + AVX-512 on desktop, Alder Lake on ThinkPad). ThinLTO, `-O3`, BORE + sched_ext are kept; CPU mitigations untouched; `DEBUG_INFO_BTF` stays on for scx/BPF. See `CONTEXT.md` and `docs/adr/0001-kernel-optimization-policy.md`.
 
@@ -183,6 +189,7 @@ xz -dc /proc/config.gz | grep CONFIG_X86_NATIVE_CPU   # must print CONFIG_X86_NA
 7. **mDNS/avahi (UDP 5353) is still open**: enabled by an upstream module (GNOME/CUPS stack), deliberately left in place; the firewall check pins the current allowlist so any future auto-opened port trips CI
 8. **jj is the VCS**: commit with `jj commit`, then `jj bookmark move master --to @-`; plain git commits desync the working copy
 9. **School VPN connection profile is runtime state**: created by `scripts/vpn-up.sh` on first run, not declared via ensureProfiles — NetworkManager forks any edited declarative profile and duplicates it on the next boot (ADR `docs/adr/0006-school-vpn-access.md`). Re-creating it from scratch is just `nmcli connection delete uiuc-vpn` + re-run `vpn-up.sh`.
+10. **Hermes Agent uses import-from-derivation (IFD)**: its web/TUI npm builds read the fixed lockfile at eval time, so `nix flake check --no-build` fails until the hermes package is realised once (`nix build --impure --expr '(builtins.getFlake (toString ./.)).inputs.hermes-agent.packages.x86_64-linux.default'`). Building the package happens as part of the rollout anyway.
 
 ---
 
@@ -205,6 +212,7 @@ The flake pulls from these sources (check `flake.nix` for URLs):
 - **AAGL GTK Launcher** (An Anime Game Launcher) — anime game launcher with GTK GUI
 - **llmit**: Personal CLI tool (hosted on Codeberg: `HYJING/llmit`)  
 - **bypy-nix**: BaiduNetdisk client (`Huaiyuan-Jing/bypy-nix`)  
+- **Hermes Agent**: Nous Research AI agent CLI (`NousResearch/hermes-agent`), consumed through its upstream Home Manager module  
 
 ---
 

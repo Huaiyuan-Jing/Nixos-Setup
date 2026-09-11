@@ -55,6 +55,15 @@
     opencode = {
       url = "github:anomalyco/opencode";
     };
+    # Nous Research Hermes Agent. Installed CLI-only through the upstream
+    # Home Manager module (see modules/hermes/hermes.nix).
+    hermes-agent = {
+      url = "github:NousResearch/hermes-agent";
+      inputs.nixpkgs.follows = "nixpkgs";
+      # hermes-agent only uses Home Manager for its own internal checks; reuse
+      # ours instead of locking a second copy.
+      inputs.home-manager.follows = "home-manager";
+    };
     # matt-pocock skills: synced declaratively into ~/.config/opencode/skills/matt
     # (pinned to a rev; bump here to update the skills, then re-lock).
     matt-skills = {
