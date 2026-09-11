@@ -47,7 +47,7 @@ Nixos-Setup/
 │       ├── swayidle/swayidle.nix # Lock/display idle timeouts
 │       ├── docker/docker.nix    # Rootless Docker daemon (no rootful socket/group)
 │       ├── opencode/opencode.nix # Native token economy + skills symlinks; single default agent, per-host native auth (ADR 0008)
-│       ├── hermes/hermes.nix    # Hermes Agent CLI (Nous Research), upstream Home Manager module, CLI-only
+│       ├── hermes/hermes.nix    # Hermes Agent CLI (Nous Research), declarative config, desktop-Ollama default model
 │       └── ...                  # Other service modules
 ├── pkgs/piliplus/               # Vendored piliplus (upstream 2.1.3 Linux release bundle; nixpkgs pins 2.1.0)
 └── .gitignore                   # Excludes sensitive files (*.password.txt, *private.asc, layout.kdl)
@@ -128,8 +128,8 @@ OpenCode runs with native per-host auth/model selection and one default agent (A
 
 When changing OpenCode configuration, skills, auth or token economy, read `modules/opencode/README.md` for the source-of-truth paths, deployment steps and runtime caveats. Tokens stay in OpenCode's native auth state, never in the repo or pass.
 
-### Hermes Agent (CLI, both hosts)
-`modules/hermes/hermes.nix` imports Nous Research's upstream Home Manager module (`github:NousResearch/hermes-agent`, `homeManagerModules.default`) and enables the `hermes` CLI only (`programs.hermes-agent.enable`). State lives in `~/.hermes` (`HERMES_HOME`) and provider auth is configured natively with `hermes model` — no keys in the repo or pass. The gateway/backend systemd services (`services.hermes-agent.enable`) and the Electron desktop app stay opt-in and off for now. `checks/18-hermes.nix` pins the CLI-only decision.
+### Hermes Agent (both hosts, declarative config, desktop Ollama default)
+`modules/hermes/hermes.nix` imports Nous Research's upstream Home Manager module (`github:NousResearch/hermes-agent`, `homeManagerModules.default`) and enables the `hermes` CLI (`programs.hermes-agent.enable`). State lives in `~/.hermes` (`HERMES_HOME`). `services.hermes-agent.enable` is on so Nix owns `~/.hermes/config.yaml` (the module deep-merges `settings` into the file on each activation rather than symlinking it), which also flips `HERMES_MANAGED` on: `hermes model`/TUI config edits are refused until a rebuild. The default model is the desktop's Ollama model `qwen3.6-35B-LynnStyle-128k:latest` via the OpenAI-compatible `custom` provider at `http://<desktop tailnet IP>:11434/v1` (IP/port read from the mesh declaration); Ollama needs no credential, so no key lives in the repo or pass. The gateway (`services.hermes-agent.gateway.enable`), backend (`services.hermes-agent.backend.mode`) and the Electron desktop app are pinned off. `checks/18-hermes.nix` pins that CLI-only + managed-Ollama-default decision, including that the base URL is the Ollama host's declared tailnet endpoint.
 
 The upstream package builds its web dashboard and TUI through import-from-derivation, so `nix flake check --no-build` only passes after the package is built once (see limitation 10).
 
