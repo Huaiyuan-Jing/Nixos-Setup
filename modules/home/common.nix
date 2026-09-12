@@ -14,7 +14,6 @@ in {
     ../helix/helix.nix
     ../swayidle/swayidle.nix
     ../opencode/opencode.nix
-    ../hermes/hermes.nix
   ];
   home.stateVersion = "24.11";
 

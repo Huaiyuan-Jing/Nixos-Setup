@@ -47,7 +47,6 @@ Nixos-Setup/
 │       ├── swayidle/swayidle.nix # Lock/display idle timeouts
 │       ├── docker/docker.nix    # Rootless Docker daemon (no rootful socket/group)
 │       ├── opencode/opencode.nix # Native token economy + skills symlinks; single default agent, per-host native auth (ADR 0008)
-│       ├── hermes/hermes.nix    # Hermes Agent CLI (Nous Research), declarative config, desktop-Ollama default model
 │       └── ...                  # Other service modules
 ├── pkgs/piliplus/               # Vendored piliplus (upstream 2.1.3 Linux release bundle; nixpkgs pins 2.1.0)
 └── .gitignore                   # Excludes sensitive files (*.password.txt, *private.asc, layout.kdl)
@@ -128,11 +127,6 @@ OpenCode runs with native per-host auth/model selection and one default agent (A
 
 When changing OpenCode configuration, skills, auth or token economy, read `modules/opencode/README.md` for the source-of-truth paths, deployment steps and runtime caveats. Tokens stay in OpenCode's native auth state, never in the repo or pass.
 
-### Hermes Agent (both hosts, declarative config, desktop Ollama default)
-`modules/hermes/hermes.nix` imports Nous Research's upstream Home Manager module (`github:NousResearch/hermes-agent`, `homeManagerModules.default`) and enables the `hermes` CLI (`programs.hermes-agent.enable`). State lives in `~/.hermes` (`HERMES_HOME`). `services.hermes-agent.enable` is on so Nix owns `~/.hermes/config.yaml` (the module deep-merges `settings` into the file on each activation rather than symlinking it), which also flips `HERMES_MANAGED` on: `hermes model`/TUI config edits are refused until a rebuild. The default model is the desktop's Ollama model `qwen3.6-35B-LynnStyle-128k:latest` via the OpenAI-compatible `custom` provider at `http://<desktop tailnet IP>:11434/v1` (IP/port read from the mesh declaration); Ollama needs no credential, so no key lives in the repo or pass. The gateway (`services.hermes-agent.gateway.enable`), backend (`services.hermes-agent.backend.mode`) and the Electron desktop app are pinned off. `checks/18-hermes.nix` pins that CLI-only + managed-Ollama-default decision, including that the base URL is the Ollama host's declared tailnet endpoint.
-
-The upstream package builds its web dashboard and TUI through import-from-derivation, so `nix flake check --no-build` only passes after the package is built once (see limitation 10).
-
 ### Kernel Policy
 Both machines share one kernel module (`modules/kernel/kernel.nix`) that rebuilds `linuxPackages_cachyos-lto` through chaotic-nyx's `cachyOverride` with `_processor_opt = "NATIVE"` (`-march=native`): each host compiles its own kernel locally, tuned for its own CPU (Zen 5 + AVX-512 on desktop, Alder Lake on ThinkPad). ThinLTO, `-O3`, BORE + sched_ext are kept; CPU mitigations untouched; `DEBUG_INFO_BTF` stays on for scx/BPF. See `CONTEXT.md` and `docs/adr/0001-kernel-optimization-policy.md`.
 
@@ -189,7 +183,6 @@ xz -dc /proc/config.gz | grep CONFIG_X86_NATIVE_CPU   # must print CONFIG_X86_NA
 7. **mDNS/avahi (UDP 5353) is still open**: enabled by an upstream module (GNOME/CUPS stack), deliberately left in place; the firewall check pins the current allowlist so any future auto-opened port trips CI
 8. **jj is the VCS**: commit with `jj commit`, then `jj bookmark move master --to @-`; plain git commits desync the working copy
 9. **School VPN connection profile is runtime state**: created by `scripts/vpn-up.sh` on first run, not declared via ensureProfiles — NetworkManager forks any edited declarative profile and duplicates it on the next boot (ADR `docs/adr/0006-school-vpn-access.md`). Re-creating it from scratch is just `nmcli connection delete uiuc-vpn` + re-run `vpn-up.sh`.
-10. **Hermes Agent uses import-from-derivation (IFD)**: its web/TUI npm builds read the fixed lockfile at eval time, so `nix flake check --no-build` fails until the hermes package is realised once (`nix build --impure --expr '(builtins.getFlake (toString ./.)).inputs.hermes-agent.packages.x86_64-linux.default'`). Building the package happens as part of the rollout anyway.
 
 ---
 
@@ -212,7 +205,6 @@ The flake pulls from these sources (check `flake.nix` for URLs):
 - **AAGL GTK Launcher** (An Anime Game Launcher) — anime game launcher with GTK GUI
 - **llmit**: Personal CLI tool (hosted on Codeberg: `HYJING/llmit`)  
 - **bypy-nix**: BaiduNetdisk client (`Huaiyuan-Jing/bypy-nix`)  
-- **Hermes Agent**: Nous Research AI agent CLI (`NousResearch/hermes-agent`), consumed through its upstream Home Manager module  
 
 ---
 
