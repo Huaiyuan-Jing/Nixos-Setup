@@ -28,6 +28,7 @@ in {
     signal-desktop
     sshfs
     tree
+    zellij
     tor-browser
     calibre
     obsidian
