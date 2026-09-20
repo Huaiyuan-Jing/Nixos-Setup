@@ -24,6 +24,7 @@ in {
     wl-clipboard
     btop-rocm
     p7zip
+    unrar
     inputs.helium.packages.${pkgs.stdenv.hostPlatform.system}.default
     signal-desktop
     sshfs
