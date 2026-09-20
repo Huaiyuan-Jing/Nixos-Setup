@@ -28,7 +28,7 @@ in {
     host = mesh.hosts.desktop.tailnetIP;
     environmentVariables = {
       OLLAMA_FLASH_ATTENTION = "1";
-      OLLAMA_KV_CACHE_TYPE = "q4_0";
+      # OLLAMA_KV_CACHE_TYPE = "q4_0";
       OLLAMA_NUM_PARALLEL = "1";
       OLLAMA_NUM_CPU = "4";
     };
