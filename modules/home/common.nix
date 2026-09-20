@@ -33,13 +33,11 @@ in {
     calibre
     obsidian
     piliplus
-    inputs.llmit.packages.${pkgs.stdenv.hostPlatform.system}.default
     prismlauncher
     libreoffice
     inputs.opencode.packages.${pkgs.stdenv.hostPlatform.system}.default
     # Node.js for the archify opencode skill CLI (modules/opencode/opencode.nix)
     nodejs
-    ollama
     rtk
     inputs.bypy-nix.packages.${pkgs.stdenv.hostPlatform.system}.default
     aria2

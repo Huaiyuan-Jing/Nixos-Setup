@@ -35,11 +35,6 @@
       url = "github:oxalica/rust-overlay";
       inputs.nixpkgs.follows = "nixpkgs";
     };
-    # My llmit tool
-    llmit = {
-      url = "git+https://codeberg.org/HYJING/llmit.git";
-      inputs.nixpkgs.follows = "nixpkgs";
-    };
     bypy-nix = {
       url = "github:Huaiyuan-Jing/bypy-nix";
       inputs.nixpkgs.follows = "nixpkgs";

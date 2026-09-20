@@ -57,7 +57,7 @@ A service reachable exclusively through Tailscale, with no listener or firewall 
 _Avoid_: tailnet service, VPN-only service
 
 **Ternary model server**:
-The desktop's PrismML llama.cpp fork serving the Ternary-Bonsai 2 27B `PQ2_0` pack, fully GPU-resident with a quantized KV cache at the model's maximum context, on its own tailnet-only port beside ollama.
+The desktop's only model server: the PrismML llama.cpp fork serving the Ternary-Bonsai 2 27B `PQ2_0` pack, fully GPU-resident with a quantized KV cache at the model's maximum context, on its own tailnet-only port.
 _Avoid_: llama-prism, local LLM, Bonsai service
 
 **School VPN**:

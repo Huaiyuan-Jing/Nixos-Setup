@@ -19,14 +19,6 @@ if status is-interactive
     abbr -a vpnd ~/Nixos-Setup/scripts/vpn-down.sh
 end
 
-function localcode --description "Launch OpenCode connecting to remote Desktop Ollama via Tailscale"
-    env OLLAMA_HOST="http://desktop.tailf23c91.ts.net:11434" ollama launch opencode $argv
-end
-
-function llmit --description "Run llmit connecting to remote Desktop Ollama via Tailscale"
-    command llmit -p desktop.tailf23c91.ts.net:11434 -m gemma4:e2b $argv
-end
-
 function update --description "Update NixOS flake via jj, commit changes, push, and rebuild"
     pushd ~/Nixos-Setup/ || return 1
 

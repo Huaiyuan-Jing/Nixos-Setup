@@ -63,10 +63,9 @@ Nixos-Setup/
 Hardening targets **network attackers** and **secret leakage** only (ADR `docs/adr/0003-threat-model-scope.md`). Physical theft (LUKS + SecureBoot) is already covered; malicious-local-code defenses (trusted-users removal, kernel lockdown) are deliberately out of scope.
 
 ### Network exposure
-- **Firewall** (`modules/system/security/exposure.nix`): the exposure table declares the explicit allowlist — TCP 22000 + UDP 22000/21027/41641 globally (Syncthing, tailscale), ports **22, 11434 and 11435 only on `tailscale0`**. No trusted interfaces beyond loopback. The firewall/sysctl config consumes the table; changing it trips `checks/03-firewall-sysctl.nix`, which compares computed config against the declared table plus a pinned allowlist.
+- **Firewall** (`modules/system/security/exposure.nix`): the exposure table declares the explicit allowlist — TCP 22000 + UDP 22000/21027/41641 globally (Syncthing, tailscale), ports **22 and 11435 only on `tailscale0`** (11434/local ollama was removed, ADR `docs/adr/0010-remove-local-ollama.md`). No trusted interfaces beyond loopback. The firewall/sysctl config consumes the table; changing it trips `checks/03-firewall-sysctl.nix`, which compares computed config against the declared table plus a pinned allowlist.
 - **sshd**: pubkey-only, root login disabled, tailnet-only (`modules/ssh/ssh.nix`, `openFirewall = false`); authorized keys are read at runtime from `~/.ssh/authorized_keys` (populate it on each host before switching).
-- **Ollama** (desktop): bound to the desktop's tailnet IP `100.87.13.45:11434` (declared in `modules/mesh/mesh.json`), no `OLLAMA_ORIGINS` override so browser origins stay at ollama's default. ThinkPad has no Ollama (no local Open-WebUI front-end anymore; the ollama CLI reaches the desktop over the tailnet).
-- **Ternary-Bonsai 2 27B** (desktop): the PrismML llama.cpp fork serves the `PQ2_0` pack API-only on the desktop's tailnet IP `100.87.13.45:11435` (port `llamaPrism` in `modules/mesh/mesh.json`), next to ollama; ollama cannot load this file itself. `checks/19-llama-prism.nix` pins the fork rev, full GPU offload, `q4_0` KV cache and the 262144 context.
+- **Ternary-Bonsai 2 27B** (desktop): the desktop's only model server (local ollama and its CLI/llmit tooling were removed, ADR `docs/adr/0010-remove-local-ollama.md`). The PrismML llama.cpp fork serves the `PQ2_0` pack API-only on the desktop's tailnet IP `100.87.13.45:11435` (port `llamaPrism` in `modules/mesh/mesh.json`); stock llama.cpp and ollama cannot load this file. `checks/19-llama-prism.nix` pins the fork rev, full GPU offload, `q4_0` KV cache and the 262144 context; `checks/05-no-ollama.nix` pins the removal.
 - **Syncthing GUI**: `127.0.0.1:8384` on both hosts; strong password stored in pass (`pass show syncthing/gui-password`). Reach it remotely via SSH port-forward.
 - **Steam ports closed** on both hosts. **Sysctl baseline** in `modules/system/security/exposure.nix` (kptr_restrict, dmesg_restrict, SYN cookies, redirect/source-route hardening, strict kernel-level rp_filter on physical interfaces — the nftables check stays "loose" so tailscale keeps working — unprivileged BPF disabled).
 - **School VPN** (both hosts): outbound-only OpenConnect client (split tunnel, `vpn.illinois.edu`), so no firewall change was needed. The NM openconnect plugin is fed a per-session cookie minted by `scripts/vpn-up.sh`; NetID + campus password live in pass (`vpn/uiuc`), never in the repo. ADR `docs/adr/0006-school-vpn-access.md`.
@@ -109,13 +108,12 @@ It generates an SSH key (paste it into Codeberg when asked), clones the repo, th
 - UEFI boot with lanzaboote + SecureBoot, initrd systemd
 - Power management: upower, power-profiles-daemon, powertop
 - Intel graphics
-- No ollama/ROCm (GPU-dependent)
+- No local model serving (GPU-dependent)
 
 **Desktop (PC/Ryzen 9900X):**
 - UEFI boot with lanzaboote + SecureBoot  
 - AMD kernel modules (`kvm-amd`) + CPU microcode updates
-- **Ollama**: ROCm, tailnet-IP bound (see Security Posture), flash attention on, `q4_0` KV cache type, one parallel slot, 4 CPUs
-- **Ternary-Bonsai 2 27B** via the PrismML llama.cpp fork (tailnet-only API on 11435, all layers on the GPU, full 262144 context)
+- **Ternary-Bonsai 2 27B** via the PrismML llama.cpp fork (tailnet-only API on 11435, all layers on the GPU, full 262144 context) — the desktop's only model server
 - **Honkai Star Rail game launcher**: available but disabled by default
 
 ### Docker (rootless, both hosts)
@@ -131,7 +129,7 @@ Steam runs with CachyOS's x86-64-v3-compiled Proton (`proton-cachyos_x86_64_v3`,
 `modules/vpn/school.nix` installs the NM openconnect plugin + openconnect CLI. The connection profile is **runtime state** (created by `vpn-up.sh` on first run, like the Syncthing runtime config) because NM forks edited declarative profiles — see ADR `docs/adr/0006-school-vpn-access.md`. Usage: `scripts/vpn-up.sh [push|sms|code]` (default push) / `scripts/vpn-down.sh`, wired as fish abbreviations `vpn` / `vpnd`; Duo is interactive every time. The pass entry `vpn/uiuc` (line 1 = NetID, line 2 = campus password) is set up interactively by vpn-up on first run if missing. The auth group constant `OpenConnect1 (Split)` lives in `scripts/vpn-up.sh` — if the school renames it, openconnect prints the valid groups on stderr. `checks/13-school-vpn.nix` pins gateway/plugin/script decisions.
 
 ### Ternary-Bonsai 2 27B (desktop, PrismML llama.cpp fork)
-`prism-ml/Ternary-Bonsai-2-27B-gguf` (`PQ2_0`, 7.2 GB) has ternary hybrid-attention kernels that are not upstream: stock llama.cpp refuses `PQ2_0` and ollama cannot load it. `pkgs/llama-prism.nix` builds PrismML's fork from source (pinned rev `9a9394a`, nixpkgs ROCm 7.2.3, GPU target `gfx1200`) and `modules/llama-prism/llama-prism.nix` runs it as a systemd service: all layers on the GPU (`-ngl 99`), flash attention, `q4_0` KV cache (~18 KiB/token) so the model's full 262144-token context fits in 16 GiB VRAM, bound to the desktop's tailnet IP on port 11435 (ADR `docs/adr/0009-ternary-model-serving.md`). Weights are **runtime state** in `~/models/gguf/`, referenced as a plain string so Nix never copies them into the store. API: `http://100.87.13.45:11435/v1` (`ternary-bonsai-2-27b`); `llama-cli`/`llama-bench` ship in the same package (also built as `nix build .#llama-prism`). Ollama keeps 11434 and its own models untouched. `checks/19-llama-prism.nix` pins these decisions.
+`prism-ml/Ternary-Bonsai-2-27B-gguf` (`PQ2_0`, 7.2 GB) has ternary hybrid-attention kernels that are not upstream: stock llama.cpp refuses `PQ2_0` and ollama cannot load it. `pkgs/llama-prism.nix` builds PrismML's fork from source (pinned rev `9a9394a`, nixpkgs ROCm 7.2.3, GPU target `gfx1200`) and `modules/llama-prism/llama-prism.nix` runs it as a systemd service: all layers on the GPU (`-ngl 99`), flash attention, `q4_0` KV cache (~18 KiB/token) so the model's full 262144-token context fits in 16 GiB VRAM, bound to the desktop's tailnet IP on port 11435 (ADR `docs/adr/0009-ternary-model-serving.md`). Weights are **runtime state** in `~/models/gguf/`, referenced as a plain string so Nix never copies them into the store. API: `http://100.87.13.45:11435/v1` (`ternary-bonsai-2-27b`); `llama-cli`/`llama-bench` ship in the same package (also built as `nix build .#llama-prism`). It is the desktop's only model server (ADR `docs/adr/0010-remove-local-ollama.md`). `checks/19-llama-prism.nix` pins these decisions.
 
 ### OpenCode (single default agent)
 OpenCode runs with native per-host auth/model selection and one default agent (ADR 0008). `modules/opencode/opencode.nix` configures recoverable output previews, short workflow instructions, and the pinned skill inputs symlinked under `~/.config/opencode/skills` (`matt`, `uiux`, `archify`). Start with plain `opencode`; the existing per-host RTK plugin loads normally. Archify's CLI needs `nodejs` (installed in `modules/home/common.nix`). Checks 16/17 pin the architecture and token-economy behavior.
@@ -188,7 +186,7 @@ xz -dc /proc/config.gz | grep CONFIG_X86_NATIVE_CPU   # must print CONFIG_X86_NA
 1. **Syncthing runtime config is per-machine**: Each machine has its own Syncthing config directory (`hyjing/syncthing_config/`) — GUI credentials and runtime folder settings are not shared automatically. The Nix-side pairing (folders, GUI loopback) is declared once in the pairing module; peers derive from the mesh declaration.  
 2. **Syncthing GUI is loopback-only**: use `ssh -L 8384:127.0.0.1:8384 <host>` from the other machine
 3. **Niri layout is device-specific** (`layout.kdl` gitignored): sync happens but the file doesn't — this is by design since layouts differ between screens
-4. **Ollama only on desktop**, reachable solely via the tailnet (`100.87.13.45:11434`); the desktop must be up and tailscale connected for the ThinkPad's ollama CLI to reach it
+4. **Only the desktop serves models**, reachable solely via the tailnet (`100.87.13.45:11435`, Bonsai); the desktop must be up and tailscale connected to use it
 5. **Honkai Star Rail launcher** is available in flake output but not enabled by default — opt-in in `home.nix`
 6. **Kernels are self-built (NATIVE)**: uncached, machine-specific binaries — each host must compile its own config, never build the desktop config on the ThinkPad (see Kernel Policy above)
 7. **mDNS/avahi (UDP 5353) is still open**: enabled by an upstream module (GNOME/CUPS stack), deliberately left in place; the firewall check pins the current allowlist so any future auto-opened port trips CI
@@ -201,7 +199,7 @@ xz -dc /proc/config.gz | grep CONFIG_X86_NATIVE_CPU   # must print CONFIG_X86_NA
 ## Conventions & Recommendations
 - **New modules go under `modules/[service]/[name].nix`**: Use existing patterns (see `modules/system/common.nix`, `modules/ssh/ssh.nix`)  
 - **Home config for individual users goes in `home.nix` files**, then add service imports if needed. The common home config (`modules/home/common.nix`) is the default; override by adding to host-specific home.nix  
-- **Machine-specific options go only in that machine's default.nix** (e.g., Ollama only on desktop)
+- **Machine-specific options go only in that machine's default.nix** (e.g., the Bonsai model server on desktop)
 - **Synced settings are managed outside of git**: e.g., Syncthing credentials and Niri layout.kdl don't live in this repository  
 - **Test flake changes locally before switching configs** with `nix flake check --no-build` — security assertions live in `checks/`, one file per area, auto-registered by `flake.nix` (add a file, no flake edit needed)
 - **Secrets**: no secrets in the repo, ever — interactive ones go in `pass`; if a system-level secret is needed, re-introduce sops-nix (see Security Posture)
@@ -215,7 +213,6 @@ The flake pulls from these sources (check `flake.nix` for URLs):
 - **Lanzaboote**: SecureBoot shim (via nix-community)  
 - **Helium Browser**  
 - **AAGL GTK Launcher** (An Anime Game Launcher) — anime game launcher with GTK GUI
-- **llmit**: Personal CLI tool (hosted on Codeberg: `HYJING/llmit`)  
 - **bypy-nix**: BaiduNetdisk client (`Huaiyuan-Jing/bypy-nix`)  
 
 ---

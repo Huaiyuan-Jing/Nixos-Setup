@@ -1,9 +1,8 @@
 # modules/llama-prism/llama-prism.nix
 # Serves Ternary-Bonsai 2 27B (PQ2_0) through PrismML's pinned llama.cpp fork.
 # The model's low-bit kernels are not upstream, so this module owns its own
-# package instead of using nixpkgs' llama-cpp. The server is API-only and
-# coexists with ollama (which keeps 11434); tailnet exposure is declared in the
-# host's securityExposure table, never opened here.
+# package instead of using nixpkgs' llama-cpp. The server is API-only; tailnet
+# exposure is declared in the host's securityExposure table, never opened here.
 {
   config,
   lib,
@@ -119,7 +118,7 @@ in {
       description = "PrismML llama.cpp server (Ternary-Bonsai 2 27B PQ2_0)";
       wantedBy = ["multi-user.target"];
       # The bind address is the tailnet IP, which tailscaled assigns after
-      # login; retry until it is up, like the ollama unit does.
+      # login; retry until the address is up.
       after = ["network-online.target" "tailscaled.service"];
       wants = ["network-online.target" "tailscaled.service"];
       serviceConfig = {

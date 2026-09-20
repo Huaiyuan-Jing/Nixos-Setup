@@ -308,26 +308,6 @@
         "type": "github"
       }
     },
-    "llmit": {
-      "inputs": {
-        "nixpkgs": [
-          "nixpkgs"
-        ]
-      },
-      "locked": {
-        "lastModified": 1784135536,
-        "narHash": "sha256-hGvlAV8nJOnlO1cmKhR4dbiIwockkv1Rol7ZiwBPhBQ=",
-        "ref": "refs/heads/main",
-        "rev": "6ffef21be48fb889a691b47cc782283b82409844",
-        "revCount": 14,
-        "type": "git",
-        "url": "https://codeberg.org/HYJING/llmit.git"
-      },
-      "original": {
-        "type": "git",
-        "url": "https://codeberg.org/HYJING/llmit.git"
-      }
-    },
     "matt-skills": {
       "flake": false,
       "locked": {
@@ -487,7 +467,6 @@
         "helium": "helium",
         "home-manager": "home-manager_2",
         "lanzaboote": "lanzaboote",
-        "llmit": "llmit",
         "matt-skills": "matt-skills",
         "nixpkgs": "nixpkgs_2",
         "noctalia": "noctalia",

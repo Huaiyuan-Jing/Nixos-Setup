@@ -22,35 +22,14 @@ in {
 
   programs.sleepy-launcher.enable = true;
   programs.honkers-railway-launcher.enable = true;
-  services.ollama = {
-    enable = true;
-    package = pkgs.ollama-rocm;
-    host = mesh.hosts.desktop.tailnetIP;
-    environmentVariables = {
-      OLLAMA_FLASH_ATTENTION = "1";
-      # OLLAMA_KV_CACHE_TYPE = "q4_0";
-      OLLAMA_NUM_PARALLEL = "1";
-      OLLAMA_NUM_CPU = "4";
-    };
-  };
-  # Ollama binds the tailnet IP, which tailscaled assigns only after login.
-  # Without ordering + restart, a boot-time bind failure leaves the unit failed
-  # permanently (systemd never retries); retry until the address is up.
-  systemd.services.ollama = {
-    after = ["tailscaled.service"];
-    wants = ["tailscaled.service"];
-    serviceConfig = {
-      Restart = "on-failure";
-      RestartSec = "5s";
-    };
-  };
   # Ternary-Bonsai 2 27B on PrismML's llama.cpp fork: all layers on the GPU,
-  # q4_0 KV to fit the full 262k context in 16 GiB VRAM, next to ollama (11434).
+  # q4_0 KV to fit the full 262k context in 16 GiB VRAM (ADR 0010 freed the
+  # whole VRAM budget for this model by removing the other model server).
   services.llama-prism = {
     enable = true;
     model = "/home/hyjing/models/gguf/Ternary-Bonsai-2-27B-PQ2_0.gguf";
     host = mesh.hosts.desktop.tailnetIP;
     port = mesh.ports.llamaPrism;
   };
-  securityExposure.tailnetTCPPorts = [mesh.ports.ssh mesh.ports.ollama mesh.ports.llamaPrism];
+  securityExposure.tailnetTCPPorts = [mesh.ports.ssh mesh.ports.llamaPrism];
 }
