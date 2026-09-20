@@ -24,4 +24,4 @@ The wizard walks you through: SSH key → Codeberg → clone → hostname → ha
 
 ![NixOS 双机架构总览](docs/architecture/architecture.png)
 
-Generated with [archify](https://github.com/tt-a1i/archify) from [`docs/architecture/architecture.json`](docs/architecture/architecture.json): interactive version with pan/zoom, search and theme switching in [`docs/architecture/architecture.html`](docs/architecture/architecture.html), vector source in [`docs/architecture/architecture.svg`](docs/architecture/architecture.svg).
+Generated with [archify](https://github.com/tt-a1i/archify) from [`docs/architecture/architecture.json`](docs/architecture/architecture.json): interactive version with pan/zoom, search and theme switching in [`docs/architecture/architecture.html`](docs/architecture/architecture.html), vector source in [`docs/architecture/architecture.svg`](docs/architecture/architecture.svg). The graph shows the always-on mesh; the on-demand school VPN (outbound OpenConnect on both hosts) is covered by the interactive version's exposure card.
