@@ -1,0 +1,184 @@
+{
+  "schema_version": 1,
+  "diagram_type": "architecture",
+  "meta": {
+    "title": "NixOS 双机架构",
+    "locale": "zh-CN",
+    "quality_profile": "showcase"
+  },
+  "components": [
+    {
+      "id": "repo",
+      "type": "cloud",
+      "label": "Codeberg 配置仓库",
+      "sublabel": "flake.nix · 模块 · ADR · 断言检查",
+      "pos": [
+        490,
+        48
+      ],
+      "size": [
+        220,
+        64
+      ]
+    },
+    {
+      "id": "thinkpad",
+      "type": "backend",
+      "label": "ThinkPad",
+      "sublabel": "NixOS · 自编译 NATIVE 内核",
+      "pos": [
+        80,
+        300
+      ],
+      "size": [
+        190,
+        72
+      ]
+    },
+    {
+      "id": "desktop",
+      "type": "backend",
+      "label": "Desktop PC",
+      "sublabel": "Ryzen 9900X · Radeon gfx1200",
+      "pos": [
+        500,
+        300
+      ],
+      "size": [
+        200,
+        72
+      ]
+    },
+    {
+      "id": "bonsai",
+      "type": "backend",
+      "label": "Ternary-Bonsai 2 27B",
+      "sublabel": "PrismML llama.cpp · q4_0 KV",
+      "pos": [
+        850,
+        292
+      ],
+      "size": [
+        220,
+        88
+      ]
+    },
+    {
+      "id": "syncthing",
+      "type": "messagebus",
+      "label": "Syncthing",
+      "sublabel": "Documents · Code · CalibreLib",
+      "pos": [
+        500,
+        560
+      ],
+      "size": [
+        200,
+        72
+      ]
+    },
+    {
+      "id": "truenas",
+      "type": "external",
+      "label": "TrueNAS",
+      "sublabel": "外部设备 · 全量文件夹",
+      "pos": [
+        790,
+        560
+      ],
+      "size": [
+        180,
+        72
+      ]
+    }
+  ],
+  "boundaries": [
+    {
+      "kind": "security-group",
+      "label": "Tailscale tailnet（WireGuard 私有网络）",
+      "wraps": [
+        "thinkpad",
+        "desktop",
+        "bonsai"
+      ],
+      "pad": 22
+    }
+  ],
+  "connections": [
+    {
+      "from": "repo",
+      "to": "thinkpad",
+      "label": "nixos-rebuild",
+      "variant": "dashed"
+    },
+    {
+      "from": "repo",
+      "to": "desktop",
+      "label": "nixos-rebuild",
+      "variant": "dashed",
+      "labelAt": [
+        600,
+        206
+      ]
+    },
+    {
+      "from": "thinkpad",
+      "to": "desktop",
+      "label": "SSH :22 · API :11435",
+      "variant": "emphasis",
+      "labelDx": 56
+    },
+    {
+      "from": "desktop",
+      "to": "bonsai",
+      "label": "systemd · GPU 全量卸载",
+      "variant": "emphasis"
+    },
+    {
+      "from": "thinkpad",
+      "to": "syncthing",
+      "label": "双向同步"
+    },
+    {
+      "from": "desktop",
+      "to": "syncthing",
+      "label": "双向同步",
+      "labelDy": 24
+    },
+    {
+      "from": "syncthing",
+      "to": "truenas",
+      "label": "全量文件夹"
+    }
+  ],
+  "cards": [
+    {
+      "dot": "rose",
+      "title": "网络暴露面",
+      "items": [
+        "nftables 白名单：TCP/UDP 22000、UDP 21027/41641 全局放行",
+        "SSH :22 与模型 API :11435 仅在 tailscale0 开放",
+        "Syncthing GUI 只监听 127.0.0.1:8384",
+        "学校 VPN 仅出站，无需防火墙例外"
+      ]
+    },
+    {
+      "dot": "cyan",
+      "title": "数据同步",
+      "items": [
+        "Documents、Code、CalibreLib 三组文件夹",
+        "两台主机与 TrueNAS 共用同一文件夹集",
+        "niri layout.kdl 为机器特定，不参与同步"
+      ]
+    },
+    {
+      "dot": "violet",
+      "title": "配置与内核",
+      "items": [
+        "每台主机本地构建 NATIVE cachyos-lto 内核",
+        "checks/ 安全断言由 flake 自动注册",
+        "密钥不入库：pass 凭据库 + PGP 身份密钥"
+      ]
+    }
+  ]
+}
