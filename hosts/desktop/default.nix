@@ -44,5 +44,13 @@ in {
       RestartSec = "5s";
     };
   };
-  securityExposure.tailnetTCPPorts = [mesh.ports.ssh mesh.ports.ollama];
+  # Ternary-Bonsai 2 27B on PrismML's llama.cpp fork: all layers on the GPU,
+  # q4_0 KV to fit the full 262k context in 16 GiB VRAM, next to ollama (11434).
+  services.llama-prism = {
+    enable = true;
+    model = "/home/hyjing/models/gguf/Ternary-Bonsai-2-27B-PQ2_0.gguf";
+    host = mesh.hosts.desktop.tailnetIP;
+    port = mesh.ports.llamaPrism;
+  };
+  securityExposure.tailnetTCPPorts = [mesh.ports.ssh mesh.ports.ollama mesh.ports.llamaPrism];
 }

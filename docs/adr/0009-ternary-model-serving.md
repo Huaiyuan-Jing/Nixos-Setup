@@ -1,0 +1,11 @@
+---
+status: accepted
+---
+
+# Ternary-Bonsai 2 27B: pinned PrismML llama.cpp fork, GPU-resident at maximum context
+
+The desktop serves `prism-ml/Ternary-Bonsai-2-27B-gguf` (the `PQ2_0` pack, 7.2 GB) as a local OpenAI-compatible endpoint. The weights are ternary with a Hadamard activation runtime that is not upstream, so stock llama.cpp refuses the file; the service therefore builds a pinned PrismML fork (`PrismML-Eng/llama.cpp` at `9a9394a`, release `prism-b10709-9a9394a`) from source against nixpkgs ROCm 7.2.3 for the desktop's `gfx1200` GPU. Every layer is offloaded (`-ngl 99`), flash attention is on, and the KV cache is quantized to `q4_0` (~18 KiB/token per the fork's own guidance) so the model's full 262,144-token context fits in 16 GiB of VRAM; f16 KV would cap it near 64k. Ollama stays untouched on 11434 — PQ2_0 is unreachable through it — and the new server binds the tailnet IP on 11435, declared through the exposure table like the other tailnet-only services. The weights live in `~/models/gguf/` as runtime state and are referenced as a plain string so Nix never copies them into the store.
+
+Considered options: running the fork's prebuilt Ubuntu ROCm binaries (rejected — generic-Linux ELF cannot execute on NixOS without patching, and a downloaded blob would escape the pinned build); the mainline-compatible `Q2_0_g64` file on stock llama.cpp (rejected — the PQ2_0 pack is the one shipped for this model and the fork's optimized path, and the demo pins it); f16 KV cache (rejected — cuts the usable context to roughly 64k on this GPU); replacing ollama (rejected — the ollama models remain in use, and the two servers coexist on different ports); a dedicated system user (rejected — `/home/hyjing` is 0700, so reading the weights requires running as the user).
+
+Consequences: the package is desktop-specific (GPU target baked as `gfx1200`; another GPU needs `rocmGpuTargets` changed); a fork bump means updating the pinned rev in `pkgs/llama-prism.nix` and `checks/19-llama-prism.nix` together; `q4_0` KV trades a small decode speed loss for the full context window; speculative decoding (the dspark drafter) is not enabled; the embedded web UI is disabled (API-only, no npm in the build); and the weights are the user's responsibility to download into `~/models/gguf/` (path shape pinned by the check, contents not).

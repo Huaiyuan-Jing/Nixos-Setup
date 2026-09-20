@@ -47,8 +47,10 @@ Nixos-Setup/
 │       ├── swayidle/swayidle.nix # Lock/display idle timeouts
 │       ├── easyeffects/easyeffects.nix # PipeWire audio effects daemon (both hosts)
 │       ├── docker/docker.nix    # Rootless Docker daemon (no rootful socket/group)
-│       ├── opencode/opencode.nix # Native token economy + skills symlinks; single default agent, per-host native auth (ADR 0008)
-│       └── ...                  # Other service modules
+│   ├── opencode/opencode.nix # Native token economy + skills symlinks; single default agent, per-host native auth (ADR 0008)
+│   ├── llama-prism/llama-prism.nix # Ternary-Bonsai 2 27B server: pinned PrismML llama.cpp fork, ROCm, tailnet-only API (ADR 0009)
+│   └── ...                  # Other service modules
+├── pkgs/llama-prism.nix         # PrismML llama.cpp fork (ROCm gfx1200) for Ternary-Bonsai 2 27B (ADR 0009)
 ├── pkgs/piliplus/               # Vendored piliplus (upstream 2.1.3 Linux release bundle; nixpkgs pins 2.1.0)
 └── .gitignore                   # Excludes sensitive files (*.password.txt, *private.asc, layout.kdl)
 ```
@@ -61,9 +63,10 @@ Nixos-Setup/
 Hardening targets **network attackers** and **secret leakage** only (ADR `docs/adr/0003-threat-model-scope.md`). Physical theft (LUKS + SecureBoot) is already covered; malicious-local-code defenses (trusted-users removal, kernel lockdown) are deliberately out of scope.
 
 ### Network exposure
-- **Firewall** (`modules/system/security/exposure.nix`): the exposure table declares the explicit allowlist — TCP 22000 + UDP 22000/21027/41641 globally (Syncthing, tailscale), ports **22 and 11434 only on `tailscale0`**. No trusted interfaces beyond loopback. The firewall/sysctl config consumes the table; changing it trips `checks/03-firewall-sysctl.nix`, which compares computed config against the declared table plus a pinned allowlist.
+- **Firewall** (`modules/system/security/exposure.nix`): the exposure table declares the explicit allowlist — TCP 22000 + UDP 22000/21027/41641 globally (Syncthing, tailscale), ports **22, 11434 and 11435 only on `tailscale0`**. No trusted interfaces beyond loopback. The firewall/sysctl config consumes the table; changing it trips `checks/03-firewall-sysctl.nix`, which compares computed config against the declared table plus a pinned allowlist.
 - **sshd**: pubkey-only, root login disabled, tailnet-only (`modules/ssh/ssh.nix`, `openFirewall = false`); authorized keys are read at runtime from `~/.ssh/authorized_keys` (populate it on each host before switching).
 - **Ollama** (desktop): bound to the desktop's tailnet IP `100.87.13.45:11434` (declared in `modules/mesh/mesh.json`), no `OLLAMA_ORIGINS` override so browser origins stay at ollama's default. ThinkPad has no Ollama (no local Open-WebUI front-end anymore; the ollama CLI reaches the desktop over the tailnet).
+- **Ternary-Bonsai 2 27B** (desktop): the PrismML llama.cpp fork serves the `PQ2_0` pack API-only on the desktop's tailnet IP `100.87.13.45:11435` (port `llamaPrism` in `modules/mesh/mesh.json`), next to ollama; ollama cannot load this file itself. `checks/19-llama-prism.nix` pins the fork rev, full GPU offload, `q4_0` KV cache and the 262144 context.
 - **Syncthing GUI**: `127.0.0.1:8384` on both hosts; strong password stored in pass (`pass show syncthing/gui-password`). Reach it remotely via SSH port-forward.
 - **Steam ports closed** on both hosts. **Sysctl baseline** in `modules/system/security/exposure.nix` (kptr_restrict, dmesg_restrict, SYN cookies, redirect/source-route hardening, strict kernel-level rp_filter on physical interfaces — the nftables check stays "loose" so tailscale keeps working — unprivileged BPF disabled).
 - **School VPN** (both hosts): outbound-only OpenConnect client (split tunnel, `vpn.illinois.edu`), so no firewall change was needed. The NM openconnect plugin is fed a per-session cookie minted by `scripts/vpn-up.sh`; NetID + campus password live in pass (`vpn/uiuc`), never in the repo. ADR `docs/adr/0006-school-vpn-access.md`.
@@ -112,6 +115,7 @@ It generates an SSH key (paste it into Codeberg when asked), clones the repo, th
 - UEFI boot with lanzaboote + SecureBoot  
 - AMD kernel modules (`kvm-amd`) + CPU microcode updates
 - **Ollama**: ROCm, tailnet-IP bound (see Security Posture), flash attention on, `q4_0` KV cache type, one parallel slot, 4 CPUs
+- **Ternary-Bonsai 2 27B** via the PrismML llama.cpp fork (tailnet-only API on 11435, all layers on the GPU, full 262144 context)
 - **Honkai Star Rail game launcher**: available but disabled by default
 
 ### Docker (rootless, both hosts)
@@ -125,6 +129,9 @@ Steam runs with CachyOS's x86-64-v3-compiled Proton (`proton-cachyos_x86_64_v3`,
 
 ### School VPN (both hosts, split tunnel)
 `modules/vpn/school.nix` installs the NM openconnect plugin + openconnect CLI. The connection profile is **runtime state** (created by `vpn-up.sh` on first run, like the Syncthing runtime config) because NM forks edited declarative profiles — see ADR `docs/adr/0006-school-vpn-access.md`. Usage: `scripts/vpn-up.sh [push|sms|code]` (default push) / `scripts/vpn-down.sh`, wired as fish abbreviations `vpn` / `vpnd`; Duo is interactive every time. The pass entry `vpn/uiuc` (line 1 = NetID, line 2 = campus password) is set up interactively by vpn-up on first run if missing. The auth group constant `OpenConnect1 (Split)` lives in `scripts/vpn-up.sh` — if the school renames it, openconnect prints the valid groups on stderr. `checks/13-school-vpn.nix` pins gateway/plugin/script decisions.
+
+### Ternary-Bonsai 2 27B (desktop, PrismML llama.cpp fork)
+`prism-ml/Ternary-Bonsai-2-27B-gguf` (`PQ2_0`, 7.2 GB) has ternary hybrid-attention kernels that are not upstream: stock llama.cpp refuses `PQ2_0` and ollama cannot load it. `pkgs/llama-prism.nix` builds PrismML's fork from source (pinned rev `9a9394a`, nixpkgs ROCm 7.2.3, GPU target `gfx1200`) and `modules/llama-prism/llama-prism.nix` runs it as a systemd service: all layers on the GPU (`-ngl 99`), flash attention, `q4_0` KV cache (~18 KiB/token) so the model's full 262144-token context fits in 16 GiB VRAM, bound to the desktop's tailnet IP on port 11435 (ADR `docs/adr/0009-ternary-model-serving.md`). Weights are **runtime state** in `~/models/gguf/`, referenced as a plain string so Nix never copies them into the store. API: `http://100.87.13.45:11435/v1` (`ternary-bonsai-2-27b`); `llama-cli`/`llama-bench` ship in the same package (also built as `nix build .#llama-prism`). Ollama keeps 11434 and its own models untouched. `checks/19-llama-prism.nix` pins these decisions.
 
 ### OpenCode (single default agent)
 OpenCode runs with native per-host auth/model selection and one default agent (ADR 0008). `modules/opencode/opencode.nix` configures recoverable output previews, short workflow instructions, and the pinned skill inputs symlinked under `~/.config/opencode/skills` (`matt`, `uiux`, `archify`). Start with plain `opencode`; the existing per-host RTK plugin loads normally. Archify's CLI needs `nodejs` (installed in `modules/home/common.nix`). Checks 16/17 pin the architecture and token-economy behavior.
@@ -187,6 +194,7 @@ xz -dc /proc/config.gz | grep CONFIG_X86_NATIVE_CPU   # must print CONFIG_X86_NA
 7. **mDNS/avahi (UDP 5353) is still open**: enabled by an upstream module (GNOME/CUPS stack), deliberately left in place; the firewall check pins the current allowlist so any future auto-opened port trips CI
 8. **jj is the VCS**: commit with `jj commit`, then `jj bookmark move master --to @-`; plain git commits desync the working copy
 9. **School VPN connection profile is runtime state**: created by `scripts/vpn-up.sh` on first run, not declared via ensureProfiles — NetworkManager forks any edited declarative profile and duplicates it on the next boot (ADR `docs/adr/0006-school-vpn-access.md`). Re-creating it from scratch is just `nmcli connection delete uiuc-vpn` + re-run `vpn-up.sh`.
+10. **Ternary-Bonsai weights are runtime state**: the 7.2 GB `PQ2_0` pack lives in `~/models/gguf/` (not the store, not the repo); the fork build is desktop-specific (`gfx1200`), its `q4_0` KV cache buys the full 262k context at a small decode-speed cost, and speculative decoding is off (ADR `docs/adr/0009-ternary-model-serving.md`).
 
 ---
 
