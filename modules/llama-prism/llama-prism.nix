@@ -107,6 +107,10 @@ in {
         assertion = cfg.model != "";
         message = "services.llama-prism.model must point at the GGUF weights.";
       }
+      {
+        assertion = cfg.flashAttention || cfg.kvCacheType == null || cfg.kvCacheType == "f16";
+        message = "services.llama-prism: a quantized KV cache requires flash attention.";
+      }
     ];
 
     environment.systemPackages = [cfg.package];
@@ -133,7 +137,9 @@ in {
             "--host" cfg.host
             "--port" (toString cfg.port)
             "--n-gpu-layers" (toString cfg.gpuLayers)
-            "--flash-attn" "on"
+          ]
+          ++ lib.optionals cfg.flashAttention ["--flash-attn" "on"]
+          ++ [
             "--ctx-size" (toString cfg.contextLength)
             "--temp" "1.0"
             "--top-p" "0.95"
