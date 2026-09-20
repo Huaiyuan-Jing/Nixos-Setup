@@ -68,6 +68,15 @@
       url = "github:nextlevelbuilder/ui-ux-pro-max-skill/4aad0584d92131626b16d4ff4d77f0455385013c";
       flake = false;
     };
+    # archify skill (tt-a1i/archify): validated HTML architecture/workflow/
+    # sequence/dataflow/lifecycle diagrams. Synced declaratively into
+    # ~/.config/opencode/skills/archify from the repo's archify/ subdir.
+    # Its CLI needs Node.js >=18 on PATH (installed via modules/home/common.nix).
+    # Pinned to a rev; bump here to update, then re-lock.
+    archify-skills = {
+      url = "github:tt-a1i/archify/72c750bb070d95171dbb2244e5b62b1b7da69c12";
+      flake = false;
+    };
   };
   outputs = {
     self,

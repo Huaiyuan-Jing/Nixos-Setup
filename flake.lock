@@ -24,6 +24,23 @@
         "type": "github"
       }
     },
+    "archify-skills": {
+      "flake": false,
+      "locked": {
+        "lastModified": 1789571087,
+        "narHash": "sha256-dLMKfHz7DtJVJrIpj1iRPdKi2PFVvuBlkGU5lj4JVsA=",
+        "owner": "tt-a1i",
+        "repo": "archify",
+        "rev": "72c750bb070d95171dbb2244e5b62b1b7da69c12",
+        "type": "github"
+      },
+      "original": {
+        "owner": "tt-a1i",
+        "repo": "archify",
+        "rev": "72c750bb070d95171dbb2244e5b62b1b7da69c12",
+        "type": "github"
+      }
+    },
     "bypy-nix": {
       "inputs": {
         "flake-utils": "flake-utils",
@@ -464,6 +481,7 @@
     "root": {
       "inputs": {
         "aagl": "aagl",
+        "archify-skills": "archify-skills",
         "bypy-nix": "bypy-nix",
         "chaotic": "chaotic",
         "helium": "helium",
