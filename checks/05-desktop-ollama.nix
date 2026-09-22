@@ -1,9 +1,9 @@
 # checks/05-desktop-ollama.nix
 # Pins the local-model decision (ADR 0012, supersedes ADR 0010 and the
-# no-local-model-serving clause of ADR 0011): only the desktop serves the
-# Qwen3.6-35B-A3B Q3 LynnStyle pack through Ollama, loopback-only, ROCm
-# gfx1200, flash attention + f16 KV at the pinned context, and the GGUF is
-# imported as runtime state by the pinned loader. 11434 stays out of the mesh,
+# no-local-model-serving clause of ADR 0011): only the desktop runs a
+# loopback-only Ollama on the RX 9060 XT (ROCm) with flash attention, an f16 KV
+# cache and a 65,536-token context. The model itself is runtime state: nothing
+# in the configuration downloads or declares it. 11434 stays out of the mesh,
 # the exposure table and the firewall; the ThinkPad stays clean; llmit stays
 # gone.
 {
@@ -16,11 +16,7 @@
   c = import ./lib.nix {inherit lib pkgs;};
   hostList = lib.attrValues hosts;
   enabled = builtins.filter (h: h.config.services.ollama.enable) hostList;
-
-  modelName = "qwen3.6-35b-a3b-q3";
   contextLength = 65536;
-  modelSha256 = "eb891f23179f0ebe087ac62809d303a02d17e3d71d9aa105d73d90b128e68823";
-  modelUrl = "https://huggingface.co/nerkyor/Qwen3.6-35B-A3B-DSV4Pro-SFT-GPT56Sol-RL-Agent-GGUF/resolve/main/Qwen3.6-35B-A3B-DSV4Pro-SFT-GPT56Sol-RL-Agent-LynnStyle-Q3_16G-LynnStyle-imatrix.gguf";
 
   envOk = host: let
     env = host.config.services.ollama.environmentVariables;
@@ -33,16 +29,6 @@
     && env.OLLAMA_NO_CLOUD == "1"
     && env.OLLAMA_KEEP_ALIVE == "5m"
     && !(env ? OLLAMA_NUM_CPU);
-  loaderOk = host: let
-    unit = host.config.systemd.services.ollama-model-import;
-    script = unit.script;
-  in
-    lib.elem "ollama.service" unit.bindsTo
-    && lib.hasInfix modelName script
-    && lib.hasInfix modelUrl script
-    && lib.hasInfix modelSha256 script
-    && lib.hasInfix "num_ctx ${toString contextLength}" script
-    && lib.hasInfix "sha256sum -c" script;
   desktopOk = host: let
     name = host.config.networking.hostName;
   in
@@ -53,7 +39,8 @@
     "${name}: ollama must bind loopback on 11434"
     && lib.assertMsg (!host.config.services.ollama.openFirewall) "${name}: ollama must not open the firewall"
     && lib.assertMsg (envOk host) "${name}: ollama environment variables diverged from the pinned set"
-    && lib.assertMsg (loaderOk host) "${name}: the model loader diverged from the pinned import";
+    && lib.assertMsg (!(host.config.systemd.services ? ollama-model-import))
+    "${name}: the model is runtime state; no provisioning unit may exist (ADR 0012)";
   cleanOk = host: let
     name = host.config.networking.hostName;
   in

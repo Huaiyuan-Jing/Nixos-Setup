@@ -35,7 +35,7 @@ Nixos-Setup/
 │   ├── kernel/kernel.nix        # Kernel policy: self-built NATIVE cachyos-lto (both hosts)
 │   ├── kernel/structured-config.nix # Minimal structured config (MODULES/RUST), see kernel.nix
 │   ├── ssh/ssh.nix              # sshd: pubkey-only, tailnet-only
-│   ├── ollama/ollama.nix        # Desktop-only local Ollama: Qwen3.6-35B-A3B Q3, loopback, GPU-resident (ADR 0012)
+│   ├── ollama/ollama.nix        # Desktop-only local Ollama endpoint, loopback, GPU-resident (ADR 0012)
 │   ├── vpn/school.nix           # School VPN: NM openconnect plugin + openconnect (profile is runtime state, ADR 0006)
 │   ├── mesh/mesh.json           # Mesh declaration: per-host tailnet IPs + Syncthing ids + external devices + service ports
 │   ├── home/common.nix          # Default home-manager user config
@@ -65,7 +65,7 @@ Hardening targets **network attackers** and **secret leakage** only (ADR `docs/a
 ### Network exposure
 - **Firewall** (`modules/system/security/exposure.nix`): the exposure table declares the explicit allowlist — TCP 22000 + UDP 22000/21027/41641 globally (Syncthing, tailscale), port **22 only on `tailscale0`**. No trusted interfaces beyond loopback. The firewall/sysctl config consumes the table; changing it trips `checks/03-firewall-sysctl.nix`, which compares computed config against the declared table plus a pinned allowlist.
 - **sshd**: pubkey-only, root login disabled, tailnet-only (`modules/ssh/ssh.nix`, `openFirewall = false`); authorized keys are read at runtime from `~/.ssh/authorized_keys` (populate it on each host before switching).
-- **Local model serving (desktop only)**: Ollama serves the Qwen3.6-35B-A3B Q3 pack loopback-only on `127.0.0.1:11434` (`openFirewall = false`; 11434 stays out of the mesh, the exposure table and the firewall). Weights are runtime state imported by a pinned one-shot loader (SHA-256 verified, ADR `docs/adr/0012-local-ollama-desktop.md`). `checks/05-desktop-ollama.nix` pins the loopback bind, the ROCm package, the tuned environment (flash attention, f16 KV, 64K context, one request at a time, no cloud) and the import; the ThinkPad never runs it. The old llama-prism removal stays pinned by `checks/19-no-local-models.nix`.
+- **Local model serving (desktop only)**: Ollama runs loopback-only on `127.0.0.1:11434` (`openFirewall = false`; 11434 stays out of the mesh, the exposure table and the firewall). Models are runtime state, never configuration — import one once, by hand (ADR `docs/adr/0012-local-ollama-desktop.md`). `checks/05-desktop-ollama.nix` pins the loopback bind, the ROCm package, the tuned environment (flash attention, f16 KV, 64K context, one request at a time, no cloud) and the absence of any model-provisioning unit; the ThinkPad never runs it. The old llama-prism removal stays pinned by `checks/19-no-local-models.nix`.
 - **Syncthing GUI**: `127.0.0.1:8384` on both hosts; strong password stored in pass (`pass show syncthing/gui-password`). Reach it remotely via SSH port-forward.
 - **Steam ports closed** on both hosts. **Sysctl baseline** in `modules/system/security/exposure.nix` (kptr_restrict, dmesg_restrict, SYN cookies, redirect/source-route hardening, strict kernel-level rp_filter on physical interfaces — the nftables check stays "loose" so tailscale keeps working — unprivileged BPF disabled).
 - **School VPN** (both hosts): outbound-only OpenConnect client (split tunnel, `vpn.illinois.edu`), so no firewall change was needed. The NM openconnect plugin is fed a per-session cookie minted by `scripts/vpn-up.sh`; NetID + campus password live in pass (`vpn/uiuc`), never in the repo. ADR `docs/adr/0006-school-vpn-access.md`.
@@ -116,7 +116,14 @@ It generates an SSH key (paste it into Codeberg when asked), clones the repo, th
 - **Honkai Star Rail game launcher**: available but disabled by default
 
 ### Local Ollama (desktop only)
-`modules/ollama/ollama.nix` serves the Qwen3.6-35B-A3B-DSV4Pro Q3 LynnStyle pack (13.30 GiB mixed quant) through `ollama-rocm` on the RX 9060 XT, loopback-only. Flash attention + f16 KV at 65,536 tokens keeps the model 100% GPU-resident at ~15.3 GiB VRAM; measured decode is 61/57/53/46 tok/s at 0/12K/32K/64K filled context (ADR `docs/adr/0012-local-ollama-desktop.md`). Run `ollama run qwen3.6-35b-a3b-q3`; the model loads on demand and unloads five minutes after the last request (`ollama stop` frees ~15 GiB immediately). Remote use: `ssh -L 11434:127.0.0.1:11434 desktop`. Weights are runtime state, never in the Nix store: the first switch downloads the 14.28 GB GGUF through the pinned importer into `/var/lib/ollama`.
+`modules/ollama/ollama.nix` runs `ollama-rocm` on the RX 9060 XT, loopback-only (`127.0.0.1:11434`, `openFirewall = false`). Flash attention + f16 KV + `OLLAMA_CONTEXT_LENGTH=65536` keeps a model 100% GPU-resident at ~15.3 GiB VRAM; measured decode is 61/57/53/46 tok/s at 0/12K/32K/64K filled context (ADR `docs/adr/0012-local-ollama-desktop.md`). **Models are runtime state, not configuration** — the config declares no model. Import one once (with the service up):
+```bash
+curl -L -o /tmp/model.gguf 'https://huggingface.co/nerkyor/Qwen3.6-35B-A3B-DSV4Pro-SFT-GPT56Sol-RL-Agent-GGUF/resolve/main/Qwen3.6-35B-A3B-DSV4Pro-SFT-GPT56Sol-RL-Agent-LynnStyle-Q3_16G-LynnStyle-imatrix.gguf'
+printf 'FROM /tmp/model.gguf\n' > /tmp/Modelfile
+ollama create qwen3.6-35b-a3b-q3 -f /tmp/Modelfile
+rm /tmp/model.gguf /tmp/Modelfile
+```
+The imported model carries no `num_ctx`, so the server's 65,536 context applies. Run `ollama run qwen3.6-35b-a3b-q3`; it loads on demand and unloads five minutes after the last request (`ollama stop` frees ~15 GiB immediately). Remote use: `ssh -L 11434:127.0.0.1:11434 desktop`. Nothing downloads during `nixos-rebuild`.
 
 ### Docker (rootless, both hosts)
 `modules/docker/docker.nix` runs Docker **rootless only**: a per-user `dockerd-rootless` systemd service on `$XDG_RUNTIME_DIR/docker.sock`, no `/run/docker.sock`, no docker group. `DOCKER_HOST` is set automatically for login shells; `docker-compose` is installed system-wide. `checks/06-docker.nix` pins the no-rootful-daemon decision.
