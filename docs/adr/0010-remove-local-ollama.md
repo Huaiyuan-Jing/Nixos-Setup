@@ -1,5 +1,5 @@
 ---
-status: accepted (supersedes the ollama-coexistence clause of ADR 0009; the Ternary-server-survives clause is superseded by ADR 0011)
+status: accepted (supersedes the ollama-coexistence clause of ADR 0009; the Ternary-server-survives clause is superseded by ADR 0011; the ollama removal is superseded by ADR 0012, 2026-09-22)
 ---
 
 # Remove local ollama from both hosts; only the Ternary model server remains

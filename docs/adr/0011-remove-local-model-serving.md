@@ -1,5 +1,5 @@
 ---
-status: accepted (2026-09-21: supersedes ADR 0009 and the Ternary-server clause of ADR 0010)
+status: accepted (2026-09-21: supersedes ADR 0009 and the Ternary-server clause of ADR 0010; the no-local-model-serving clause is superseded by ADR 0012, 2026-09-22, while the llama-prism removal stands)
 ---
 
 # Remove the Ternary-Bonsai model server: no local model serving on either host

@@ -13,6 +13,7 @@ in {
     # Include the results of the hardware scan.
     ./hardware-configuration.nix
     inputs.aagl.nixosModules.default
+    ../../modules/ollama/ollama.nix
     ../../modules/syncthing/pairing.nix
   ];
 

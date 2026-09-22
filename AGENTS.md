@@ -35,6 +35,7 @@ Nixos-Setup/
 │   ├── kernel/kernel.nix        # Kernel policy: self-built NATIVE cachyos-lto (both hosts)
 │   ├── kernel/structured-config.nix # Minimal structured config (MODULES/RUST), see kernel.nix
 │   ├── ssh/ssh.nix              # sshd: pubkey-only, tailnet-only
+│   ├── ollama/ollama.nix        # Desktop-only local Ollama: Qwen3.6-35B-A3B Q3, loopback, GPU-resident (ADR 0012)
 │   ├── vpn/school.nix           # School VPN: NM openconnect plugin + openconnect (profile is runtime state, ADR 0006)
 │   ├── mesh/mesh.json           # Mesh declaration: per-host tailnet IPs + Syncthing ids + external devices + service ports
 │   ├── home/common.nix          # Default home-manager user config
@@ -64,7 +65,7 @@ Hardening targets **network attackers** and **secret leakage** only (ADR `docs/a
 ### Network exposure
 - **Firewall** (`modules/system/security/exposure.nix`): the exposure table declares the explicit allowlist — TCP 22000 + UDP 22000/21027/41641 globally (Syncthing, tailscale), port **22 only on `tailscale0`**. No trusted interfaces beyond loopback. The firewall/sysctl config consumes the table; changing it trips `checks/03-firewall-sysctl.nix`, which compares computed config against the declared table plus a pinned allowlist.
 - **sshd**: pubkey-only, root login disabled, tailnet-only (`modules/ssh/ssh.nix`, `openFirewall = false`); authorized keys are read at runtime from `~/.ssh/authorized_keys` (populate it on each host before switching).
-- **No local model serving**: ollama (11434) was removed under ADR `docs/adr/0010-remove-local-ollama.md`; the Ternary-Bonsai/llama-prism server (11435) was removed under ADR `docs/adr/0011-remove-local-model-serving.md`. `checks/05-no-ollama.nix` and `checks/19-no-local-models.nix` pin both removals.
+- **Local model serving (desktop only)**: Ollama serves the Qwen3.6-35B-A3B Q3 pack loopback-only on `127.0.0.1:11434` (`openFirewall = false`; 11434 stays out of the mesh, the exposure table and the firewall). Weights are runtime state imported by a pinned one-shot loader (SHA-256 verified, ADR `docs/adr/0012-local-ollama-desktop.md`). `checks/05-desktop-ollama.nix` pins the loopback bind, the ROCm package, the tuned environment (flash attention, f16 KV, 64K context, one request at a time, no cloud) and the import; the ThinkPad never runs it. The old llama-prism removal stays pinned by `checks/19-no-local-models.nix`.
 - **Syncthing GUI**: `127.0.0.1:8384` on both hosts; strong password stored in pass (`pass show syncthing/gui-password`). Reach it remotely via SSH port-forward.
 - **Steam ports closed** on both hosts. **Sysctl baseline** in `modules/system/security/exposure.nix` (kptr_restrict, dmesg_restrict, SYN cookies, redirect/source-route hardening, strict kernel-level rp_filter on physical interfaces — the nftables check stays "loose" so tailscale keeps working — unprivileged BPF disabled).
 - **School VPN** (both hosts): outbound-only OpenConnect client (split tunnel, `vpn.illinois.edu`), so no firewall change was needed. The NM openconnect plugin is fed a per-session cookie minted by `scripts/vpn-up.sh`; NetID + campus password live in pass (`vpn/uiuc`), never in the repo. ADR `docs/adr/0006-school-vpn-access.md`.
@@ -111,7 +112,11 @@ It generates an SSH key (paste it into Codeberg when asked), clones the repo, th
 **Desktop (PC/Ryzen 9900X):**
 - UEFI boot with lanzaboote + SecureBoot  
 - AMD kernel modules (`kvm-amd`) + CPU microcode updates
+- Local Ollama endpoint: RX 9060 XT (gfx1200), loopback, ADR 0012
 - **Honkai Star Rail game launcher**: available but disabled by default
+
+### Local Ollama (desktop only)
+`modules/ollama/ollama.nix` serves the Qwen3.6-35B-A3B-DSV4Pro Q3 LynnStyle pack (13.30 GiB mixed quant) through `ollama-rocm` on the RX 9060 XT, loopback-only. Flash attention + f16 KV at 65,536 tokens keeps the model 100% GPU-resident at ~15.3 GiB VRAM; measured decode is 61/57/53/46 tok/s at 0/12K/32K/64K filled context (ADR `docs/adr/0012-local-ollama-desktop.md`). Run `ollama run qwen3.6-35b-a3b-q3`; the model loads on demand and unloads five minutes after the last request (`ollama stop` frees ~15 GiB immediately). Remote use: `ssh -L 11434:127.0.0.1:11434 desktop`. Weights are runtime state, never in the Nix store: the first switch downloads the 14.28 GB GGUF through the pinned importer into `/var/lib/ollama`.
 
 ### Docker (rootless, both hosts)
 `modules/docker/docker.nix` runs Docker **rootless only**: a per-user `dockerd-rootless` systemd service on `$XDG_RUNTIME_DIR/docker.sock`, no `/run/docker.sock`, no docker group. `DOCKER_HOST` is set automatically for login shells; `docker-compose` is installed system-wide. `checks/06-docker.nix` pins the no-rootful-daemon decision.
@@ -180,7 +185,7 @@ xz -dc /proc/config.gz | grep CONFIG_X86_NATIVE_CPU   # must print CONFIG_X86_NA
 1. **Syncthing runtime config is per-machine**: Each machine has its own Syncthing config directory (`hyjing/syncthing_config/`) — GUI credentials and runtime folder settings are not shared automatically. The Nix-side pairing (folders, GUI loopback) is declared once in the pairing module; peers derive from the mesh declaration.  
 2. **Syncthing GUI is loopback-only**: use `ssh -L 8384:127.0.0.1:8384 <host>` from the other machine
 3. **Niri layout is device-specific** (`layout.kdl` gitignored): sync happens but the file doesn't — this is by design since layouts differ between screens
-4. **No host serves models locally**: ollama and then the Bonsai/llama-prism server were removed (ADRs 0010/0011); model access goes through opencode's native providers, and the desktop's GPU is free for other work
+4. **Local model serving is desktop-only and loopback**: Ollama holds ~15.3 GiB of the desktop's 15.9 GiB VRAM while the Qwen3.6-35B-A3B model is loaded (it unloads five minutes after the last request; `ollama stop` is immediate). Loading it while other GPU-heavy apps are open can push it into a CPU offload with unusable speed. The ThinkPad does not run it — reach the desktop endpoint with `ssh -L 11434:127.0.0.1:11434 desktop`
 5. **Honkai Star Rail launcher** is available in flake output but not enabled by default — opt-in in `home.nix`
 6. **Kernels are self-built (NATIVE)**: uncached, machine-specific binaries — each host must compile its own config, never build the desktop config on the ThinkPad (see Kernel Policy above)
 7. **mDNS/avahi (UDP 5353) is still open**: enabled by an upstream module (GNOME/CUPS stack), deliberately left in place; the firewall check pins the current allowlist so any future auto-opened port trips CI
