@@ -23,5 +23,5 @@ in {
 
   programs.sleepy-launcher.enable = true;
   programs.honkers-railway-launcher.enable = true;
-  securityExposure.tailnetTCPPorts = [mesh.ports.ssh];
+  securityExposure.tailnetTCPPorts = [mesh.ports.ssh mesh.ports.ollama];
 }

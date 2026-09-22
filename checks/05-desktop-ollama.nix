@@ -1,11 +1,10 @@
 # checks/05-desktop-ollama.nix
-# Pins the local-model decision (ADR 0012, supersedes ADR 0010 and the
-# no-local-model-serving clause of ADR 0011): only the desktop runs a
-# loopback-only Ollama on the RX 9060 XT (ROCm) with flash attention, an f16 KV
-# cache and a 65,536-token context. The model itself is runtime state: nothing
-# in the configuration downloads or declares it. 11434 stays out of the mesh,
-# the exposure table and the firewall; the ThinkPad stays clean; llmit stays
-# gone.
+# Pins the local-model decision (ADR 0012, tailnet exposure per ADR 0013): only
+# the desktop runs Ollama on the RX 9060 XT (ROCm) with flash attention, an f16
+# KV cache and a 65,536-token context. It binds 0.0.0.0 so loopback and other
+# tailnet hosts both reach it, but 11434 is exposed on tailscale0 only — never
+# the global firewall allowlist, and never on the ThinkPad. The model itself is
+# runtime state: nothing in the configuration downloads or declares it.
 {
   lib,
   pkgs,
@@ -17,6 +16,7 @@
   hostList = lib.attrValues hosts;
   enabled = builtins.filter (h: h.config.services.ollama.enable) hostList;
   contextLength = 65536;
+  ollamaPort = mesh.ports.ollama;
 
   envOk = host: let
     env = host.config.services.ollama.environmentVariables;
@@ -35,8 +35,8 @@
     lib.assertMsg (name == "desktop") "${name}: only the desktop may run ollama (ADR 0012)"
     && lib.assertMsg (host.config.services.ollama.package.drvPath == host.pkgs.ollama-rocm.drvPath)
     "${name}: ollama must stay on the ROCm package"
-    && lib.assertMsg (host.config.services.ollama.host == "127.0.0.1" && host.config.services.ollama.port == 11434)
-    "${name}: ollama must bind loopback on 11434"
+    && lib.assertMsg (host.config.services.ollama.host == "0.0.0.0" && host.config.services.ollama.port == ollamaPort)
+    "${name}: ollama must bind 0.0.0.0 on the declared port"
     && lib.assertMsg (!host.config.services.ollama.openFirewall) "${name}: ollama must not open the firewall"
     && lib.assertMsg (envOk host) "${name}: ollama environment variables diverged from the pinned set"
     && lib.assertMsg (!(host.config.systemd.services ? ollama-model-import))
@@ -48,15 +48,23 @@
   exposureOk = host: let
     name = host.config.networking.hostName;
     fw = host.config.networking.firewall;
+    exp = host.config.securityExposure;
+    globalOk = !(builtins.elem ollamaPort fw.allowedTCPPorts);
+    tailnet = builtins.elem ollamaPort exp.tailnetTCPPorts && builtins.elem ollamaPort fw.interfaces.tailscale0.allowedTCPPorts;
+    off = !(builtins.elem ollamaPort exp.tailnetTCPPorts) && !(builtins.elem ollamaPort fw.interfaces.tailscale0.allowedTCPPorts);
   in
-    lib.assertMsg (!(builtins.elem 11434 host.config.securityExposure.tailnetTCPPorts)) "${name}: 11434 must stay out of the tailnet exposure table"
-    && lib.assertMsg (!(builtins.elem 11434 fw.interfaces.tailscale0.allowedTCPPorts)) "${name}: 11434 must stay off tailscale0"
-    && lib.assertMsg (!(builtins.elem 11434 fw.allowedTCPPorts)) "${name}: 11434 must stay out of the global firewall allowlist";
+    lib.assertMsg globalOk "${name}: 11434 must stay out of the global firewall allowlist"
+    && (
+      if host.config.services.ollama.enable
+      then lib.assertMsg tailnet "${name}: ollama must be exposed on the tailnet only (ADR 0013)"
+      else lib.assertMsg off "${name}: only the desktop may open 11434 on the tailnet (ADR 0013)"
+    );
   noRef = file: needle:
     lib.assertMsg (!(lib.hasInfix (lib.toLower needle) (lib.toLower (builtins.readFile file))))
     "${toString file} must not reference ${needle} (removed)";
   structureChecks =
-    lib.assertMsg (!(mesh.ports ? ollama)) "mesh.ports.ollama must stay removed: ollama is loopback-only"
+    lib.assertMsg (mesh.ports ? ollama && mesh.ports.ollama == 11434)
+    "mesh.ports.ollama must be declared as 11434"
     && lib.assertMsg (!(builtins.pathExists ../checks/05-ollama.nix)) "checks/05-ollama.nix must stay removed"
     && lib.assertMsg (!(builtins.pathExists ../checks/05-no-ollama.nix)) "checks/05-no-ollama.nix is replaced by checks/05-desktop-ollama.nix"
     && noRef ../flake.nix "llmit"

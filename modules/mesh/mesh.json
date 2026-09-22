@@ -16,6 +16,7 @@
   },
   "ports": {
     "ssh": 22,
+    "ollama": 11434,
     "syncthingGui": 8384,
     "syncthingData": 22000
   }
