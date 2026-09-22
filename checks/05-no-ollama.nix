@@ -3,8 +3,8 @@
 # No host may enable services.ollama, the ollama CLI and llmit (its Ollama-only
 # commit assistant) are out of home.packages, 11434 is out of the mesh and the
 # firewall exposure table, and the fish helpers that pointed at the desktop's
-# ollama are gone. The PrismML Bonsai server (19-llama-prism.nix) is the only
-# model server that remains.
+# ollama are gone. No local model server remains either — the Bonsai server
+# was removed later (ADR 0011, checks/19-no-local-models.nix).
 {
   lib,
   pkgs,

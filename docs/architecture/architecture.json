@@ -50,20 +50,6 @@
       ]
     },
     {
-      "id": "bonsai",
-      "type": "backend",
-      "label": "Ternary-Bonsai 2 27B",
-      "sublabel": "PrismML llama.cpp · q4_0 KV",
-      "pos": [
-        850,
-        292
-      ],
-      "size": [
-        220,
-        88
-      ]
-    },
-    {
       "id": "syncthing",
       "type": "messagebus",
       "label": "Syncthing",
@@ -83,7 +69,7 @@
       "label": "TrueNAS",
       "sublabel": "外部设备 · 全量文件夹",
       "pos": [
-        790,
+        1000,
         560
       ],
       "size": [
@@ -98,8 +84,7 @@
       "label": "Tailscale tailnet（WireGuard 私有网络）",
       "wraps": [
         "thinkpad",
-        "desktop",
-        "bonsai"
+        "desktop"
       ],
       "pad": 22
     }
@@ -124,15 +109,9 @@
     {
       "from": "thinkpad",
       "to": "desktop",
-      "label": "SSH :22 · API :11435",
+      "label": "SSH :22",
       "variant": "emphasis",
       "labelDx": 56
-    },
-    {
-      "from": "desktop",
-      "to": "bonsai",
-      "label": "systemd · GPU 全量卸载",
-      "variant": "emphasis"
     },
     {
       "from": "thinkpad",
@@ -157,7 +136,7 @@
       "title": "网络暴露面",
       "items": [
         "nftables 白名单：TCP/UDP 22000、UDP 21027/41641 全局放行",
-        "SSH :22 与模型 API :11435 仅在 tailscale0 开放",
+        "SSH :22 仅在 tailscale0 开放",
         "Syncthing GUI 只监听 127.0.0.1:8384",
         "学校 VPN 仅出站，无需防火墙例外"
       ]

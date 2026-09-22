@@ -22,14 +22,5 @@ in {
 
   programs.sleepy-launcher.enable = true;
   programs.honkers-railway-launcher.enable = true;
-  # Ternary-Bonsai 2 27B on PrismML's llama.cpp fork: all layers on the GPU,
-  # q4_0 KV to fit the full 262k context in 16 GiB VRAM (ADR 0010 freed the
-  # whole VRAM budget for this model by removing the other model server).
-  services.llama-prism = {
-    enable = true;
-    model = "/home/hyjing/models/gguf/Ternary-Bonsai-2-27B-PQ2_0.gguf";
-    host = mesh.hosts.desktop.tailnetIP;
-    port = mesh.ports.llamaPrism;
-  };
-  securityExposure.tailnetTCPPorts = [mesh.ports.ssh mesh.ports.llamaPrism];
+  securityExposure.tailnetTCPPorts = [mesh.ports.ssh];
 }

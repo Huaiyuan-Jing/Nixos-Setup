@@ -1,5 +1,5 @@
 ---
-status: accepted (2026-09-20: the ollama-coexistence clause is superseded by ADR 0010, which removed local ollama from both hosts)
+status: superseded by ADR 0011 (2026-09-21: the Ternary-Bonsai server and its flake output were removed); the ollama-coexistence clause was superseded by ADR 0010
 ---
 
 # Ternary-Bonsai 2 27B: pinned PrismML llama.cpp fork, GPU-resident at maximum context

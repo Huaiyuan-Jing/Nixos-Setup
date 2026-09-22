@@ -56,10 +56,6 @@ _Avoid_: data breach, credential exposure
 A service reachable exclusively through Tailscale, with no listener or firewall exception on physical network interfaces.
 _Avoid_: tailnet service, VPN-only service
 
-**Ternary model server**:
-The desktop's only model server: the PrismML llama.cpp fork serving the Ternary-Bonsai 2 27B `PQ2_0` pack, fully GPU-resident with a quantized KV cache at the model's maximum context, on its own tailnet-only port.
-_Avoid_: llama-prism, local LLM, Bonsai service
-
 **School VPN**:
 The OpenConnect client connection to the university network (split tunnel), used on-demand to reach school VMs; credentials live in pass, never in the repo.
 _Avoid_: campus VPN, UIUC VPN, university VPN
