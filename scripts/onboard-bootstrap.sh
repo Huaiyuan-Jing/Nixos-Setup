@@ -184,7 +184,7 @@ finish() {
 # Replace the example below. Set TOTAL_STAGES to match the stages you write.
 # ──────────────────────────────────────────────────────────────────────────
 
-TOTAL_STAGES=4
+TOTAL_STAGES=2
 
 banner "NixOS host onboarding: bootstrap"
 
@@ -212,37 +212,16 @@ fi
 note "Preflight passed."
 pause "Continue?"
 
-# ── Stage 2: SSH key ──────────────────────────────────────────────────────
-stage "SSH key for Codeberg"
-say "The new host needs an SSH key to push to the setup repo."
-if [[ -f "$HOME/.ssh/id_ed25519" ]]; then
-  note "Key already exists: $HOME/.ssh/id_ed25519"
-else
-  mkdir -p "$HOME/.ssh"
-  nix shell nixpkgs#openssh --command bash -c "ssh-keygen -t ed25519 -N '' -f $HOME/.ssh/id_ed25519 -C 'hyjing@$HOSTNAME'"
-fi
-say "Your public key (keep it visible for the next stage):"
-cat "$HOME/.ssh/id_ed25519.pub"
-pause "Press Enter to continue."
-
-# ── Stage 3: Codeberg key registration ────────────────────────────────────
-stage "Codeberg: add the SSH key"
-open_url "https://codeberg.org/user/settings/keys"
-step "Add Key → give it a name (e.g. 'new host') and paste the public key from stage 2."
-step "Save it, then come back here."
-pause "Added? Press Enter — I'll verify."
-note "Verifying with git@codeberg.org ..."
-nix shell nixpkgs#openssh --command ssh -o StrictHostKeyChecking=accept-new -T git@codeberg.org && note "Authentication OK." || note "(non-zero exit is normal; you should have seen 'You've successfully authenticated')"
-
-# ── Stage 4: clone + handoff ──────────────────────────────────────────────
+# ── Stage 2: clone/pull the setup and hand off ─────────────────────────────
 stage "Clone the setup and hand off"
-say "Cloning the setup repo to ~/Nixos-Setup (the path the niri module expects)."
+say "The setup repo is public, so it clones over HTTPS — no SSH key needed."
 if [[ -d "$HOME/Nixos-Setup/.git" ]]; then
-  note "Repo already cloned."
+  note "Repo already cloned — updating."
+  nix shell nixpkgs#git -c git -C "$HOME/Nixos-Setup" pull --ff-only || warn "Could not fast-forward; leaving the checkout as-is."
 else
-  nix shell nixpkgs#git -c git clone ssh://git@codeberg.org/HYJING/Nixos-Setup.git "$HOME/Nixos-Setup"
+  nix shell nixpkgs#git -c git clone https://codeberg.org/HYJING/Nixos-Setup.git "$HOME/Nixos-Setup"
 fi
-say "Handing off to the onboarding wizard, which registers this machine as a host."
+say "Handing off to the host-setup wizard, which wires up the local host files."
 note "Re-run this bootstrap any time; it remembers what it already did."
 pause "Hand off now?"
 exec bash "$HOME/Nixos-Setup/scripts/onboard-host.sh"

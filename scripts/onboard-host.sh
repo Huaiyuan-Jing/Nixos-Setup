@@ -184,7 +184,7 @@ finish() {
 # Replace the example below. Set TOTAL_STAGES to match the stages you write.
 # ──────────────────────────────────────────────────────────────────────────
 
-TOTAL_STAGES=10
+TOTAL_STAGES=6
 
 REPO_ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$REPO_ROOT"
@@ -217,26 +217,7 @@ else
 fi
 pause "Continue?"
 
-# ── Stage 3: SecureBoot enrollment ────────────────────────────────────────
-stage "SecureBoot enrollment"
-say "Lanzaboote signs the boot chain; the firmware must trust the keys."
-if sudo env "PATH=$PATH" nix shell nixpkgs#sbctl -c sbctl status 2>/dev/null | grep -qE 'Installed:[[:space:]]*no|not enrolled'; then
-  say "Keys are not enrolled yet. This needs one reboot into the firmware:"
-  step "Reboot and enter the firmware/BIOS setup, enable Secure Boot in Setup Mode."
-  note "(Setup Mode = Secure Boot enabled, shown as 'Setup Mode' or 'Custom'.)"
-  pause "Back in Setup Mode? Press Enter — I'll create and enroll the keys."
-  sudo env "PATH=$PATH" nix shell nixpkgs#sbctl -c sbctl create-keys
-  sudo env "PATH=$PATH" nix shell nixpkgs#sbctl -c sbctl enroll-keys -m
-  note "Keys enrolled. The firmware picks them up after a reboot."
-  pause "Press Enter to reboot now."
-  sudo reboot
-  # After the reboot, re-run this wizard: it remembers everything saved.
-else
-  note "Secure Boot keys look enrolled."
-  pause "Continue?"
-fi
-
-# ── Stage 4: tailscale login + tailnet IP ─────────────────────────────────
+# ── Stage 3: tailscale login + tailnet IP ─────────────────────────────────
 stage "Tailscale: login and capture the tailnet IP"
 if [[ -n "$(_existing TAILNET_IP || true)" ]]; then
   TAILNET_IP=$(_existing TAILNET_IP)
@@ -259,7 +240,7 @@ else
 fi
 pause "Continue?"
 
-# ── Stage 5: Syncthing device id ──────────────────────────────────────────
+# ── Stage 4: Syncthing device id ──────────────────────────────────────────
 stage "Syncthing device id"
 if [[ -n "$(_existing SYNCTHING_ID || true)" ]]; then
   SYNCTHING_ID=$(_existing SYNCTHING_ID)
@@ -275,7 +256,7 @@ else
 fi
 pause "Continue?"
 
-# ── Stage 6: mesh entry ───────────────────────────────────────────────────
+# ── Stage 5: mesh entry ───────────────────────────────────────────────────
 stage "Register in the mesh declaration"
 if grep -q "\"$NEW_HOST\"" modules/mesh/mesh.json; then
   note "Mesh entry already present."
@@ -297,7 +278,7 @@ PY
 fi
 pause "Continue?"
 
-# ── Stage 7: host files ───────────────────────────────────────────────────
+# ── Stage 6: host files ───────────────────────────────────────────────────
 stage "Generate host files"
 if [[ -f "hosts/$NEW_HOST/default.nix" ]]; then
   note "Host files already exist."
@@ -343,58 +324,15 @@ NIX
 fi
 pause "Continue?"
 
-# ── Stage 8: commit and push ──────────────────────────────────────────────
-stage "Commit and push the new host"
-say "Registering with jj (this repo's VCS) and pushing to Codeberg."
-if [[ ! -d .jj ]]; then
-  nix shell nixpkgs#jujutsu --command jj git init --colocate
-fi
-if nix shell nixpkgs#jujutsu --command jj status | grep -qE '^\s*([0-9]+\.\s+)?[AMDR] '; then
-  nix shell nixpkgs#jujutsu --command jj commit -m "feat(onboarding): add host $NEW_HOST"
-  nix shell nixpkgs#jujutsu --command jj bookmark move master --to @-
-  nix shell nixpkgs#jujutsu --command jj git push --remote origin --bookmark master
-else
-  note "No changes to commit — the new host was already pushed."
-fi
-pause "Continue?"
-
-# ── Stage 9: existing hosts checklist ─────────────────────────────────────
-stage "What to do on your other hosts"
-say "The mesh entry is pushed. Each existing host picks it up on its next switch:"
-other_hosts=$(nix shell nixpkgs#python3 --command python3 -c 'import json;print(" ".join(k for k in json.load(open("modules/mesh/mesh.json"))["hosts"] if k != "'"$NEW_HOST"'"))')
-for h in $other_hosts; do
-  note "On $h:"
-  note "  jj git fetch --remote origin"
-  note "  jj bookmark move master --to origin/master"
-  note "  sudo nixos-rebuild switch --flake .#$h"
-done
-say "Also keep the SSH key ring closed so hosts can reach each other:"
-note "append your other machines' ~/.ssh/id_ed25519.pub to THIS host's ~/.ssh/authorized_keys"
-note "and append THIS host's public key (below) to the other hosts' ~/.ssh/authorized_keys"
-note "  $(cat "$HOME/.ssh/id_ed25519.pub")"
-pause "Press Enter to continue."
-
-# ── Stage 10: build and boot ──────────────────────────────────────────────
-stage "Build and boot the new host config"
-say "This compiles the machine-specific NATIVE kernel — it takes a while."
-if confirm "Run 'sudo nixos-rebuild boot --flake .#$NEW_HOST' now?"; then
-  sudo env "PATH=$PATH" nixos-rebuild boot --flake ".#$NEW_HOST"
-  say "Build done — the new config is set as the next boot."
-  note "After booting, verify the native kernel:"
-  note "  xz -dc /proc/config.gz | grep CONFIG_X86_NATIVE_CPU"
-  if confirm "Reboot into the new config now?"; then
-    sudo reboot
-  else
-    warn "Reboot later; re-run this wizard afterwards to finish."
-  fi
-else
-  note "Build skipped — run it yourself with:"
-  note "  sudo nixos-rebuild boot --flake .#$NEW_HOST"
-fi
-
 # ──────────────────────────────────────────────────────────────────────────
 
 finish
 
-say "After the new host boots, run the security wizard for secrets:"
-note "  bash ~/Nixos-Setup/scripts/security-wizard.sh"
+say "Next steps (not handled by this script):"
+note "  - Build and activate when ready (compiles the machine-specific NATIVE kernel):"
+note "      sudo nixos-rebuild boot --flake .#$NEW_HOST && sudo reboot"
+note "  - Add your SSH public key to ~/.ssh/authorized_keys (sshd is pubkey-only)."
+note "  - Run the security wizard for secrets (pass, PGP, GUI password):"
+note "      bash ~/Nixos-Setup/scripts/security-wizard.sh"
+note "  - This script did not commit or push. The mesh entry for '$NEW_HOST' only exists"
+note "    in this local checkout; make it visible to the other hosts yourself."

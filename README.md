@@ -10,7 +10,7 @@ On a fresh NixOS install (LUKS + UEFI, user `hyjing`), run this to register the 
 curl -fsSL https://codeberg.org/HYJING/Nixos-Setup/raw/branch/master/scripts/onboard-bootstrap.sh | bash
 ```
 
-The wizard walks you through: SSH key → Codeberg → clone → hostname → hardware config → SecureBoot → tailscale → syncthing → mesh registration → jj commit + push → build & boot. Afterwards run `scripts/security-wizard.sh` for secrets (pass, PGP, Syncthing GUI password).
+The wizard clones/updates the repo and wires up the local host: hostname → hardware config → tailscale (tailnet IP) → syncthing device id → mesh registration → host files. It stops there — no key generation, SecureBoot, push or build. When ready, `sudo nixos-rebuild boot --flake .#<host>`, then run `scripts/security-wizard.sh` for secrets (pass, PGP, Syncthing GUI password).
 
 ## Overview
 

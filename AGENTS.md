@@ -101,7 +101,7 @@ Bought a new computer? Install NixOS on it the usual way (LUKS + UEFI, user `hyj
 curl -fsSL https://codeberg.org/HYJING/Nixos-Setup/raw/branch/master/scripts/onboard-bootstrap.sh | bash
 ```
 
-It generates an SSH key (paste it into Codeberg when asked), clones the repo, then hands off to `scripts/onboard-host.sh`, which registers the machine as a host: hostname → hardware-config → SecureBoot enrollment → tailscale login (captures the tailnet IP) → Syncthing device id → mesh entry in `modules/mesh/mesh.json` → host files → jj commit + push → `nixos-rebuild boot` → reboot. Existing hosts pick up the new mesh entry on their next switch (see the checklist the wizard prints). After the first boot, run `scripts/security-wizard.sh` for secrets (pass, PGP, GUI passwords, key ring). Both scripts are idempotent — re-run after a reboot and they continue from saved state (`~/.local/state/nixos-onboard-*.env`).
+It clones the public repo over HTTPS (no SSH key needed), then hands off to `scripts/onboard-host.sh`, which wires up the local host: hostname → hardware-config → tailscale login (captures the tailnet IP) → Syncthing device id → mesh entry in `modules/mesh/mesh.json` → host files. It deliberately stops there: no SecureBoot enrollment, no commit/push, no build/boot. When ready, build and boot yourself (`sudo nixos-rebuild boot --flake .#<host> && sudo reboot`), then run `scripts/security-wizard.sh` for secrets (pass, PGP, GUI passwords, key ring). The mesh entry is local-only until you commit/push it; existing hosts pick it up on their next switch. Both scripts are idempotent — re-run and they continue from saved state (`~/.local/state/nixos-onboard-*.env`).
 
 ### Machine-Specific Configurations
 **Framework (laptop):**
