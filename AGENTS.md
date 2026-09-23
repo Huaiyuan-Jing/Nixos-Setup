@@ -1,7 +1,7 @@
 # AGENTS.md - NixOS Configuration Guide
 
 ## Project Overview
-NixOS configuration for two machines (ThinkPad laptop + Desktop PC) using flake-based modular structure with automatic Syncthing sync between devices.
+NixOS configuration for two machines (Framework laptop + Desktop PC) using flake-based modular structure with automatic Syncthing sync between devices.
 
 **Username:** `hyjing`  
 **Window Manager:** niri (KDL config files)  
@@ -12,7 +12,7 @@ NixOS configuration for two machines (ThinkPad laptop + Desktop PC) using flake-
 ## Directory Structure
 ```
 Nixos-Setup/
-├── flake.nix                    # Main flake (thinkpad + desktop hosts, auto-registered checks)
+├── flake.nix                    # Main flake (framework + desktop hosts, auto-registered checks)
 ├── flake.lock                   # Locked dependencies
 ├── checks/                      # One assertion file per security area, auto-registered by the flake
 ├── scripts/security-wizard.sh   # Interactive wizard for human-only security steps
@@ -21,8 +21,8 @@ Nixos-Setup/
 ├── scripts/vpn-up.sh            # School VPN connect: mints the cookie, injects secrets, connects (ADR 0006)
 ├── scripts/vpn-down.sh          # School VPN disconnect + secrets wipe
 ├── hosts/                       # Machine-specific configs
-│   ├── thinkpad/                # Laptop configuration
-│   │   ├── default.nix          # ThinkPad NixOS options
+│   ├── framework/               # Laptop configuration
+│   │   ├── default.nix          # Framework laptop NixOS options
 │   │   └── home.nix             # User home-manager config (imports common)
 │   └── desktop/                 # Desktop PC configuration
 │       ├── default.nix          # Desktop NixOS options
@@ -65,7 +65,7 @@ Hardening targets **network attackers** and **secret leakage** only (ADR `docs/a
 ### Network exposure
 - **Firewall** (`modules/system/security/exposure.nix`): the exposure table declares the explicit allowlist — TCP 22000 + UDP 22000/21027/41641 globally (Syncthing, tailscale), port **22 only on `tailscale0`**, plus the desktop's Ollama **11434 only on `tailscale0`**. No trusted interfaces beyond loopback. The firewall/sysctl config consumes the table; changing it trips `checks/03-firewall-sysctl.nix`, which compares computed config against the declared table plus a pinned allowlist.
 - **sshd**: pubkey-only, root login disabled, tailnet-only (`modules/ssh/ssh.nix`, `openFirewall = false`); authorized keys are read at runtime from `~/.ssh/authorized_keys` (populate it on each host before switching).
-- **Local model serving (desktop only)**: Ollama binds `0.0.0.0:11434` so loopback and other tailnet hosts both reach it, but the exposure table opens 11434 on `tailscale0` only (`openFirewall = false`; 11434 stays out of the global allowlist and off the ThinkPad). Models are runtime state, never configuration — import one once, by hand (ADR `docs/adr/0012-local-ollama-desktop.md`, tailnet exposure in ADR `docs/adr/0013-tailnet-ollama-desktop.md`). `checks/05-desktop-ollama.nix` pins the bind, the ROCm package, the tuned environment (flash attention, f16 KV, 64K context, one request at a time, no cloud), the tailnet-only exposure and the absence of any model-provisioning unit; the ThinkPad never runs it. The old llama-prism removal stays pinned by `checks/19-no-local-models.nix`.
+- **Local model serving (desktop only)**: Ollama binds `0.0.0.0:11434` so loopback and other tailnet hosts both reach it, but the exposure table opens 11434 on `tailscale0` only (`openFirewall = false`; 11434 stays out of the global allowlist and off the Framework laptop). Models are runtime state, never configuration — import one once, by hand (ADR `docs/adr/0012-local-ollama-desktop.md`, tailnet exposure in ADR `docs/adr/0013-tailnet-ollama-desktop.md`). `checks/05-desktop-ollama.nix` pins the bind, the ROCm package, the tuned environment (flash attention, f16 KV, 64K context, one request at a time, no cloud), the tailnet-only exposure and the absence of any model-provisioning unit; the Framework laptop never runs it. The old llama-prism removal stays pinned by `checks/19-no-local-models.nix`.
 - **Syncthing GUI**: `127.0.0.1:8384` on both hosts; strong password stored in pass (`pass show syncthing/gui-password`). Reach it remotely via SSH port-forward.
 - **Steam ports closed** on both hosts. **Sysctl baseline** in `modules/system/security/exposure.nix` (kptr_restrict, dmesg_restrict, SYN cookies, redirect/source-route hardening, strict kernel-level rp_filter on physical interfaces — the nftables check stays "loose" so tailscale keeps working — unprivileged BPF disabled).
 - **School VPN** (both hosts): outbound-only OpenConnect client (split tunnel, `vpn.illinois.edu`), so no firewall change was needed. The NM openconnect plugin is fed a per-session cookie minted by `scripts/vpn-up.sh`; NetID + campus password live in pass (`vpn/uiuc`), never in the repo. ADR `docs/adr/0006-school-vpn-access.md`.
@@ -82,7 +82,7 @@ Hardening targets **network attackers** and **secret leakage** only (ADR `docs/a
 
 ## Key Features & Configuration
 
-### Multi-Device Setup (ThinkPad ↔ Desktop via Syncthing)
+### Multi-Device Setup (Framework ↔ Desktop via Syncthing)
 **Synching:** Documents, Code, CalibreLib folders  
 **Pairing module:** `modules/syncthing/pairing.nix` owns the shared folder set, GUI loopback binding, and user/group/dataDir plumbing. Peers are derived from the mesh declaration: every other registered host is a peer, plus the external devices (`mesh.externalDevices`, e.g. the TrueNAS) that share the same folder set. A flake check asserts all hosts' folder maps are identical and each device set matches the mesh.
 **Folders synced between devices:**
@@ -104,10 +104,10 @@ curl -fsSL https://codeberg.org/HYJING/Nixos-Setup/raw/branch/master/scripts/onb
 It generates an SSH key (paste it into Codeberg when asked), clones the repo, then hands off to `scripts/onboard-host.sh`, which registers the machine as a host: hostname → hardware-config → SecureBoot enrollment → tailscale login (captures the tailnet IP) → Syncthing device id → mesh entry in `modules/mesh/mesh.json` → host files → jj commit + push → `nixos-rebuild boot` → reboot. Existing hosts pick up the new mesh entry on their next switch (see the checklist the wizard prints). After the first boot, run `scripts/security-wizard.sh` for secrets (pass, PGP, GUI passwords, key ring). Both scripts are idempotent — re-run after a reboot and they continue from saved state (`~/.local/state/nixos-onboard-*.env`).
 
 ### Machine-Specific Configurations
-**ThinkPad (laptop):**
-- UEFI boot with lanzaboote + SecureBoot, initrd systemd
+**Framework (laptop):**
+- UEFI boot with lanzaboote + SecureBoot
 - Power management: upower, power-profiles-daemon, powertop
-- Intel graphics
+- Integrated graphics
 
 **Desktop (PC/Ryzen 9900X):**
 - UEFI boot with lanzaboote + SecureBoot  
@@ -123,7 +123,7 @@ printf 'FROM /tmp/model.gguf\n' > /tmp/Modelfile
 ollama create qwen3.6-35b-a3b-q3 -f /tmp/Modelfile
 rm /tmp/model.gguf /tmp/Modelfile
 ```
-The imported model carries no `num_ctx`, so the server's 65,536 context applies. Run `ollama run qwen3.6-35b-a3b-q3`; it loads on demand and unloads five minutes after the last request (`ollama stop` frees ~15 GiB immediately). Remote use from the ThinkPad: `OLLAMA_HOST=http://desktop:11434 ollama run qwen3.6-35b-a3b-q3` (or the tailnet IP); `ssh -L 11434:127.0.0.1:11434 desktop` still works. Nothing downloads during `nixos-rebuild`.
+The imported model carries no `num_ctx`, so the server's 65,536 context applies. Run `ollama run qwen3.6-35b-a3b-q3`; it loads on demand and unloads five minutes after the last request (`ollama stop` frees ~15 GiB immediately). Remote use from the Framework laptop: `OLLAMA_HOST=http://desktop:11434 ollama run qwen3.6-35b-a3b-q3` (or the tailnet IP); `ssh -L 11434:127.0.0.1:11434 desktop` still works. Nothing downloads during `nixos-rebuild`.
 
 ### Docker (rootless, both hosts)
 `modules/docker/docker.nix` runs Docker **rootless only**: a per-user `dockerd-rootless` systemd service on `$XDG_RUNTIME_DIR/docker.sock`, no `/run/docker.sock`, no docker group. `DOCKER_HOST` is set automatically for login shells; `docker-compose` is installed system-wide. `checks/06-docker.nix` pins the no-rootful-daemon decision.
@@ -143,14 +143,14 @@ OpenCode runs with native per-host auth/model selection and one default agent (A
 When changing OpenCode configuration, skills, auth or token economy, read `modules/opencode/README.md` for the source-of-truth paths, deployment steps and runtime caveats. Tokens stay in OpenCode's native auth state, never in the repo or pass.
 
 ### Kernel Policy
-Both machines share one kernel module (`modules/kernel/kernel.nix`) that rebuilds `linuxPackages_cachyos-lto` through chaotic-nyx's `cachyOverride` with `_processor_opt = "NATIVE"` (`-march=native`): each host compiles its own kernel locally, tuned for its own CPU (Zen 5 + AVX-512 on desktop, Alder Lake on ThinkPad). ThinLTO, `-O3`, BORE + sched_ext are kept; CPU mitigations untouched; `DEBUG_INFO_BTF` stays on for scx/BPF. See `CONTEXT.md` and `docs/adr/0001-kernel-optimization-policy.md`.
+Both machines share one kernel module (`modules/kernel/kernel.nix`) that rebuilds `linuxPackages_cachyos-lto` through chaotic-nyx's `cachyOverride` with `_processor_opt = "NATIVE"` (`-march=native`): each host compiles its own kernel locally, tuned for its own CPU (Zen 5 + AVX-512 on desktop; the Framework laptop uses its own CPU). ThinLTO, `-O3`, BORE + sched_ext are kept; CPU mitigations untouched; `DEBUG_INFO_BTF` stays on for scx/BPF. See `CONTEXT.md` and `docs/adr/0001-kernel-optimization-policy.md`.
 
 ---
 
 ## Build Commands
 ```bash
 # Build and switch to a specific configuration
-nixos-rebuild switch --flake .#hostName  # e.g., thinkpad or desktop
+nixos-rebuild switch --flake .#hostName  # e.g., framework or desktop
 
 # Security check seam (evaluates both hosts, no builds):
 nix flake check --no-build
@@ -165,7 +165,7 @@ nix eval .#nixosConfigurations.<host>.config.boot.kernelPackages.kernel.passthru
 nix flake check --no-build         # evaluates both hosts + all security checks
 
 # Build + boot (run on the TARGET machine only — march=native is machine-specific):
-nixos-rebuild boot --flake .#thinkpad && reboot
+nixos-rebuild boot --flake .#framework && reboot
 
 # Runtime verify after boot:
 xz -dc /proc/config.gz | grep CONFIG_X86_NATIVE_CPU   # must print CONFIG_X86_NATIVE_CPU=y
@@ -178,7 +178,7 @@ xz -dc /proc/config.gz | grep CONFIG_X86_NATIVE_CPU   # must print CONFIG_X86_NA
 - Window management layout: `modules/niri/niri/cfg/layout.kdl` (gitignored because it's machine-specific and synced via Syncthing)
 
 **GPG:**  
-- Identity keypair: one shared PGP identity (`lucien@posteo.com`), primary key on the ThinkPad, subkeys exported to the desktop over the tailnet (see `scripts/security-wizard.sh`)
+- Identity keypair: one shared PGP identity (`lucien@posteo.com`), primary key on the Framework laptop, subkeys exported to the desktop over the tailnet (see `scripts/security-wizard.sh`)
 - Revocation certificate: `~/.gnupg/openpgp-revocs.d/`
 
 **sops age keys:** removed with sops-nix — re-introduce with sops-nix if a system secret appears  
@@ -192,9 +192,9 @@ xz -dc /proc/config.gz | grep CONFIG_X86_NATIVE_CPU   # must print CONFIG_X86_NA
 1. **Syncthing runtime config is per-machine**: Each machine has its own Syncthing config directory (`hyjing/syncthing_config/`) — GUI credentials and runtime folder settings are not shared automatically. The Nix-side pairing (folders, GUI loopback) is declared once in the pairing module; peers derive from the mesh declaration.  
 2. **Syncthing GUI is loopback-only**: use `ssh -L 8384:127.0.0.1:8384 <host>` from the other machine
 3. **Niri layout is device-specific** (`layout.kdl` gitignored): sync happens but the file doesn't — this is by design since layouts differ between screens
-4. **Local model serving is desktop-only and tailnet-exposed**: Ollama holds ~15.3 GiB of the desktop's 15.9 GiB VRAM while the Qwen3.6-35B-A3B model is loaded (it unloads five minutes after the last request; `ollama stop` is immediate). Loading it while other GPU-heavy apps are open can push it into a CPU offload with unusable speed. The ThinkPad does not run it — it reaches the desktop endpoint at `http://desktop:11434` over the tailnet (any tailnet device can; the API is unauthenticated)
+4. **Local model serving is desktop-only and tailnet-exposed**: Ollama holds ~15.3 GiB of the desktop's 15.9 GiB VRAM while the Qwen3.6-35B-A3B model is loaded (it unloads five minutes after the last request; `ollama stop` is immediate). Loading it while other GPU-heavy apps are open can push it into a CPU offload with unusable speed. The Framework laptop does not run it — it reaches the desktop endpoint at `http://desktop:11434` over the tailnet (any tailnet device can; the API is unauthenticated)
 5. **Honkai Star Rail launcher** is available in flake output but not enabled by default — opt-in in `home.nix`
-6. **Kernels are self-built (NATIVE)**: uncached, machine-specific binaries — each host must compile its own config, never build the desktop config on the ThinkPad (see Kernel Policy above)
+6. **Kernels are self-built (NATIVE)**: uncached, machine-specific binaries — each host must compile its own config, never build the desktop config on the Framework laptop (see Kernel Policy above)
 7. **mDNS/avahi (UDP 5353) is still open**: enabled by an upstream module (GNOME/CUPS stack), deliberately left in place; the firewall check pins the current allowlist so any future auto-opened port trips CI
 8. **jj is the VCS**: commit with `jj commit`, then `jj bookmark move master --to @-`; plain git commits desync the working copy
 9. **School VPN connection profile is runtime state**: created by `scripts/vpn-up.sh` on first run, not declared via ensureProfiles — NetworkManager forks any edited declarative profile and duplicates it on the next boot (ADR `docs/adr/0006-school-vpn-access.md`). Re-creating it from scratch is just `nmcli connection delete uiuc-vpn` + re-run `vpn-up.sh`.

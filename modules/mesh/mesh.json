@@ -1,9 +1,5 @@
 {
   "hosts": {
-    "thinkpad": {
-      "tailnetIP": "100.85.212.107",
-      "syncthingId": "3FX7RAW-OTZMRIF-DU3PGPJ-4MUCXIH-GA3F3WU-A27FEIL-LEEP6XL-2APH7QK"
-    },
     "desktop": {
       "tailnetIP": "100.87.13.45",
       "syncthingId": "FBQMLJC-3TOWQ4Z-NJWZG6P-RKPZ6NY-FFYCHR6-UOJXBYT-GSOVQMX-TGHBWAU"

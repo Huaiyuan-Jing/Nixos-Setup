@@ -229,7 +229,7 @@ fi
 # ── Stage 4: identity keypair ─────────────────────────────────────────────
 stage "PGP: generate the shared identity keypair"
 say "One identity keypair for mail, shared across both hosts."
-step "Run this on THIS host (thinkpad) — the primary key will live here:"
+step "Run this on THIS host (framework) — the primary key will live here:"
 note 'gpg --batch --quick-generate-key "HuaiYuan Jing <lucien@posteo.com>" ed25519'
 say "Then add an encryption subkey:"
 note 'gpg --batch --quick-add-key "$(gpg --list-keys --with-colons lucien@posteo.com | awk -F: '\''$1=="fpr"{print $10; exit}'\'')" cv25519 encrypt 0'
@@ -248,7 +248,7 @@ pause "Stored safely? Press Enter."
 # ── Stage 6: switch all hosts ──────────────────────────────────────────────
 stage "NixOS: switch every host to the hardened config"
 say "This deploys the firewall allowlist, sshd, and the rest."
-warn "NATIVE kernel builds are long (ThinkPad ~1-3h). Build each host on itself only."
+warn "NATIVE kernel builds are long (Framework ~1-3h). Build each host on itself only."
 step "First, on EACH host, populate the authorized keys (sshd is pubkey-only):"
 note "cat ~/.ssh/id_ed25519.pub >> ~/.ssh/authorized_keys"
 note "also append every OTHER host's public key so you can ssh between them"
@@ -279,7 +279,7 @@ fi
 # ── Stage 8: pass + Syncthing GUI password ───────────────────────────────
 stage "pass: local stores + Syncthing GUI password"
 say "Each host keeps its own pass store, encrypted to the shared identity keypair."
-step "On thinkpad, then on desktop:"
+step "On framework, then on desktop:"
 note "pass init <identity key fingerprint from stage 4>"
 step "Export the signing/encryption subkeys and import them on the desktop over the tailnet (the Config folder is no longer synced):"
 note "gpg --armor --export-secret-subkeys <FPR> | ssh hyjing@${IP_desktop} gpg --import"

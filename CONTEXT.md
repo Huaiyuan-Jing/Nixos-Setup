@@ -1,6 +1,6 @@
 # NixOS Setup
 
-NixOS configuration for two machines (ThinkPad laptop and desktop PC), flake-based and modular, with a shared kernel policy and Syncthing-synced user data.
+NixOS configuration for two machines (Framework laptop and desktop PC), flake-based and modular, with a shared kernel policy and Syncthing-synced user data.
 
 ## Language
 

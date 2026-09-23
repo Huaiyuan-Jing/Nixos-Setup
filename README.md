@@ -1,6 +1,6 @@
 # NixOS Setup
 
-Flake-based NixOS configuration for the HYJING machines (ThinkPad laptop + desktop PC), with a shared kernel policy and Syncthing-synced user data.
+Flake-based NixOS configuration for the HYJING machines (Framework laptop + desktop PC), with a shared kernel policy and Syncthing-synced user data.
 
 ## New machine? One command
 

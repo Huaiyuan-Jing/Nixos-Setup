@@ -3,7 +3,7 @@
 # the desktop runs Ollama on the RX 9060 XT (ROCm) with flash attention, an f16
 # KV cache and a 65,536-token context. It binds 0.0.0.0 so loopback and other
 # tailnet hosts both reach it, but 11434 is exposed on tailscale0 only — never
-# the global firewall allowlist, and never on the ThinkPad. The model itself is
+# the global firewall allowlist, and never on the Framework laptop. The model itself is
 # runtime state: nothing in the configuration downloads or declares it.
 {
   lib,

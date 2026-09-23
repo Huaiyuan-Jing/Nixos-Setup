@@ -22,9 +22,9 @@
       ]
     },
     {
-      "id": "thinkpad",
+      "id": "framework",
       "type": "backend",
-      "label": "ThinkPad",
+      "label": "Framework",
       "sublabel": "NixOS · 自编译 NATIVE 内核",
       "pos": [
         80,
@@ -83,7 +83,7 @@
       "kind": "security-group",
       "label": "Tailscale tailnet（WireGuard 私有网络）",
       "wraps": [
-        "thinkpad",
+        "framework",
         "desktop"
       ],
       "pad": 22
@@ -92,7 +92,7 @@
   "connections": [
     {
       "from": "repo",
-      "to": "thinkpad",
+      "to": "framework",
       "label": "nixos-rebuild",
       "variant": "dashed"
     },
@@ -107,14 +107,14 @@
       ]
     },
     {
-      "from": "thinkpad",
+      "from": "framework",
       "to": "desktop",
       "label": "SSH :22",
       "variant": "emphasis",
       "labelDx": 56
     },
     {
-      "from": "thinkpad",
+      "from": "framework",
       "to": "syncthing",
       "label": "双向同步"
     },
