@@ -195,7 +195,15 @@ step "Checks: installed NixOS, UEFI, LUKS-encrypted root, user hyjing."
 ok=1
 [[ -f /etc/nixos/configuration.nix ]] || { warn "No /etc/nixos/configuration.nix — is this an installed NixOS system?"; ok=0; }
 [[ -d /sys/firmware/efi ]] || { warn "UEFI firmware not detected (/sys/firmware/efi missing) — lanzaboote needs UEFI."; ok=0; }
-[[ -s /etc/crypttab ]] || { warn "No LUKS devices in /etc/crypttab — every host must be LUKS-encrypted."; ok=0; }
+# NixOS does not generate /etc/crypttab, so probe the root device directly.
+root_dev=$(findmnt -no SOURCE / 2>/dev/null || true)
+root_type=$(lsblk -no TYPE "${root_dev:-/}" 2>/dev/null | head -n1 || true)
+if [[ "$root_type" == crypt ]] || { [[ -z "$root_dev" ]] && lsblk -o FSTYPE -n 2>/dev/null | grep -q '^crypto_LUKS$'; }; then
+  note "Root filesystem is on a LUKS-encrypted device."
+else
+  warn "Root filesystem is not LUKS-encrypted (and /etc/crypttab is not a NixOS thing) — every host must be LUKS-encrypted."
+  ok=0
+fi
 [[ "$USER" == hyjing && "$HOME" == /home/hyjing ]] || { warn "Expected user hyjing with HOME=/home/hyjing, got $USER ($HOME)."; ok=0; }
 if [[ $ok == 0 ]]; then
   warn "Fix the failures above, then re-run this script."
