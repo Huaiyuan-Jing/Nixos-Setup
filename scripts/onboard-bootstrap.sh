@@ -186,6 +186,10 @@ finish() {
 
 TOTAL_STAGES=2
 
+# A fresh install has not applied the flake yet, so the experimental features
+# that the repo's common.nix enables are still off. Force them for this run.
+export NIX_CONFIG="experimental-features = nix-command flakes"
+
 banner "NixOS host onboarding: bootstrap"
 
 # ── Stage 1: preflight ────────────────────────────────────────────────────
