@@ -1,19 +1,22 @@
-# Edit this configuration file to define what should be installed on
-# your system.  Help is available in the configuration.nix(5) man page
-# and in the NixOS manual (accessible by running ‘nixos-help’).
+# hosts/framework/default.nix
 {
   lib,
   pkgs,
   inputs,
   ...
-}: let
-  mesh = import ../../modules/mesh/mesh.nix;
-in {
+}: {
   imports = [
-    # Include the results of the hardware scan.
     ./hardware-configuration.nix
+    inputs.nixos-hardware.nixosModules.framework-intel-core-ultra-series3
     ../../modules/syncthing/pairing.nix
   ];
 
-  securityExposure.tailnetTCPPorts = [mesh.ports.ssh mesh.ports.ollama];
+  services.upower.enable = true;
+  services.power-profiles-daemon.enable = true;
+  powerManagement.powertop.enable = true;
+
+  hardware.graphics = {
+    enable = true;
+    enable32Bit = true;
+  };
 }
