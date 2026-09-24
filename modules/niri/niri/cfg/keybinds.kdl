@@ -26,9 +26,6 @@ binds {
     XF86AudioPlay                       allow-when-locked=true { spawn-sh "noctalia msg media toggle"; }
     XF86AudioPause                      allow-when-locked=true { spawn-sh "noctalia msg media toggle"; }
 
-    // ─── Display Refresh (Framework internal panel) ───
-    Mod+Shift+R                         hotkey-overlay-title="Toggle Display Refresh (120/60Hz)" { spawn-sh "~/Nixos-Setup/scripts/display-refresh.sh"; }
-
     // ─── Window Movement and Focus ───
     Mod+Q                               { close-window; }
 

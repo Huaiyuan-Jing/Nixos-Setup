@@ -8,8 +8,9 @@
     scale 1 // No scaling (use 2 for HiDPI)
 }
 
-// Framework internal panel: on-demand VRR only. Intel xe cannot run VRR and
-// PSR/panel-replay together, so always-on would cost idle power.
+// Framework internal panel: pinned to 120Hz, on-demand VRR only. Intel xe
+// cannot run VRR and PSR/panel-replay together, so always-on would cost idle power.
 output "eDP-1" {
+    mode "2880x1920@120.000"
     variable-refresh-rate on-demand=true
 }
