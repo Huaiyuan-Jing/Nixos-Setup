@@ -21,3 +21,8 @@
         match namespace="^noctalia-wallpaper*"
         place-within-backdrop true
     }
+
+    window-rule {
+        match app-id=r#"^steam_app_"#
+        variable-refresh-rate true
+    }
