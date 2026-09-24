@@ -134,6 +134,9 @@ Steam runs with CachyOS's x86-64-v3-compiled Proton (`proton-cachyos_x86_64_v3`,
 ### EasyEffects (both hosts)
 `modules/easyeffects/easyeffects.nix` enables the home-manager EasyEffects service, so the PipeWire effects daemon (`--service-mode`) starts with the graphical session and the `easyeffects` GUI is on PATH on both hosts. `programs.dconf.enable` is already enabled by the GNOME stack (the daemon's settings backend). Presets/EQ settings are **runtime state** in `~/.config/easyeffects` (not synced, not in the repo) — launch `easyeffects` to build them per host. `checks/18-easyeffects.nix` pins enablement, the dconf dependency, and the graphical-session wiring.
 
+### Display refresh (Framework)
+`scripts/display-refresh.sh [60|120|toggle]` switches the internal panel through niri IPC (keybind `Mod+Shift+R`, fish abbreviations `d60`/`d120`). 60Hz cuts idle/media playback power; VRR stays `variable-refresh-rate on-demand=true` in `modules/niri/niri/cfg/display.kdl` so panel self-refresh (PSR) survives at idle. The switch is runtime-only — a niri config reload or restart restores 120Hz.
+
 ### School VPN (both hosts, split tunnel)
 `modules/vpn/school.nix` installs the NM openconnect plugin + openconnect CLI. The connection profile is **runtime state** (created by `vpn-up.sh` on first run, like the Syncthing runtime config) because NM forks edited declarative profiles — see ADR `docs/adr/0006-school-vpn-access.md`. Usage: `scripts/vpn-up.sh [push|sms|code]` (default push) / `scripts/vpn-down.sh`, wired as fish abbreviations `vpn` / `vpnd`; Duo is interactive every time. The pass entry `vpn/uiuc` (line 1 = NetID, line 2 = campus password) is set up interactively by vpn-up on first run if missing. The auth group constant `OpenConnect1 (Split)` lives in `scripts/vpn-up.sh` — if the school renames it, openconnect prints the valid groups on stderr. `checks/13-school-vpn.nix` pins gateway/plugin/script decisions.
 

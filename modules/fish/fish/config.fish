@@ -17,6 +17,8 @@ if status is-interactive
     abbr -a spf superfile
     abbr -a vpn ~/Nixos-Setup/scripts/vpn-up.sh
     abbr -a vpnd ~/Nixos-Setup/scripts/vpn-down.sh
+    abbr -a d60 ~/Nixos-Setup/scripts/display-refresh.sh 60
+    abbr -a d120 ~/Nixos-Setup/scripts/display-refresh.sh 120
 end
 
 function update --description "Update NixOS flake via jj, commit changes, push, and rebuild"
