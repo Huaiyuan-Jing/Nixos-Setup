@@ -444,11 +444,11 @@
         "nixpkgs": "nixpkgs_4"
       },
       "locked": {
-        "lastModified": 1790187948,
-        "narHash": "sha256-0Dn+sgQmWaSofuUaJY7KPbmDtn439/iekraFG7IqvY8=",
+        "lastModified": 1790202946,
+        "narHash": "sha256-1WyLyI2UdstB+0lhqYjrgSFykImBNkqFETbTekxdam8=",
         "owner": "anomalyco",
         "repo": "opencode",
-        "rev": "1d6c3c0e29f6a6ceff5204fa40ea3fb54338f159",
+        "rev": "82d4c89031ed30da1cf22ba62419fec520df8d27",
         "type": "github"
       },
       "original": {
