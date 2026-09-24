@@ -15,6 +15,8 @@
   services.power-profiles-daemon.enable = true;
   powerManagement.powertop.enable = true;
 
+  services.fprintd.enable = true;
+
   hardware.graphics = {
     enable = true;
     enable32Bit = true;
