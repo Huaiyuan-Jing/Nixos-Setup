@@ -5,8 +5,8 @@
       "syncthingId": "FBQMLJC-3TOWQ4Z-NJWZG6P-RKPZ6NY-FFYCHR6-UOJXBYT-GSOVQMX-TGHBWAU"
     },
     "framework": {
-      "tailnetIP": "REPLACE-TAILNET-IP-AFTER-BOOT",
-      "syncthingId": "REPLACE-SYNCTHING-ID-AFTER-BOOT"
+      "tailnetIP": "100.118.100.72",
+      "syncthingId": "JRBID6T-655D3G3-D67K4NG-R7HOJH2-YY7EUG5-JAJVDGO-HWQQ4DX-MA2VQA7"
     }
   },
   "externalDevices": {
