@@ -13,7 +13,6 @@ in {
     # Include the results of the hardware scan.
     ./hardware-configuration.nix
     inputs.aagl.nixosModules.default
-    ../../modules/ollama/ollama.nix
     ../../modules/syncthing/pairing.nix
   ];
 
@@ -23,5 +22,5 @@ in {
 
   programs.sleepy-launcher.enable = true;
   programs.honkers-railway-launcher.enable = true;
-  securityExposure.tailnetTCPPorts = [mesh.ports.ssh mesh.ports.ollama];
+  securityExposure.tailnetTCPPorts = [mesh.ports.ssh];
 }

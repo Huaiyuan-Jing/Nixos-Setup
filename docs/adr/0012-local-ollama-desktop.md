@@ -1,5 +1,5 @@
 ---
-status: accepted (2026-09-22: supersedes ADR 0010 and the no-local-model-serving clause of ADR 0011; the loopback-only clause is superseded by ADR 0013, 2026-09-22)
+status: superseded by ADR 0014 (2026-09-26: local ollama and its models were removed); it had superseded ADR 0010 and the no-local-model-serving clause of ADR 0011, and its loopback-only clause was superseded by ADR 0013 (2026-09-22)
 ---
 
 # Reintroduce local model serving: loopback Ollama on the desktop

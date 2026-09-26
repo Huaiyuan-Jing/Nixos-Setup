@@ -1,5 +1,5 @@
 ---
-status: accepted (2026-09-22: supersedes the loopback-only clause of ADR 0012)
+status: superseded by ADR 0014 (2026-09-26: local ollama and its models were removed); it had superseded the loopback-only clause of ADR 0012 (2026-09-22)
 ---
 
 # Expose the desktop's Ollama to the tailnet
