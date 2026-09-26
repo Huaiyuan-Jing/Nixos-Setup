@@ -1,13 +1,5 @@
 # flake.nix
 {
-  nixConfig = {
-    extra-substituters = [
-      "https://nyx-cache.chaotic.cx/"
-    ];
-    extra-trusted-public-keys = [
-      "nyx-cache.chaotic.cx:dJxTrgMC3V3cFfyIiBQDQorG6k1LsqurH/srpMSq7qk="
-    ];
-  };
   inputs = {
     nixpkgs.url = "github:nixos/nixpkgs/nixos-unstable";
     chaotic.url = "github:chaotic-cx/nyx/nyxpkgs-unstable";
