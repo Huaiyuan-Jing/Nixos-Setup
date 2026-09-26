@@ -2,9 +2,7 @@
   inputs,
   pkgs,
   ...
-}: let
-  officialNoctalia = inputs.noctalia.packages.${pkgs.stdenv.hostPlatform.system}.default;
-in {
+}: {
   imports = [
     ../gpg/gpg.nix
     ../niri/niri.nix
@@ -36,7 +34,7 @@ in {
     piliplus
     prismlauncher
     libreoffice
-    inputs.opencode.packages.${pkgs.stdenv.hostPlatform.system}.default
+    opencode
     # Node.js for the archify opencode skill CLI (modules/opencode/opencode.nix)
     nodejs
     rtk
@@ -44,7 +42,7 @@ in {
     aria2
     jujutsu
     librewolf
-    inputs.superfile.packages.${pkgs.stdenv.hostPlatform.system}.default
+    superfile
     thunderbird-bin
     btrfs-assistant
   ];
@@ -57,10 +55,7 @@ in {
   '';
   xdg.configFile."mimeapps.list".force = true;
 
-  programs.noctalia = {
-    enable = true;
-    package = officialNoctalia;
-  };
+  programs.noctalia.enable = true;
   programs.home-manager.enable = true;
   programs.password-store = {
     enable = true;

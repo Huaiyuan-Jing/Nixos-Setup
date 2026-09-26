@@ -18,4 +18,4 @@ On a fresh NixOS install (LUKS + UEFI, user `hyjing`), follow [`docs/runbooks/on
 
 ![NixOS 双机架构总览](docs/architecture/architecture.png)
 
-Generated with [archify](https://github.com/tt-a1i/archify) from [`docs/architecture/architecture.json`](docs/architecture/architecture.json): interactive version with pan/zoom, search and theme switching in [`docs/architecture/architecture.html`](docs/architecture/architecture.html), vector source in [`docs/architecture/architecture.svg`](docs/architecture/architecture.svg). The graph shows the always-on mesh; the on-demand school VPN (outbound OpenConnect on both hosts) is covered by the interactive version's exposure card.
+Generated with [archify](https://github.com/tt-a1i/archify) from [`docs/architecture/architecture.json`](docs/architecture/architecture.json); the interactive and vector exports can be regenerated from that JSON on demand. The graph shows the always-on mesh; the on-demand school VPN (outbound OpenConnect on both hosts) appears in the exposure card.

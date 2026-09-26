@@ -2,11 +2,9 @@
 {
   nixConfig = {
     extra-substituters = [
-      "https://noctalia.cachix.org"
       "https://nyx-cache.chaotic.cx/"
     ];
     extra-trusted-public-keys = [
-      "noctalia.cachix.org-1:pCOR47nnMEo5thcxNDtzWpOxNFQsBRglJzxWPp3dkU4="
       "nyx-cache.chaotic.cx:dJxTrgMC3V3cFfyIiBQDQorG6k1LsqurH/srpMSq7qk="
     ];
   };
@@ -42,17 +40,6 @@
     bypy-nix = {
       url = "github:Huaiyuan-Jing/bypy-nix";
       inputs.nixpkgs.follows = "nixpkgs";
-    };
-    # Noctalia V5
-    noctalia = {
-      url = "github:noctalia-dev/noctalia/cachix";
-    };
-    superfile = {
-      url = "github:yorukot/superfile";
-      inputs.nixpkgs.follows = "nixpkgs";
-    };
-    opencode = {
-      url = "github:anomalyco/opencode";
     };
     # matt-pocock skills: synced declaratively into ~/.config/opencode/skills/matt
     # (pinned to a rev; bump here to update the skills, then re-lock).

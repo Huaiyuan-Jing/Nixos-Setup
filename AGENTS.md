@@ -49,9 +49,8 @@ Nixos-Setup/
 │       ├── docker/docker.nix    # Rootless Docker daemon (no rootful socket/group)
 │   ├── opencode/opencode.nix # Native token economy + skills symlinks; single default agent, per-host native auth (ADR 0008)
 │   └── ...                  # Other service modules
-├── pkgs/helix-flex-grammar.nix  # Flex grammar for Helix (flake output)
-├── pkgs/piliplus/               # Vendored piliplus (upstream 2.1.3 Linux release bundle; nixpkgs pins 2.1.0)
-└── .gitignore                   # Excludes sensitive files (*.password.txt, *private.asc, layout.kdl)
+├── pkgs/helix-flex-grammar.nix  # Flex grammar for Helix (flake output; not in nixpkgs)
+└── .gitignore                   # Excludes sensitive files (*.password.txt, *private.asc, layout.kdl) and local scratch state (.scratch/)
 ```
 
 ---
@@ -197,11 +196,12 @@ xz -dc /proc/config.gz | grep CONFIG_X86_NATIVE_CPU   # must print CONFIG_X86_NA
 ## External Dependencies
 The flake pulls from these sources (check `flake.nix` for URLs):
 - **Chaotic-CX**: Nixpkgs overlay  
-- **Noctalia V5 cachix**  
 - **Lanzaboote**: SecureBoot shim (via nix-community)  
 - **Helium Browser**  
 - **AAGL GTK Launcher** (An Anime Game Launcher) — anime game launcher with GTK GUI
 - **bypy-nix**: BaiduNetdisk client (`Huaiyuan-Jing/bypy-nix`)  
+
+Noctalia, OpenCode, Superfile and PiliPlus come from **nixpkgs** (no flake input); Superfile/PiliPlus accept slightly older nixpkgs versions to keep the external surface minimal. Helium, the AAGL launchers and bypy remain external because nixpkgs has no equivalent.
 
 ---
 
@@ -213,7 +213,7 @@ _This file is auto-maintained. Update when significant structural changes are ma
 
 ### Issue tracker
 
-Issues live as markdown files under `.scratch/<feature-slug>/` in this repo (local-markdown tracker). See `docs/agents/issue-tracker.md`.
+Issues live as markdown files under `.scratch/<feature-slug>/` (local-markdown tracker; the directory is gitignored, so tickets never enter public history). See `docs/agents/issue-tracker.md`.
 
 ### Triage labels
 

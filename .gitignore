@@ -7,4 +7,5 @@
 /result
 /result-*
 /.direnv/
+/.scratch/
 /modules/niri/niri/cfg/layout.kdl

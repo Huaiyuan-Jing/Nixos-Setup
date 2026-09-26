@@ -1,10 +1,8 @@
 {
-  inputs,
   pkgs,
   ...
 }: let
-  officialNoctalia = inputs.noctalia.packages.${pkgs.stdenv.hostPlatform.system}.default;
-  lock = "${officialNoctalia}/bin/noctalia msg session lock";
+  lock = "${pkgs.noctalia}/bin/noctalia msg session lock";
   display = status: "${pkgs.niri}/bin/niri msg action power-${status}-monitors";
 in {
   services.swayidle = {

@@ -3,13 +3,12 @@
   lib,
   pkgs,
   hosts,
-  inputs,
   ...
 }: let
   c = import ./lib.nix {inherit lib pkgs;};
   firstHome = (lib.head (lib.attrValues hosts)).config.home-manager.users.hyjing;
   generated = pkgs.writeText "opencode-check.json" firstHome.xdg.configFile."opencode/opencode.jsonc".text;
-  opencode = inputs.opencode.packages.${pkgs.stdenv.hostPlatform.system}.default;
+  opencode = pkgs.opencode;
   assertHost = host: name: let
     home = host.config.home-manager.users.hyjing;
     oc = builtins.fromJSON home.xdg.configFile."opencode/opencode.jsonc".text;
