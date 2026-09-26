@@ -12,6 +12,9 @@
   "externalDevices": {
     "truenas": {
       "syncthingId": "NULRS4H-JTTGQXA-FIXTE7M-GL53VZN-3CVV6SB-H4BAM36-ERXTYT6-Q64PAAX"
+    },
+    "phone": {
+      "syncthingId": "HKX5YMH-WV2KX4Q-SKG5E2O-5YMXMFT-WWWL75D-QL37TBK-KB32FMQ-YQV6OQB"
     }
   },
   "ports": {
