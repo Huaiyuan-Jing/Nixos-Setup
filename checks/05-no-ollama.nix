@@ -51,8 +51,7 @@
     && noRef ../modules/home/common.nix "llmit"
     && noRef ../modules/fish/fish/config.fish "ollama"
     && noRef ../modules/fish/fish/config.fish "llmit"
-    && noRef ../hosts/desktop/default.nix "ollama"
-    && noRef ../scripts/security-wizard.sh "ollama";
+    && noRef ../hosts/desktop/default.nix "ollama";
   ok = structureChecks && builtins.all (host: assertHost host host.config.networking.hostName) hostList;
 in
   c.runCheck "05-no-ollama" ok

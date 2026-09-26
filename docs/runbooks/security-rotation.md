@@ -1,0 +1,88 @@
+# Runbook: Security Rotation
+
+Use when the PGP identity is rotated, credentials leaked, or the public repository must be recreated with clean history (ADR 0002). The steps are ordered by dependency: rotate credentials, then keys, then rebuild, then recreate the repository. The interactive wizard was deleted in favour of this runbook (ADR `docs/adr/0015-onboarding-runbook.md`).
+
+## Rotate exposed credentials
+
+- **Posteo**: change the account password (https://posteo.de/en/settings → My account → Password). The old password is in the public git history.
+- **Gmail**: revoke the app password for `ls.hyjing@gmail.com` (https://myaccount.google.com/apppasswords); create a replacement only if something still uses it.
+
+## Revoke old PGP keys (best effort)
+
+```bash
+gpg --list-secret-keys   # look for lucien@posteo.com identities
+gpg --gen-revoke <KEYID> # once per old key; writes the .rev file
+gpg --import <KEYID>.rev
+gpg --keyserver keys.openpgp.org --send-keys <KEYID>
+```
+
+Rotation is the real defense: leaked copies of a private key cannot be un-leaked.
+
+## Generate the shared identity keypair
+
+On the Framework laptop — the primary key stays there:
+
+```bash
+gpg --batch --quick-generate-key "HuaiYuan Jing <lucien@posteo.com>" ed25519
+gpg --batch --quick-add-key "$(gpg --list-keys --with-colons lucien@posteo.com | awk -F: '$1=="fpr"{print $10; exit}')" cv25519 encrypt 0
+gpg --list-keys --with-colons lucien@posteo.com | awk -F: '$1=="fpr"{print $10; exit}'   # fingerprint
+```
+
+Modern gpg pre-generates a revocation certificate for every new key: copy `~/.gnupg/openpgp-revocs.d/<FPR>.rev` somewhere offline (USB stick, second drive, printed). It is the only way to kill the identity if the primary key is ever lost.
+
+## Per-host secrets (pass + Syncthing GUI)
+
+On each Host:
+
+```bash
+pass init <identity-key-fingerprint>
+pass insert syncthing/gui-password
+```
+
+Move the signing/encryption subkeys to the other Host over the tailnet:
+
+```bash
+gpg --armor --export-secret-subkeys <FPR> | ssh hyjing@<other-host> gpg --import
+```
+
+Then lock down the Syncthing GUI on each Host: open `http://127.0.0.1:8384` → Actions → Settings → GUI → set a strong password → save.
+
+## Switch every Host and verify
+
+Build each Host on itself — NATIVE kernels are machine-specific and slow (Framework ~1–3 h):
+
+```bash
+sudo nixos-rebuild boot --flake .#<host> && sudo reboot
+```
+
+Before switching, make sure `~/.ssh/authorized_keys` holds every Host's public key (sshd is pubkey-only).
+
+Runtime probes, per Host (ports come from `modules/mesh/mesh.json`):
+
+```bash
+ss -tlnp | grep -E ':(22|8384)'                        # 8384 loopback only; 22 gated to tailscale0
+sudo nft list ruleset | grep -E '22|22000'
+sysctl net.ipv4.tcp_syncookies kernel.kptr_restrict    # expect 1 and 2
+ssh hyjing@$(tailscale ip -4 <other-host>)             # tailnet ssh between Hosts
+```
+
+## Recreate the public repository (only after a leak)
+
+Make sure every change is committed and pushed to the old remote first, then:
+
+1. https://codeberg.org/HYJING/Nixos-Setup/settings → Danger Zone → delete the repository.
+2. https://codeberg.org/repo/create → new public repository `Nixos-Setup` (no README, no .gitignore).
+3. Rebuild a single-commit history and push:
+
+```bash
+jj new root && jj commit -m 'initial: NixOS configuration (recreated history)'
+jj bookmark move master --to @-
+jj git fetch --remote origin
+jj git push --remote origin --bookmark master
+```
+
+4. Verify the fresh history contains no sensitive files:
+
+```bash
+jj file list -r master | grep -iE 'password|private|secret|accounts'
+```

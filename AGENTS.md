@@ -15,9 +15,9 @@ Nixos-Setup/
 ├── flake.nix                    # Main flake (framework + desktop hosts, auto-registered checks)
 ├── flake.lock                   # Locked dependencies
 ├── checks/                      # One assertion file per security area, auto-registered by the flake
-├── scripts/security-wizard.sh   # Interactive wizard for human-only security steps
-├── scripts/onboard-bootstrap.sh # One-shot entry: curl this on a fresh NixOS install to join a host
-├── scripts/onboard-host.sh      # Registers the machine as a host (runs from the checkout)
+├── docs/runbooks/onboarding.md  # Onboarding runbook: register a machine as a Host
+├── docs/runbooks/security-rotation.md # Credential rotation, runtime probes, repo recreation
+├── scripts/onboard-preflight.sh # Non-interactive preflight checks for Onboarding
 ├── scripts/vpn-up.sh            # School VPN connect: mints the cookie, injects secrets, connects (ADR 0006)
 ├── scripts/vpn-down.sh          # School VPN disconnect + secrets wipe
 ├── hosts/                       # Machine-specific configs
@@ -94,13 +94,7 @@ Hardening targets **network attackers** and **secret leakage** only (ADR `docs/a
 **Note:** `modules/niri/niri/cfg/layout.kdl` is gitignored because it's synced between devices via syncthing and is machine-specific. Modify on the host you want to take effect.
 
 ### New Host Onboarding
-Bought a new computer? Install NixOS on it the usual way (LUKS + UEFI, user `hyjing`), then run the one-shot bootstrap on it:
-
-```bash
-curl -fsSL https://codeberg.org/HYJING/Nixos-Setup/raw/branch/master/scripts/onboard-bootstrap.sh | bash
-```
-
-It clones the public repo over HTTPS (no SSH key needed), then hands off to `scripts/onboard-host.sh`, which wires up the local host: hostname → hardware-config → tailscale login (captures the tailnet IP) → Syncthing device id → mesh entry in `modules/mesh/mesh.json` → host files. It deliberately stops there: no SecureBoot enrollment, no commit/push, no build/boot. When ready, build and boot yourself (`sudo nixos-rebuild boot --flake .#<host> && sudo reboot`), then run `scripts/security-wizard.sh` for secrets (pass, PGP, GUI passwords, key ring). The mesh entry is local-only until you commit/push it; existing hosts pick it up on their next switch. Both scripts are idempotent — re-run and they continue from saved state (`~/.local/state/nixos-onboard-*.env`).
+Bought a new computer? Install NixOS on it the usual way (LUKS + UEFI, user `hyjing`), then follow `docs/runbooks/onboarding.md`: preflight (`scripts/onboard-preflight.sh`) → clone → hostname → hardware config → tailscale login (captures the tailnet IP) → Syncthing device id → mesh entry in `modules/mesh/mesh.json` → host files. It deliberately stops before build, secrets and SecureBoot: build and boot yourself (`sudo nixos-rebuild boot --flake .#<host> && sudo reboot`), then set up per-host secrets per `docs/runbooks/security-rotation.md`. The mesh entry is local-only until you commit/push it; existing hosts pick it up on their next switch. The interactive wizards were deleted in favour of these runbooks (ADR `docs/adr/0015-onboarding-runbook.md`).
 
 ### Machine-Specific Configurations
 **Framework (laptop):**
@@ -167,13 +161,13 @@ xz -dc /proc/config.gz | grep CONFIG_X86_NATIVE_CPU   # must print CONFIG_X86_NA
 - Window management layout: `modules/niri/niri/cfg/layout.kdl` (gitignored because it's machine-specific and synced via Syncthing)
 
 **GPG:**  
-- Identity keypair: one shared PGP identity (`lucien@posteo.com`), primary key on the Framework laptop, subkeys exported to the desktop over the tailnet (see `scripts/security-wizard.sh`)
+- Identity keypair: one shared PGP identity (`lucien@posteo.com`), primary key on the Framework laptop, subkeys exported to the desktop over the tailnet (see `docs/runbooks/security-rotation.md`)
 - Revocation certificate: `~/.gnupg/openpgp-revocs.d/`
 
 **sops age keys:** removed with sops-nix — re-introduce with sops-nix if a system secret appears  
 **pass store:** `~/.password-store` per host  
 
-**Security wizard:** `scripts/security-wizard.sh` — run for credential rotation, runtime verification probes, GUI password setup, and Codeberg repo recreation.
+**Runbooks:** `docs/runbooks/onboarding.md` (register a machine as a Host) and `docs/runbooks/security-rotation.md` (credential rotation, runtime verification probes, GUI password setup, Codeberg repo recreation).
 
 ---
 

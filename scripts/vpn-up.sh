@@ -35,7 +35,7 @@ esac
 if ! pass show "$PASS_ENTRY" >/dev/null 2>&1; then
   if [[ ! -e ~/.password-store/.gpg-id ]]; then
     echo "password store is not initialized" >&2
-    echo "run scripts/security-wizard.sh once (pass + PGP setup), then re-run" >&2
+    echo "run docs/runbooks/security-rotation.md once (pass + PGP setup), then re-run" >&2
     exit 1
   fi
   if [[ ! -t 0 ]]; then

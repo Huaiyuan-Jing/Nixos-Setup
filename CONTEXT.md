@@ -13,8 +13,12 @@ A physical computer before it is registered; becomes a host once onboarded.
 _Avoid_: device, unit
 
 **Onboarding**:
-The process of registering a new machine as a host, driven by a script running on the freshly installed machine.
+The documented process of registering a new machine as a host: human steps recorded as a runbook.
 _Avoid_: provisioning, setup
+
+**Runbook**:
+A documented sequence of human steps for a rare, high-stakes operation, kept as prose instead of an interactive script.
+_Avoid_: wizard, guide
 
 **Mesh declaration**:
 The single declaration of per-host identity facts — tailnet IP and Syncthing device id — and shared service ports, consumed by every host.

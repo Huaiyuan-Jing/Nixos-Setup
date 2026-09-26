@@ -36,7 +36,6 @@
     && noRef ../flake.nix "llama-prism"
     && noRef ../modules/system/common.nix "llama-prism"
     && noRef ../hosts/desktop/default.nix "llama-prism"
-    && noRef ../scripts/security-wizard.sh "llamaPrism"
     && noRef ../CONTEXT.md "Ternary model server";
   ok = structureChecks && builtins.all (host: assertHost host host.config.networking.hostName) hostList;
 in

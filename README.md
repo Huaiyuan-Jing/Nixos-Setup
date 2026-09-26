@@ -2,15 +2,9 @@
 
 Flake-based NixOS configuration for the HYJING machines (Framework laptop + desktop PC), with a shared kernel policy and Syncthing-synced user data.
 
-## New machine? One command
+## New machine? Run the onboarding runbook
 
-On a fresh NixOS install (LUKS + UEFI, user `hyjing`), run this to register the machine as a new host in this setup:
-
-```bash
-curl -fsSL https://codeberg.org/HYJING/Nixos-Setup/raw/branch/master/scripts/onboard-bootstrap.sh | bash
-```
-
-The wizard clones/updates the repo and wires up the local host: hostname → hardware config → tailscale (tailnet IP) → syncthing device id → mesh registration → host files. It stops there — no key generation, SecureBoot, push or build. When ready, `sudo nixos-rebuild boot --flake .#<host>`, then run `scripts/security-wizard.sh` for secrets (pass, PGP, Syncthing GUI password).
+On a fresh NixOS install (LUKS + UEFI, user `hyjing`), follow [`docs/runbooks/onboarding.md`](docs/runbooks/onboarding.md): preflight → clone → hostname → hardware config → tailscale → Syncthing device id → mesh entry → host files → build. Per-host secrets (pass, PGP subkeys, Syncthing GUI password) are in [`docs/runbooks/security-rotation.md`](docs/runbooks/security-rotation.md).
 
 ## Overview
 
