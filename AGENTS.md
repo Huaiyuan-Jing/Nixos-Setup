@@ -201,7 +201,7 @@ The flake pulls from these sources (check `flake.nix` for URLs):
 - **AAGL GTK Launcher** (An Anime Game Launcher) — anime game launcher with GTK GUI
 - **bypy-nix**: BaiduNetdisk client (`Huaiyuan-Jing/bypy-nix`)  
 
-Noctalia, OpenCode, Superfile and PiliPlus come from **nixpkgs** (no flake input); Superfile/PiliPlus accept slightly older nixpkgs versions to keep the external surface minimal. Helium, the AAGL launchers and bypy remain external because nixpkgs has no equivalent.
+Noctalia, OpenCode and Superfile come from **nixpkgs** (no flake input); Superfile accepts a slightly older nixpkgs version to keep the external surface minimal. Helium, the AAGL launchers and bypy remain external because nixpkgs has no equivalent.
 
 ---
 

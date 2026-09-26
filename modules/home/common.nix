@@ -31,7 +31,6 @@
     tor-browser
     calibre
     obsidian
-    piliplus
     prismlauncher
     libreoffice
     opencode
