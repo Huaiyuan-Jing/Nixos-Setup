@@ -41,7 +41,6 @@
     aria2
     jujutsu
     librewolf
-    superfile
     thunderbird-bin
     btrfs-assistant
   ];
