@@ -27,7 +27,7 @@ function update --description "Update NixOS flake via jj, commit changes, push, 
 
     # 将当前工作副本变基到远程主分支，避免分叉
     set -l remote_bookmark "master@origin"
-    if jj bookmark list --remote origin | grep -q "$remote_bookmark"
+    if jj log -r $remote_bookmark --no-graph -T 'commit_id' >/dev/null 2>&1
         echo "Rebasing onto $remote_bookmark..."
         jj rebase -d $remote_bookmark
     else
