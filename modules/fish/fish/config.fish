@@ -22,16 +22,26 @@ function update --description "Update NixOS flake via jj, commit changes, push, 
     pushd ~/Nixos-Setup/ || return 1
 
     echo "Pulling latest changes via Jujutsu..."
+    set -l remote_bookmark "master@origin"
+    set -l remote_before (jj log -r $remote_bookmark --no-graph -T 'commit_id' 2>/dev/null)
     jj git fetch
+    set -l remote_after (jj log -r $remote_bookmark --no-graph -T 'commit_id' 2>/dev/null)
+
+    set -l remote_updated 0
+    if test -n "$remote_after"; and test "$remote_before" != "$remote_after"
+        set remote_updated 1
+        echo "Remote $remote_bookmark has new commits."
+    end
 
     # 将当前工作副本变基到远程主分支，避免分叉
-    set -l remote_bookmark "master@origin"
     if jj log -r $remote_bookmark --no-graph -T 'commit_id' >/dev/null 2>&1
         echo "Rebasing onto $remote_bookmark..."
         jj rebase -d $remote_bookmark
     else
         echo "Remote bookmark $remote_bookmark not found, skipping rebase."
     end
+
+    set -l need_rebuild 0
 
     echo "Updating nix flake..."
     set -l update_log (nix flake update 2>&1)
@@ -58,10 +68,18 @@ function update --description "Update NixOS flake via jj, commit changes, push, 
         echo "Pushing changes to remote..."
         jj git push
 
+        set need_rebuild 1
+    end
+
+    if test $remote_updated -eq 1
+        set need_rebuild 1
+    end
+
+    if test $need_rebuild -eq 1
         echo "Rebuilding and switching NixOS configuration..."
         sudo nixos-rebuild switch --flake .#(hostname)
     else
-        echo "flake.lock did not change. No system rebuild needed."
+        echo "No remote updates and flake.lock unchanged. No system rebuild needed."
     end
 
     popd
