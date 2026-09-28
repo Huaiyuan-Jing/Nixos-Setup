@@ -13,7 +13,7 @@ if status is-interactive
     abbr -a jgp jj git push
     abbr -a jgf jj git fetch
     abbr -a jund jj undo
-    abbr -a bd bypy --downloader aria2c --downloader-arguments "-x 2 -s 2 -k 20M --user-agent=\"Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36\" --referer=\"https://pan.baidu.com/\" --file-allocation=none" download
+    abbr -a bd bypy --downloader aria2c --downloader-arguments "'-x 2 -s 2 -k 20M --user-agent=\"Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36\" --referer=\"https://pan.baidu.com/\" --file-allocation=none'" download
     abbr -a vpn ~/Nixos-Setup/scripts/vpn-up.sh
     abbr -a vpnd ~/Nixos-Setup/scripts/vpn-down.sh
 end
