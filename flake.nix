@@ -72,7 +72,15 @@
         specialArgs = {inherit inputs;};
         modules =
           [
-            inputs.chaotic.nixosModules.default
+            # chaotic's `default` module also imports nyx-registry, which still
+            # sets the deprecated nix.nixPath (renamed to nix.settings.nix-path)
+            # and emits an evaluation warning. Import only what this setup uses
+            # and re-add the registry entry below.
+            inputs.chaotic.nixosModules.nyx-overlay
+            inputs.chaotic.nixosModules.nyx-cache
+            ({...}: {
+              nix.registry.chaotic.flake = inputs.chaotic;
+            })
             lanzaboote.nixosModules.lanzaboote
             ./modules/system/common.nix
           ]
