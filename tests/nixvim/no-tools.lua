@@ -1,5 +1,14 @@
 local function run()
   assert(vim.v.errmsg == '', 'Startup error: ' .. vim.v.errmsg)
+  -- Lualine publishes setup warnings after a two-second deferred callback.
+  vim.wait(2100)
+  if vim.fn.exists(':LualineNotices') == 2 then
+    vim.cmd.LualineNotices()
+    local notices = table.concat(vim.api.nvim_buf_get_lines(0, 0, -1, false), '\n')
+    assert(not notices:find('not found, falling back', 1, true),
+      'Lualine theme notices: ' .. notices)
+    vim.cmd.close()
+  end
   assert(not vim.o.autowrite and not vim.o.autowriteall, 'Saving must be explicit')
   assert(vim.o.undofile, 'Persistent undo must be enabled')
   assert(not vim.list_contains(require('neo-tree').ensure_config().sources, 'git_status'),
