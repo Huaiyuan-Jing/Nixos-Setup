@@ -10,6 +10,7 @@
     ../fastfetch/fastfetch.nix
     ../kitty/kitty.nix
     ../helix/helix.nix
+    ../nixvim/nixvim.nix
     ../swayidle/swayidle.nix
     ../easyeffects/easyeffects.nix
     ../opencode/opencode.nix
@@ -17,8 +18,6 @@
   home.stateVersion = "24.11";
 
   home.packages = with pkgs; [
-    nixd
-    alejandra
     wl-clipboard
     btop-rocm
     p7zip

@@ -1,0 +1,140 @@
+# Shared Nixvim
+
+All hosts import `nixvim.nix` through the common Home Manager configuration.
+Nixvim is the default editor (`EDITOR` and `VISUAL`); Helix remains available as
+`hx`. Launch with `nvim`; `vi` and `vim` are not aliases.
+
+## Provenance and maintenance
+
+The starting point is [wverac/nixvim](https://github.com/wverac/nixvim), inspected
+at commit `6f5f98ff07b19ab09657a530f992b3ccc989b5af`. This is a local adaptation
+of its Catppuccin, nvim-cmp, Telescope, Neo-tree, bufferline, lualine, which-key,
+Gitsigns, Trouble and Markdown experience, rather than a dependency on its
+standalone package. Upstream changes are considered individually.
+
+`flake.lock` pins official Nixvim and its own compatible nixpkgs. Keep that
+nixpkgs independent of the system input: its Neovim, plugins and parser queries
+are tested together. Both hosts produce the same configured editor package.
+`wrapRc` embeds the configuration so the exact editor can be built and tested
+without activating Home Manager.
+
+## Project boundary
+
+The global editor supplies plugins, selected Nix-built Treesitter parsers and
+generic search/clipboard utilities. Language servers and formatters are **bare
+commands from the inherited project PATH**, not packages in the editor wrapper.
+No tool or parser is automatically downloaded at runtime.
+
+Shared `nixd` and `alejandra` packages were removed. Helix's existing Nix support
+also requires those commands in the project environment. Other shared runtimes
+with independent consumers, such as Node.js for Archify, remain installed.
+
+The editor keeps lightweight language mappings in `languages.nix`:
+
+| Files | LSP executable | Formatter executable |
+|---|---|---|
+| Nix | `nixd` | `alejandra`, otherwise `nixfmt` |
+| Rust | `rust-analyzer` | `rustfmt` |
+| C/C++ | `clangd` | `clang-format` |
+| JavaScript/TypeScript, JSX/TSX | `typescript-language-server` | `prettier` |
+| Typst | `tinymist` | `typstyle` |
+| Shell | `bash-language-server` | `shfmt` |
+| Lua | `lua-language-server` | `stylua` |
+| Markdown | `marksman` | `prettier` |
+| JSON/YAML | — | `prettier` |
+| TOML | — | `taplo` |
+
+Supply any additional resources a server needs in the devShell too: for example
+TypeScript for `typescript-language-server`, Cargo/rustc for Rust, and project
+compile commands for clangd. Verilog is not configured. Flex (`.l`, `.lex`,
+`.flex`) uses the builtin Lex filetype/highlighting, without a custom parser.
+
+### Entering a project
+
+Fish loads direnv; nix-direnv handles `use flake`. A project's `flake.nix` alone
+does not activate its environment: add an `.envrc` containing:
+
+```sh
+use flake
+```
+
+Run `direnv allow` in that project, then start `nvim` from the resulting shell.
+Alternatively use `nix develop -c nvim`. **One editor session uses one project
+environment.** Reopen the editor from the other project's shell when changing
+projects; `:cd` does not refresh PATH or restart language servers.
+
+For example, a Nix project's own flake could expose:
+
+```nix
+{
+  inputs.nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable";
+  outputs = {nixpkgs, ...}: let
+    system = "x86_64-linux";
+    pkgs = nixpkgs.legacyPackages.${system};
+  in {
+    devShells.${system}.default = pkgs.mkShell {
+      packages = [pkgs.nixd pkgs.alejandra];
+    };
+  };
+}
+```
+
+Tool versions are pinned by that project's lock file. Missing tools simply
+disable the corresponding capability; there are no repeated startup errors.
+`:ProjectTools` reports LSP commands and configured formatter availability;
+`:ConformInfo` provides detailed formatter diagnostics for the current buffer.
+
+## Editing behavior
+
+- Catppuccin Mocha, opaque editor backgrounds. All hosts install JetBrainsMono
+  Nerd Font and Kitty selects it. Kitty's existing terminal opacity is separate.
+- Eight-space, space-based fallback indentation, including after builtin
+  filetype plugins. Neovim's builtin EditorConfig and project formatter settings
+  take precedence. Formatting can therefore produce a different indentation.
+- Explicit saves only; persistent undo is enabled.
+- Conform is the sole formatting entry point. Saves format when a configured
+  formatter is available; manual formatting explains when none is available.
+  LSP formatting fallback is disabled; `gq` also routes through Conform.
+- Selected language/config parsers are installed through Nix, without runtime
+  compilation. No dashboard, terminal plugin, browser preview, Git command UI,
+  debugger or AI integration is included. Gitsigns only displays changes.
+  Neo-tree exposes filesystem/buffer views, with its Git action source disabled.
+  Manual LSP actions explain when no attached server supports the action.
+
+### Main bindings
+
+Leader is Space.
+
+| Binding | Action |
+|---|---|
+| `<leader>e` | File tree |
+| `<leader>tf`, `tg`, `tr`, `tb` | Files, text search, recent files, buffers |
+| Tab / Shift-Tab | Next / previous buffer |
+| Ctrl-h/j/k/l | Window navigation |
+| `<leader>b`, `<leader>X` | New / close buffer |
+| `<leader>xf` | Manual formatting (`:Format`) |
+| `<leader>lt` | Project tools (`:ProjectTools`) |
+| `<leader>ld` | Diagnostics list |
+| `[d`, `]d` | Previous / next diagnostic |
+| `gd`, `gr`, `K` | LSP definition, references, hover, when attached |
+| `<leader>lr`, `<leader>la` | LSP rename / code action, when attached |
+
+## Verification and deployment
+
+```sh
+nix flake check --no-build
+nix build .#checks.x86_64-linux.23-nixvim-runtime --no-link -L
+nix build .#nixosConfigurations.framework.config.home-manager.users.hyjing.programs.nixvim.build.package --no-link
+```
+
+Check 22 evaluates every host's editor/default/toolchain boundary. Check 23
+ensures all hosts share the package and runs headless integration tests both
+without language tools and with real project-provided nixd/Alejandra. It covers
+filetypes/parsers, missing-tool behavior, EditorConfig precedence, LSP attachment
+and save/manual/`gq` formatting. It also checks the file tree's resolved sources
+and missing-LSP action messages. Test tools are dependencies of the check only.
+
+Deploy on each target host with `sudo nixos-rebuild switch --flake .#<host>`.
+This can rebuild the host-native kernel; schedule it on the target machine.
+After switching, reopen the login session for editor environment variables and
+restart Kitty for its font setting.

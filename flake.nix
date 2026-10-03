@@ -19,6 +19,8 @@
       url = "github:nix-community/home-manager";
       inputs.nixpkgs.follows = "nixpkgs";
     };
+    # Keep Nixvim's own compatible nixpkgs; project tools come from devShells.
+    nixvim.url = "github:nix-community/nixvim";
     aagl = {
       # an-anime-game-launcher
       url = "github:ezKEa/aagl-gtk-on-nix";

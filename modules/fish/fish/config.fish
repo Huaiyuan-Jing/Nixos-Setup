@@ -1,4 +1,5 @@
 if status is-interactive
+    direnv hook fish | source
     # Commands to run in interactive sessions can go here
     # python3 ~/.config/fish/logo_gen.py
     fastfetch --logo NixOS2

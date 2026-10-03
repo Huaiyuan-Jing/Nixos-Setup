@@ -7,6 +7,7 @@
   imports = [./apps.nix ./security/exposure.nix ../kernel/kernel.nix ../ssh/ssh.nix ../docker/docker.nix ../vpn/school.nix];
 
   time.timeZone = "America/Chicago";
+  fonts.packages = [pkgs.nerd-fonts.jetbrains-mono];
   i18n.defaultLocale = "en_US.UTF-8";
   i18n.extraLocaleSettings = {
     LC_ADDRESS = "en_US.UTF-8";
