@@ -22,5 +22,6 @@ in {
 
   programs.sleepy-launcher.enable = true;
   programs.honkers-railway-launcher.enable = true;
+  virtualisation.podman.enable = true;
   securityExposure.tailnetTCPPorts = [mesh.ports.ssh];
 }
