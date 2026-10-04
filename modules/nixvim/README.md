@@ -92,6 +92,8 @@ disable the corresponding capability; there are no repeated startup errors.
   filetype plugins. Neovim's builtin EditorConfig and project formatter settings
   take precedence. Formatting can therefore produce a different indentation.
 - Explicit saves only; persistent undo is enabled.
+- Brackets and single/double quotes auto-pair with nvim-autopairs. Typing the
+  closing delimiter skips the existing one; Backspace removes an empty pair.
 - Conform is the sole formatting entry point. Saves format when a configured
   formatter is available; manual formatting explains when none is available.
   LSP formatting fallback is disabled; `gq` also routes through Conform.
@@ -131,7 +133,8 @@ Check 22 evaluates every host's editor/default/toolchain boundary. Check 23
 ensures all hosts share the package and runs headless integration tests both
 without language tools and with real project-provided nixd/Alejandra. It covers
 filetypes/parsers, missing-tool behavior, EditorConfig precedence, LSP attachment
-and save/manual/`gq` formatting. It also checks the file tree's resolved sources
+and save/manual/`gq` formatting. It also tests actual insert-mode bracket/quote
+pairing, closing-delimiter skipping and paired deletion, and checks the file tree's resolved sources
 and missing-LSP action messages. Test tools are dependencies of the check only.
 
 Deploy on each target host with `sudo nixos-rebuild switch --flake .#<host>`.

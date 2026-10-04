@@ -18,6 +18,7 @@ in
       mkdir -p "$HOME" "$TMPDIR/plain" "$TMPDIR/project"
       export TEST_ROOT="$TMPDIR"
       export PATH=${lib.makeBinPath [pkgs.coreutils]}
+      ${editor}/bin/nvim --headless -n -c 'lua dofile("${../tests/nixvim/autopairs.lua}")'
       ${editor}/bin/nvim --headless -n -c 'lua dofile("${../tests/nixvim/no-tools.lua}")'
       # Model the environment inherited from a project devShell, using real tools.
       export PATH=${lib.makeBinPath [pkgs.nixd pkgs.alejandra pkgs.coreutils]}

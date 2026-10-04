@@ -52,6 +52,7 @@ in {
   # Neo-tree opens its log during setup, including on the very first launch.
   extraConfigLuaPre = "vim.fn.mkdir(vim.fn.stdpath('data'), 'p')";
   plugins = {
+    nvim-autopairs.enable = true;
     web-devicons.enable = true;
     telescope.enable = true;
     neo-tree = {
