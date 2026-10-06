@@ -7,6 +7,34 @@ Use when the PGP identity is rotated, credentials leaked, or the public reposito
 - **Posteo**: change the account password (https://posteo.de/en/settings → My account → Password). The old password is in the public git history.
 - **Gmail**: revoke the app password for `ls.hyjing@gmail.com` (https://myaccount.google.com/apppasswords); create a replacement only if something still uses it.
 
+## Rotate the UIUC password
+
+The campus password feeds two consumers on each Host: the `IllinoisNet` WiFi profile (WPA2-Enterprise) and the school VPN via `pass vpn/uiuc` (ADR `docs/adr/0006-school-vpn-access.md`). Note the two failure modes seen in practice: resets take **up to 20 minutes** to sync (https://answers.uillinois.edu/illinois/63366), and every failed login extends the account lockout — while auth is failing, stop the WiFi from retrying with the stale secret.
+
+1. Reset the password at https://identity.uillinois.edu (Duo). If self-service recovery fails, call UIUC Tech Services (217-244-7000) to unlock.
+2. Stop retries while the account may be locked:
+
+   ```bash
+   nmcli connection modify IllinoisNet connection.autoconnect no
+   ```
+
+3. Wait for the sync window, then record the new password for the VPN:
+
+   ```bash
+   pass insert -m -f vpn/uiuc     # line 1 = NetID, line 2 = new password
+   ```
+
+4. Push it into the WiFi profile — NetworkManager keeps its own copy of the secret:
+
+   ```bash
+   nmcli connection modify IllinoisNet 802-1x.password "$(pass show vpn/uiuc | sed -n 2p)"
+   nmcli connection modify IllinoisNet connection.autoconnect yes
+   ```
+
+5. Verify once — `journalctl -u wpa_supplicant` must show `EAP-MSCHAPV2: Authentication succeeded` after `nmcli connection up IllinoisNet`. If it still fails, the password has not synced or the account is locked: wait, do not hammer it.
+
+Nothing else consumes the password: `scripts/vpn-up.sh` reads `vpn/uiuc`, and other devices (phones) keep their own saved copy.
+
 ## Revoke old PGP keys (best effort)
 
 ```bash
@@ -35,7 +63,10 @@ Modern gpg pre-generates a revocation certificate for every new key: copy `~/.gn
 On each Host:
 
 ```bash
-pass init <identity-key-fingerprint>
+gpg --list-keys lucien@posteo.com   # uid must show [ultimate] — without it pass cannot encrypt
+fpr=$(gpg --list-keys --with-colons lucien@posteo.com | awk -F: '$1=="fpr"{print $10; exit}')
+printf '%s:6:\n' "$fpr" | gpg --import-ownertrust
+pass init "$fpr"
 pass insert syncthing/gui-password
 ```
 
