@@ -31,6 +31,7 @@
     calibre
     obsidian
     prismlauncher
+    lutris
     libreoffice
     opencode
     # Node.js for the archify opencode skill CLI (modules/opencode/opencode.nix)
