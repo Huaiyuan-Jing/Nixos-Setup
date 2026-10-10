@@ -199,7 +199,7 @@ xz -dc /proc/config.gz | grep CONFIG_X86_NATIVE_CPU   # must print CONFIG_X86_NA
 
 ## External Dependencies
 The flake pulls from these sources (check `flake.nix` for URLs):
-- **Chaotic-CX**: Nixpkgs overlay; imported as `nyx-overlay` + `nyx-cache` only — its `default` module pulls in `nyx-registry`, which still sets the renamed `nix.nixPath` and warns under current nixpkgs. `flake.nix` declares the chaotic registry entry itself; `checks/21-no-deprecated-nix-path.nix` pins this.
+- **Chaotic-CX**: Nixpkgs overlay; imported as `nyx-overlay` + `nyx-cache` only, with an explicit registry entry in `flake.nix`. `checks/21-no-deprecated-nix-path.nix` guards against re-importing `nyx-registry` and recurring `nix.nixPath` warnings. Current nixpkgs sets `nix.nixPath` by default, so `isDefined` alone is not a deprecation signal.
 - **Lanzaboote**: SecureBoot shim (via nix-community)  
 - **Helium Browser**  
 - **AAGL GTK Launcher** (An Anime Game Launcher) — anime game launcher with GTK GUI

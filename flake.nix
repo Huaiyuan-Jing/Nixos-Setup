@@ -74,10 +74,9 @@
         specialArgs = {inherit inputs;};
         modules =
           [
-            # chaotic's `default` module also imports nyx-registry, which still
-            # sets the deprecated nix.nixPath (renamed to nix.settings.nix-path)
-            # and emits an evaluation warning. Import only what this setup uses
-            # and re-add the registry entry below.
+            # Import only the overlay and cache; keep the registry entry
+            # explicit. nyx-registry also manages the Nix search path, which
+            # previously caused a nix.nixPath deprecation warning.
             inputs.chaotic.nixosModules.nyx-overlay
             inputs.chaotic.nixosModules.nyx-cache
             ({...}: {
