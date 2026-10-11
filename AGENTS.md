@@ -106,6 +106,7 @@ Bought a new computer? Install NixOS on it the usual way (LUKS + UEFI, user `hyj
 **Desktop (PC/Ryzen 9900X):**
 - UEFI boot with lanzaboote + SecureBoot  
 - AMD kernel modules (`kvm-amd`) + CPU microcode updates
+- **GPU roles**: Intel Arc Pro B70 currently handles desktop/games and local compute; a future OCuLink RX 9060 XT will take over display/games, leaving Intel for compute. Host-specific drivers/runtimes live in `hosts/desktop/default.nix`, guarded by check 24. For GPU changes, LLM backend selection or the OCuLink display migration, read `docs/runbooks/desktop-gpu.md`.
 - **Honkai Star Rail game launcher**: available but disabled by default
 
 ### Docker (rootless, both hosts)

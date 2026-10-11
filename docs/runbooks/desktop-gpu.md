@@ -1,0 +1,155 @@
+# Desktop GPU: Intel B70 now, AMD OCuLink display later
+
+## Intended roles
+
+| Stage | Desktop / games / display cables | Local LLM compute |
+| --- | --- | --- |
+| Now | Intel Arc Pro B70 | Intel Arc Pro B70 |
+| After the OCuLink adapter arrives | RX 9060 XT in the second PCIe slot via OCuLink | Intel Arc Pro B70 |
+
+The Ryzen 9900X also has an AMD integrated GPU. Identify each GPU by PCI
+address/device ID, rather than assuming `card0`, `renderD128`, or `DRI_PRIME=1`
+always means the same card.
+
+`hosts/desktop/default.nix` owns the host-specific GPU configuration:
+
+- Early KMS with `xe` and `amdgpu`, plus redistributable firmware.
+- Mesa OpenGL/Vulkan for Intel and AMD, including 32-bit Steam/Wine support.
+- Intel VA-API (64/32-bit) and oneVPL video acceleration.
+- Intel OpenCL and Level Zero drivers for compute. Vulkan compute uses Mesa.
+- `hyjing` in `render` for compute access without an active graphical session.
+
+Application packages still need the appropriate backend: Vulkan, or a compatible
+SYCL/Level Zero/OpenCL build. Installing the driver does not turn a CPU-only LLM
+package into a GPU-enabled one. This configuration prepares those runtimes;
+model weights and the inference application are selected separately.
+
+## Deploy and verify Intel
+
+Build on **desktop**, because its NATIVE kernel is CPU-specific:
+
+```sh
+nix flake check --no-build
+sudo nixos-rebuild boot --flake .#desktop
+sudo reboot
+```
+
+After reboot, the new initrd and group membership are active. The diagnostic
+commands below are installed on desktop:
+
+```sh
+lspci -Dnnk -d ::03xx
+ls -l /dev/dri/by-path/
+id -nG
+vulkaninfo --summary
+clinfo --list
+```
+
+Expected: B70 bound to `xe`, the Ryzen GPU (and later RX 9060 XT) bound to
+`amdgpu`, `render` in the user's groups, and an Intel GPU in both Vulkan and
+OpenCL output. On 2026-10-11, the B70 was `8086:e223` at `0000:03:00.0`.
+Recheck its address after changing PCIe hardware.
+
+```sh
+# Select the B70 only for this Vulkan process; quote the trailing '!'.
+env DRI_PRIME='8086:e223!' vulkaninfo --summary
+
+# Substitute the B70's current by-path render node if its address changed.
+vainfo --display drm --device /dev/dri/by-path/pci-0000:03:00.0-render
+```
+
+`vainfo` should load Intel's `iHD` driver and report decode/encode profiles.
+The pinned stack was probed successfully with kernel 7.2.9, Mesa 26.2.4,
+intel-media-driver 26.2.4 and intel-compute-runtime 26.31.39395.13. These
+enumeration probes establish driver availability, not LLM throughput or game
+compatibility.
+
+### Level Zero packaging workaround
+
+The pinned nixpkgs compute runtime adds the Intel graphics compiler's library
+path to OpenCL, but omits it from `libze_intel_gpu.so.1`. On B70, `zeInit(1)`
+then aborts at `command_stream_receiver.cpp:1205`: the compiler libraries
+`libigc.so.2` / `libigdfcl.so.2` cannot be found, leaving the preemption buffer
+size zero. Adding the compiler directory to the process's library path made
+the same probe pass, confirming the missing search path.
+
+The desktop-local `intelComputeRuntime` package fixes the Level Zero driver's
+RPATH and redirects its SONAME symlink to the patched library. It reuses the
+cached upstream package and preserves its OpenCL driver. No global
+`LD_LIBRARY_PATH` is needed. Remove this wrapper once the upstream package
+fixes the Level Zero RPATH, and rerun this probe **after deploying**:
+
+```sh
+nix shell .#nixosConfigurations.desktop.pkgs.python3 --command python3 -c \
+  'import ctypes, sys; z = ctypes.CDLL(sys.argv[1]); r = z.zeInit(1); print("zeInit:", hex(r)); assert r == 0' \
+  "$(nix build --no-link --print-out-paths .#nixosConfigurations.desktop.pkgs.level-zero)/lib/libze_loader.so.1"
+```
+
+The patched driver passed initialization and enumerated one GPU on desktop.
+This hardware probe is outside the sandboxed, evaluated-configuration flake
+check; repeat it when updating the compute runtime or removing the workaround.
+
+### Choose an LLM backend
+
+For a **Vulkan-enabled** LLM application, prefix its command with
+`env DRI_PRIME='8086:e223!'` to expose only the Intel GPU. Use the application's
+own GPU/offload options as well. For SYCL applications, an application-local
+`ONEAPI_DEVICE_SELECTOR=level_zero:gpu` selects the Level Zero GPU backend;
+verify the selected device in that application's output. `DRI_PRIME` does not
+select OpenCL or Level Zero devices.
+
+## Move display/games to the RX 9060 XT
+
+1. Power down desktop and the external GPU supply before attaching the PCIe →
+   OCuLink adapter and RX 9060 XT. Treat this as a cold-plug PCIe connection;
+   live removal is not part of this setup.
+2. Connect the monitors to the **RX 9060 XT**, power the external GPU before
+   booting desktop, and check `lspci -Dnnk -d ::03xx`. The RX must appear with
+   `Kernel driver in use: amdgpu`; no Thunderbolt authorization is involved.
+3. Identify the RX's `/dev/dri/by-path/pci-…-render` node. It is distinct from
+   the Ryzen integrated GPU, even though both use `amdgpu`.
+4. Make niri render on that RX node. In desktop's local, gitignored
+   `modules/niri/niri/cfg/layout.kdl`, merge this into a top-level `debug` block,
+   replacing the placeholder with the actual RX PCI address:
+
+   ```kdl
+   debug {
+       render-drm-device "/dev/dri/by-path/pci-0000:BB:DD.F-render"
+   }
+   ```
+
+   Run `niri validate`, then log out and back in: GPU selection is a startup
+   decision. Check `journalctl --user -b -u niri.service` for the selected
+   render device and `niri msg outputs` for the monitor outputs. This debug
+   option is niri-version-sensitive; consult the upstream reference below
+   after upgrades. Remove the pin before booting without the external GPU.
+5. Check `vulkaninfo --summary` and each game's renderer. If a game selects
+   Intel or the integrated AMD GPU, select the RX per application using its
+   PCI address. For example, if `lspci` reports `0000:0b:00.0`, use Steam launch
+   options `DRI_PRIME='pci-0000_0b_00_0!' %command%` for a Vulkan/Proton game.
+   For OpenGL, omit `!`. The example address is not a configured RX address.
+6. Keep Intel available to the LLM application using the per-process selection
+   described above. Moving the display cable alone does not reserve Intel's
+   VRAM: check the application's device selection and niri's renderer.
+
+Keep driver/GPU selectors per application, rather than in global session
+variables: `LIBVA_DRIVER_NAME=iHD` would interfere with AMD video acceleration,
+and a global `DRI_PRIME`/Vulkan ICD override would redirect unrelated games or
+compute jobs. Both kernel drivers remain available across both stages.
+
+## Checks and references
+
+`checks/24-desktop-gpu.nix` checks the evaluated desktop configuration for the
+driver/runtime dependencies, headless render access, and absence of global
+GPU overrides. Run it in isolation with:
+
+```sh
+nix build --no-link .#checks.x86_64-linux.24-desktop-gpu
+```
+
+Physical OCuLink enumeration, display routing and application acceleration
+must be verified on the connected hardware.
+
+- [Mesa GPU selection (`DRI_PRIME`)](https://docs.mesa3d.org/envvars.html#envvar-DRI_PRIME)
+- [niri `render-drm-device`](https://niri-wm.github.io/niri/Configuration%3A-Debug-Options.html#render-drm-device)
+- [Intel compute runtime (OpenCL / Level Zero)](https://github.com/intel/compute-runtime)

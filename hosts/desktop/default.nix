@@ -8,12 +8,53 @@
   ...
 }: let
   mesh = import ../../modules/mesh/mesh.nix;
+  # The pinned nixpkgs fixes IGC's dlopen path only for OpenCL. Level Zero
+  # otherwise aborts in zeInit on B70 when it cannot load libigc.so.2.
+  # Patch the cached driver without recompiling it; drop when upstream fixes it.
+  intelComputeRuntime = pkgs.symlinkJoin {
+    inherit (pkgs.intel-compute-runtime) name pname version;
+    paths = [pkgs.intel-compute-runtime];
+    nativeBuildInputs = [pkgs.patchelf];
+    postBuild = ''
+      driver="$(readlink -f ${pkgs.intel-compute-runtime}/lib/libze_intel_gpu.so.1)"
+      target="$out/lib/$(basename "$driver")"
+      cp --remove-destination "$driver" "$target"
+      chmod u+w "$target"
+      patchelf --add-rpath ${lib.makeLibraryPath [pkgs.intel-graphics-compiler]} "$target"
+      ln -sfn "$(basename "$target")" "$out/lib/libze_intel_gpu.so.1"
+    '';
+  };
 in {
   imports = [
     # Include the results of the hardware scan.
     ./hardware-configuration.nix
     inputs.aagl.nixosModules.default
     ../../modules/syncthing/pairing.nix
+  ];
+
+  # Intel B70 drives the desktop today; the future OCuLink RX 9060 XT will
+  # take over display/games while Intel stays available for compute.
+  # Load both KMS drivers without depending on PCI/card enumeration order.
+  boot.initrd.kernelModules = ["xe" "amdgpu"];
+  hardware.enableRedistributableFirmware = true;
+  hardware.graphics = {
+    enable = true;
+    enable32Bit = true;
+    # Mesa supplies Intel ANV/iris and AMD RADV/radeonsi on both architectures.
+    extraPackages = with pkgs; [
+      intel-media-driver
+      vpl-gpu-rt
+      intelComputeRuntime # OpenCL + Level Zero; Vulkan compute comes from Mesa.
+    ];
+    extraPackages32 = [pkgs.pkgsi686Linux.intel-media-driver];
+  };
+  # Keep GPU compute accessible through SSH/headless sessions as well.
+  users.users.hyjing.extraGroups = ["render"];
+  environment.systemPackages = with pkgs; [
+    pciutils
+    vulkan-tools
+    libva-utils
+    clinfo
   ];
 
   boot.initrd.luks.devices."luks-95ab918a-c407-4712-8385-c7ee3e3894d3".device = "/dev/disk/by-uuid/95ab918a-c407-4712-8385-c7ee3e3894d3";
