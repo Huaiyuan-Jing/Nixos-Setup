@@ -55,6 +55,7 @@ in {
     vulkan-tools
     libva-utils
     clinfo
+    nvtopPackages.full # Intel xe today, Intel + AMD after the OCuLink migration.
   ];
 
   boot.initrd.luks.devices."luks-95ab918a-c407-4712-8385-c7ee3e3894d3".device = "/dev/disk/by-uuid/95ab918a-c407-4712-8385-c7ee3e3894d3";

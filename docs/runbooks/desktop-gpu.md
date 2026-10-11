@@ -98,6 +98,43 @@ own GPU/offload options as well. For SYCL applications, an application-local
 verify the selected device in that application's output. `DRI_PRIME` does not
 select OpenCL or Level Zero devices.
 
+## Refresh rate after changing GPUs or connectors
+
+On the B70 migration, the KTC H24T27 moved from `DP-1` to `DP-3`. The old
+connector-bound rule stopped matching, so niri selected the monitor's preferred
+59.951 Hz mode instead of the configured 100.001 Hz. Desktop's local, ignored
+`modules/niri/niri/cfg/layout.kdl` now matches the monitor identity:
+
+```kdl
+output "Shenzhen KTC Technology Group H24T27 0x00000001" {
+    mode "2560x1440@100.001"
+    scale 1.25
+    variable-refresh-rate
+}
+```
+
+Use the make/model/serial identity printed by `niri msg outputs` when changing
+monitor rules. Run `niri validate` and inspect `niri msg outputs` again after
+live reload: verify the **current** mode, scale and VRR, not just the available
+modes list. This fix restored 100.001 Hz, scale 1.25 and VRR on desktop without
+a session restart. Keep the rule in the host-local layout when moving the
+display cable to the RX 9060 XT.
+
+## Monitor Intel and AMD GPUs
+
+Desktop includes `nvtopPackages.full`; run `nvtop` for the interactive GPU view
+or `nvtop --snapshot` for JSON metrics. The full variant supports both Intel
+and AMD, including the later OCuLink arrangement. On B70, the ordinary user
+can read utilization, VRAM usage, temperature, power and per-process GPU usage.
+
+The pinned btop 1.4.7 has GPU support enabled, but its Intel collector hard-codes
+the `i915` PMU and expects its `*-busy` counters. B70 exposes `xe` counters, so
+btop logs `Failed to find Intel GPU engines, Intel GPUs will not be detected`.
+Selecting Intel explicitly in btop reproduces the same failure. This is a
+btop backend limitation, not a missing display/compute driver or a GPU-display
+toggle. Use nvtop for this GPU; changing btop's permissions cannot make the
+absent i915 counters appear.
+
 ## Move display/games to the RX 9060 XT
 
 1. Power down desktop and the external GPU supply before attaching the PCIe →
