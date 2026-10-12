@@ -36,6 +36,8 @@
     "${name}: firewall config diverged from the declared exposure table"
     && lib.assertMsg (sorted fw.interfaces.tailscale0.allowedTCPPorts == sorted exp.tailnetTCPPorts)
     "${name}: tailscale0 ports diverged from the declared exposure table"
+    && lib.assertMsg (sorted exp.tailnetTCPPorts == (if name == "desktop" then [22 8095] else [22]))
+    "${name}: tailnet allowlist mismatch (XeStrata API is desktop-only)"
     && lib.assertMsg sysctlOk "${name}: sysctl baseline mismatch"
     && lib.assertMsg (exp.sysctl == baseline) "${name}: declared sysctl baseline diverged from the pinned baseline"
     && lib.assertMsg (!steam.remotePlay.openFirewall && !steam.dedicatedServer.openFirewall && !steam.localNetworkGameTransfers.openFirewall)
