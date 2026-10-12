@@ -66,5 +66,5 @@ in {
   programs.honkers-railway-launcher.enable = true;
   virtualisation.podman.enable = true;
   # XeStrata runs as a transient user service; allow its API only over Tailscale.
-  securityExposure.tailnetTCPPorts = [mesh.ports.ssh 8095];
+  securityExposure.tailnetTCPPorts = [mesh.ports.ssh 4096 8095];
 }

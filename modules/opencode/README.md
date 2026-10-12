@@ -11,6 +11,8 @@ Home Manager installs both CLIs on every host:
 
 Update OpenCode 2 with `nix flake update llm-agents`, then run the checks below and switch each target host. Start it with `opencode2`; use `opencode2 --help` for its CLI. The config, plugin and token-economy guidance below describes the existing `opencode` setup; check 25 covers OpenCode 2 installation and CLI startup.
 
+The manually hosted OpenCode 2 server uses TCP 4096 on both hosts. The firewall allows this port only on `tailscale0`, via `modules/system/security/exposure.nix` and the desktop's host-specific exposure list. `checks/03-firewall-sysctl.nix` pins this tailnet-only access. Server startup and listener configuration remain per-host runtime state.
+
 ## Config & skills
 
 `opencode.nix` generates `~/.config/opencode/opencode.jsonc` and the short `token-economy.md` instruction file. The schema-only baseline from ADR 0008 was extended on 2026-09-10 with native output previews and workflow instructions. Model, provider, reasoning effort, agent steps, tools and compaction settings remain at their native/runtime defaults.

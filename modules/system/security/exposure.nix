@@ -40,7 +40,7 @@ in {
     };
     tailnetTCPPorts = lib.mkOption {
       type = lib.types.listOf lib.types.int;
-      default = [22];
+      default = [22 4096]; # SSH and the manually hosted OpenCode 2 server.
       description = "TCP ports allowed on the tailscale0 interface only.";
     };
     sysctl = lib.mkOption {
