@@ -21,6 +21,8 @@
     };
     # Keep Nixvim's own compatible nixpkgs; project tools come from devShells.
     nixvim.url = "github:nix-community/nixvim";
+    # Keep llm-agents' tested nixpkgs revision for its prebuilt opencode2 package.
+    llm-agents.url = "github:numtide/llm-agents.nix";
     aagl = {
       # an-anime-game-launcher
       url = "github:ezKEa/aagl-gtk-on-nix";

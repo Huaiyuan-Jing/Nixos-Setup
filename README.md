@@ -12,6 +12,7 @@ On a fresh NixOS install (LUKS + UEFI, user `hyjing`), follow [`docs/runbooks/on
 - **Mesh**: `modules/mesh/mesh.json` — single declaration of per-host tailnet IPs, Syncthing ids (+ external devices), and service ports; the flake and all checks derive from it
 - **Kernel**: self-built NATIVE cachyos-lto per host
 - **OpenCode**: installed declaratively as a single default agent (minimal generated config; skills synced from pinned flake inputs). Models/auth are per-host opencode-native — run `opencode auth login` (ChatGPT/Codex subscription first). The local model-routing proxy was removed (ADR 0008).
+- **OpenCode 2**: `opencode2` is installed alongside `opencode` through Home Manager from the locked `numtide/llm-agents.nix` flake. See [`modules/opencode/README.md`](modules/opencode/README.md) for updates and verification.
 - **Sync**: Documents, Code, CalibreLib synced between every host and the TrueNAS via Syncthing
 
 ## Architecture

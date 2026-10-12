@@ -19,8 +19,12 @@
 {
   config,
   inputs,
+  pkgs,
   ...
 }: {
+  # Upstream names the v2 executable opencode2 so it can coexist with opencode.
+  home.packages = [inputs.llm-agents.packages.${pkgs.stdenv.hostPlatform.system}.opencode2];
+
   # Normal startup retains locally installed plugins such as plugins/rtk.ts.
   xdg.configFile."opencode/opencode.jsonc" = {
     text = builtins.toJSON {

@@ -2,6 +2,15 @@
 
 OpenCode is installed on both hosts with native model selection and per-host auth. The single-default-agent decision is in [ADR 0008](../../docs/adr/0008-remove-litellm-proxy-single-agent.md).
 
+## Packages
+
+Home Manager installs both CLIs on every host:
+
+- `opencode`: the existing nixpkgs package, installed by `modules/home/common.nix`.
+- `opencode2`: `inputs.llm-agents.packages.${pkgs.stdenv.hostPlatform.system}.opencode2`, installed by `opencode.nix`. The `llm-agents` input points to [numtide/llm-agents.nix](https://github.com/numtide/llm-agents.nix) and is pinned by `flake.lock`. It retains upstream's own nixpkgs revision, the combination upstream tests. The package exposes `bin/opencode2`, so both commands can coexist.
+
+Update OpenCode 2 with `nix flake update llm-agents`, then run the checks below and switch each target host. Start it with `opencode2`; use `opencode2 --help` for its CLI. The config, plugin and token-economy guidance below describes the existing `opencode` setup; check 25 covers OpenCode 2 installation and CLI startup.
+
 ## Config & skills
 
 `opencode.nix` generates `~/.config/opencode/opencode.jsonc` and the short `token-economy.md` instruction file. The schema-only baseline from ADR 0008 was extended on 2026-09-10 with native output previews and workflow instructions. Model, provider, reasoning effort, agent steps, tools and compaction settings remain at their native/runtime defaults.
@@ -36,6 +45,10 @@ sudo nixos-rebuild switch --flake .#"$(hostname)"
 nix flake check --no-build
 # Focused CLI integration check (sandboxed, no auth or model requests):
 nix build .#checks.x86_64-linux.17-opencode-token-economy --no-link -L
+# OpenCode 2: both hosts' package selection and isolated CLI startup:
+nix build .#checks.x86_64-linux.25-opencode2 --no-link -L
+# After switching, confirm the installed OpenCode 2 version:
+opencode2 --version
 # Inspect the merged config; projects can override global instructions/limits:
 opencode debug config
 ```

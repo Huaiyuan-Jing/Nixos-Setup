@@ -127,7 +127,9 @@ Steam runs with CachyOS's x86-64-v3-compiled Proton (`proton-cachyos_x86_64_v3`,
 ### OpenCode (single default agent)
 OpenCode runs with native per-host auth/model selection and one default agent (ADR 0008). `modules/opencode/opencode.nix` configures recoverable output previews, short workflow instructions, and the pinned skill inputs symlinked under `~/.config/opencode/skills` (`matt`, `uiux`, `archify`). Start with plain `opencode`; the existing per-host RTK plugin loads normally. Archify's CLI needs `nodejs` (installed in `modules/home/common.nix`). Checks 16/17 pin the architecture and token-economy behavior.
 
-When changing OpenCode configuration, skills, auth or token economy, read `modules/opencode/README.md` for the source-of-truth paths, deployment steps and runtime caveats. Tokens stay in OpenCode's native auth state, never in the repo or pass.
+OpenCode 2 is also installed through Home Manager in `modules/opencode/opencode.nix`, from the locked `llm-agents` flake input (`numtide/llm-agents.nix`). Run `opencode2`; check 25 verifies both hosts' package selection and isolated CLI startup.
+
+When changing OpenCode packages, configuration, skills, auth or token economy, read `modules/opencode/README.md` for the source-of-truth paths, deployment steps and runtime caveats. Tokens stay in OpenCode's native auth state, never in the repo or pass.
 
 ### Kernel Policy
 Both machines share one kernel module (`modules/kernel/kernel.nix`) that rebuilds `linuxPackages_cachyos-lto` through chaotic-nyx's `cachyOverride` with `_processor_opt = "NATIVE"` (`-march=native`): each host compiles its own kernel locally, tuned for its own CPU (Zen 5 + AVX-512 on desktop; the Framework laptop uses its own CPU). ThinLTO, `-O3`, BORE + sched_ext are kept; CPU mitigations untouched; `DEBUG_INFO_BTF` stays on for scx/BPF. See `CONTEXT.md` and `docs/adr/0001-kernel-optimization-policy.md`.
@@ -206,7 +208,7 @@ The flake pulls from these sources (check `flake.nix` for URLs):
 - **AAGL GTK Launcher** (An Anime Game Launcher) — anime game launcher with GTK GUI
 - **bypy-nix**: BaiduNetdisk client (`Huaiyuan-Jing/bypy-nix`)  
 
-Noctalia and OpenCode come from **nixpkgs** (no flake input). Nixvim uses the official `nix-community/nixvim` input with its own compatible nixpkgs. Helium, the AAGL launchers and bypy remain external because nixpkgs has no equivalent.
+Noctalia and the existing `opencode` come from **nixpkgs** (no flake input). `opencode2` comes from **numtide/llm-agents.nix**, retaining upstream's tested nixpkgs revision. Nixvim uses the official `nix-community/nixvim` input with its own compatible nixpkgs. Helium, the AAGL launchers and bypy remain external because nixpkgs has no equivalent.
 
 ---
 
