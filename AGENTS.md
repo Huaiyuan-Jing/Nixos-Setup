@@ -20,6 +20,7 @@ Nixos-Setup/
 ├── scripts/onboard-preflight.sh # Non-interactive preflight checks for Onboarding
 ├── scripts/vpn-up.sh            # School VPN connect: mints the cookie, injects secrets, connects (ADR 0006)
 ├── scripts/vpn-down.sh          # School VPN disconnect + secrets wipe
+├── scripts/uiuc-wifi.sh         # Rotate the campus password across the IllinoisNet/eduroam WiFi profiles (security-rotation.md)
 ├── hosts/                       # Machine-specific configs
 │   ├── framework/               # Laptop configuration
 │   │   ├── default.nix          # Framework laptop NixOS options
@@ -185,6 +186,7 @@ xz -dc /proc/config.gz | grep CONFIG_X86_NATIVE_CPU   # must print CONFIG_X86_NA
 7. **mDNS/avahi (UDP 5353) is still open**: enabled by an upstream module (GNOME/CUPS stack), deliberately left in place; the firewall check pins the current allowlist so any future auto-opened port trips CI
 8. **jj is the VCS**: commit with `jj commit`, then `jj bookmark move master --to @-`; plain git commits desync the working copy
 9. **School VPN connection profile is runtime state**: created by `scripts/vpn-up.sh` on first run, not declared via ensureProfiles — NetworkManager forks any edited declarative profile and duplicates it on the next boot (ADR `docs/adr/0006-school-vpn-access.md`). Re-creating it from scratch is just `nmcli connection delete uiuc-vpn` + re-run `vpn-up.sh`.
+10. **Campus WiFi profiles are runtime state** (`IllinoisNet` + `eduroam`, the latter named `eduroam-manual` on the desktop): per-Host NetworkManager profiles with their own copy of the campus password, held to `ca-cert` + `domain-suffix-match wireless.illinois.edu`. `scripts/uiuc-wifi.sh` discovers them by SSID to rotate the password from `pass vpn/uiuc` (`docs/runbooks/security-rotation.md`).
 
 ---
 

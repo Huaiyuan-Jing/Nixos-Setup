@@ -9,29 +9,41 @@ Use when the PGP identity is rotated, credentials leaked, or the public reposito
 
 ## Rotate the UIUC password
 
-The campus password feeds two consumers on each Host: the `IllinoisNet` WiFi profile (WPA2-Enterprise) and the school VPN via `pass vpn/uiuc` (ADR `docs/adr/0006-school-vpn-access.md`). Note the two failure modes seen in practice: resets take **up to 20 minutes** to sync (https://answers.uillinois.edu/illinois/63366), and every failed login extends the account lockout — while auth is failing, stop the WiFi from retrying with the stale secret.
+The campus password feeds three consumers across the two Hosts: the `IllinoisNet` and `eduroam` WiFi profiles (WPA2-Enterprise), and the school VPN via `pass vpn/uiuc` (ADR `docs/adr/0006-school-vpn-access.md`). NetworkManager keeps its own copy of the WiFi secret, so a reset must be pushed into **both** profiles on **both** Hosts. `scripts/uiuc-wifi.sh` does the NetworkManager side; it finds profiles by SSID, so the per-Host naming (`eduroam` on the Framework, `eduroam-manual` on the desktop) does not matter. Note the two failure modes seen in practice: resets take **up to 20 minutes** to sync (https://answers.uillinois.edu/illinois/63366), and every failed login extends the account lockout — while auth is failing, stop the WiFi from retrying with the stale secret (`pause` below).
 
 1. Reset the password at https://identity.uillinois.edu (Duo). If self-service recovery fails, call UIUC Tech Services (217-244-7000) to unlock.
-2. Stop retries while the account may be locked:
+2. Stop retries while the account may be locked — on each Host:
 
    ```bash
-   nmcli connection modify IllinoisNet connection.autoconnect no
+   scripts/uiuc-wifi.sh pause
    ```
 
-3. Wait for the sync window, then record the new password for the VPN:
+3. Wait for the sync window, then record the new password where the VPN reads it:
 
    ```bash
-   pass insert -m -f vpn/uiuc     # line 1 = NetID, line 2 = new password
+   pass insert -m -f vpn/uiuc     # line 1 = NetID, line 2 = new campus password
    ```
 
-4. Push it into the WiFi profile — NetworkManager keeps its own copy of the secret:
+   The pass store is per Host; copy the entry over the tailnet instead of retyping it on the other Host:
 
    ```bash
-   nmcli connection modify IllinoisNet 802-1x.password "$(pass show vpn/uiuc | sed -n 2p)"
-   nmcli connection modify IllinoisNet connection.autoconnect yes
+   pass show vpn/uiuc | ssh hyjing@<other-host> pass insert -m -f vpn/uiuc
    ```
 
-5. Verify once — `journalctl -u wpa_supplicant` must show `EAP-MSCHAPV2: Authentication succeeded` after `nmcli connection up IllinoisNet`. If it still fails, the password has not synced or the account is locked: wait, do not hammer it.
+4. Push it into the WiFi profiles — NetworkManager keeps its own copy of the secret. `apply` also re-asserts server-certificate validation (`ca-cert` + `domain-suffix-match wireless.illinois.edu`, the CN the RADIUS presents), so a rogue AP with a different certificate is rejected. On each Host:
+
+   ```bash
+   scripts/uiuc-wifi.sh apply
+   ```
+
+5. Verify once (forces a fresh EAP exchange), then restore autoconnect — `wpa_supplicant` must show `EAP-MSCHAPV2: Authentication succeeded`. Run this on the Host you are sitting at: it drops and redials the WiFi, which on the desktop also takes tailscale down for a moment.
+
+   ```bash
+   scripts/uiuc-wifi.sh verify
+   scripts/uiuc-wifi.sh resume     # only after a successful verify
+   ```
+
+   If it still fails, the password has not synced or the account is locked: wait, do not hammer it. `verify` restores the autoconnect value it found, so if you came through `pause` the WiFi stays parked until `resume`.
 
 Nothing else consumes the password: `scripts/vpn-up.sh` reads `vpn/uiuc`, and other devices (phones) keep their own saved copy.
 
