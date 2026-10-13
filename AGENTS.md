@@ -124,10 +124,8 @@ Steam runs with CachyOS's x86-64-v3-compiled Proton (`proton-cachyos_x86_64_v3`,
 ### School VPN (both hosts, split tunnel)
 `modules/vpn/school.nix` installs the NM openconnect plugin + openconnect CLI. The connection profile is **runtime state** (created by `vpn-up.sh` on first run, like the Syncthing runtime config) because NM forks edited declarative profiles — see ADR `docs/adr/0006-school-vpn-access.md`. Usage: `scripts/vpn-up.sh [push|sms|code]` (default push) / `scripts/vpn-down.sh`, wired as fish abbreviations `vpn` / `vpnd`; Duo is interactive every time. The pass entry `vpn/uiuc` (line 1 = NetID, line 2 = campus password) is set up interactively by vpn-up on first run if missing. The auth group constant `OpenConnect1 (Split)` lives in `scripts/vpn-up.sh` — if the school renames it, openconnect prints the valid groups on stderr. `checks/13-school-vpn.nix` pins gateway/plugin/script decisions.
 
-### OpenCode (single default agent)
-OpenCode runs with native per-host auth/model selection and one default agent (ADR 0008). `modules/opencode/opencode.nix` configures recoverable output previews, short workflow instructions, and the pinned skill inputs symlinked under `~/.config/opencode/skills` (`matt`, `uiux`, `archify`). Start with plain `opencode`; the existing per-host RTK plugin loads normally. Archify's CLI needs `nodejs` (installed in `modules/home/common.nix`). Checks 16/17 pin the architecture and token-economy behavior.
-
-OpenCode 2 is also installed through Home Manager in `modules/opencode/opencode.nix`, from the locked `llm-agents` flake input (`numtide/llm-agents.nix`). Run `opencode2`; check 25 verifies both hosts' package selection and isolated CLI startup.
+### OpenCode (single default agent, OpenCode 2 CLI)
+OpenCode runs with native per-host auth/model selection and one default agent (ADR 0008). The only CLI is `opencode2`, installed through Home Manager in `modules/opencode/opencode.nix` from the locked `llm-agents` flake input (`numtide/llm-agents.nix`); the nixpkgs `opencode` is uninstalled. `modules/fish/fish/config.fish` binds `opencode` and `oc` to `opencode2`, forcing `TERM=xterm-256color` (Kitty's `TERM=xterm-kitty` trips the TUI). `modules/opencode/opencode.nix` configures recoverable output previews, short workflow instructions, and the pinned skill inputs symlinked under `~/.config/opencode/skills` (`matt`, `uiux`, `archify`). Start with plain `opencode`; the existing per-host RTK plugin loads normally. Archify's CLI needs `nodejs` (installed in `modules/home/common.nix`). Checks 16/17 pin the architecture and token-economy behavior; check 25 verifies both hosts' package selection, the absence of the nixpkgs `opencode`, the fish wrappers, and isolated CLI startup.
 
 When changing OpenCode packages, configuration, skills, auth or token economy, read `modules/opencode/README.md` for the source-of-truth paths, deployment steps and runtime caveats. Tokens stay in OpenCode's native auth state, never in the repo or pass.
 
@@ -208,7 +206,7 @@ The flake pulls from these sources (check `flake.nix` for URLs):
 - **AAGL GTK Launcher** (An Anime Game Launcher) — anime game launcher with GTK GUI
 - **bypy-nix**: BaiduNetdisk client (`Huaiyuan-Jing/bypy-nix`)  
 
-Noctalia and the existing `opencode` come from **nixpkgs** (no flake input). `opencode2` comes from **numtide/llm-agents.nix**, retaining upstream's tested nixpkgs revision. Nixvim uses the official `nix-community/nixvim` input with its own compatible nixpkgs. Helium, the AAGL launchers and bypy remain external because nixpkgs has no equivalent.
+Noctalia comes from **nixpkgs** (no flake input). `opencode2` comes from **numtide/llm-agents.nix**, retaining upstream's tested nixpkgs revision; the nixpkgs `opencode` is no longer installed. Nixvim uses the official `nix-community/nixvim` input with its own compatible nixpkgs. Helium, the AAGL launchers and bypy remain external because nixpkgs has no equivalent.
 
 ---
 

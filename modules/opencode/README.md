@@ -4,12 +4,26 @@ OpenCode is installed on both hosts with native model selection and per-host aut
 
 ## Packages
 
-Home Manager installs both CLIs on every host:
+Home Manager installs a single CLI on every host:
 
-- `opencode`: the existing nixpkgs package, installed by `modules/home/common.nix`.
-- `opencode2`: `inputs.llm-agents.packages.${pkgs.stdenv.hostPlatform.system}.opencode2`, installed by `opencode.nix`. The `llm-agents` input points to [numtide/llm-agents.nix](https://github.com/numtide/llm-agents.nix) and is pinned by `flake.lock`. It retains upstream's own nixpkgs revision, the combination upstream tests. The package exposes `bin/opencode2`, so both commands can coexist.
+- `opencode2`: `inputs.llm-agents.packages.${pkgs.stdenv.hostPlatform.system}.opencode2`, installed by `opencode.nix`. The `llm-agents` input points to [numtide/llm-agents.nix](https://github.com/numtide/llm-agents.nix) and is pinned by `flake.lock`. It retains upstream's own nixpkgs revision, the combination upstream tests. The package exposes `bin/opencode2`.
+- The nixpkgs `opencode` is intentionally **not** installed. Fish binds the familiar names to the v2 binary in `modules/fish/fish/config.fish`:
 
-Update OpenCode 2 with `nix flake update llm-agents`, then run the checks below and switch each target host. Start it with `opencode2`; use `opencode2 --help` for its CLI. The config, plugin and token-economy guidance below describes the existing `opencode` setup; check 25 covers OpenCode 2 installation and CLI startup.
+  ```fish
+  function opencode2 --wraps opencode2
+      env TERM=xterm-256color opencode2 $argv
+  end
+  function opencode --wraps opencode2
+      opencode2 $argv
+  end
+  function oc --wraps opencode2
+      opencode2 $argv
+  end
+  ```
+
+  `TERM=xterm-256color` works around Kitty's `TERM=xterm-kitty` tripping the TUI; `env` execs the binary directly, so the `opencode2` wrapper does not recurse.
+
+Update OpenCode 2 with `nix flake update llm-agents`, then run the checks below and switch each target host. Start it with `opencode` or `opencode2`; use `opencode2 --help` for its CLI. The config, plugin and token-economy guidance below describes the shared `~/.config/opencode` setup; check 25 covers the package selection, the absence of the nixpkgs `opencode`, the fish wrappers and isolated CLI startup.
 
 The manually hosted OpenCode 2 server uses TCP 4096 on both hosts. The firewall allows this port only on `tailscale0`, via `modules/system/security/exposure.nix` and the desktop's host-specific exposure list. `checks/03-firewall-sysctl.nix` pins this tailnet-only access. Server startup and listener configuration remain per-host runtime state.
 

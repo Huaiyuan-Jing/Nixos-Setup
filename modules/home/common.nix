@@ -33,7 +33,8 @@
     prismlauncher
     lutris
     libreoffice
-    opencode
+    # opencode2 is the only OpenCode CLI; `opencode`/`oc` are fish wrappers
+    # (modules/fish/fish/config.fish). See modules/opencode/opencode.nix.
     # Node.js for the archify opencode skill CLI (modules/opencode/opencode.nix)
     nodejs
     rtk

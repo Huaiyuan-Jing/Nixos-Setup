@@ -19,6 +19,22 @@ if status is-interactive
     abbr -a vpnd ~/Nixos-Setup/scripts/vpn-down.sh
 end
 
+# The nixpkgs `opencode` is uninstalled; opencode2 is the only CLI. Kitty's
+# TERM=xterm-kitty trips its TUI, so force xterm-256color on every entry point.
+# `env` execs the binary straight from PATH, so the `opencode2` wrapper cannot
+# recurse into itself (a bare `command` would be handed to env as a program).
+function opencode2 --wraps opencode2 --description "OpenCode 2 with TERM=xterm-256color"
+    env TERM=xterm-256color opencode2 $argv
+end
+
+function opencode --wraps opencode2 --description "Alias for opencode2 (TERM=xterm-256color)"
+    opencode2 $argv
+end
+
+function oc --wraps opencode2 --description "Alias for opencode2 (TERM=xterm-256color)"
+    opencode2 $argv
+end
+
 function update --description "Update NixOS flake via jj, commit changes, push, and rebuild"
     pushd ~/Nixos-Setup/ || return 1
 
