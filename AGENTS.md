@@ -126,7 +126,7 @@ Steam runs with CachyOS's x86-64-v3-compiled Proton (`proton-cachyos_x86_64_v3`,
 `modules/vpn/school.nix` installs the NM openconnect plugin + openconnect CLI. The connection profile is **runtime state** (created by `vpn-up.sh` on first run, like the Syncthing runtime config) because NM forks edited declarative profiles — see ADR `docs/adr/0006-school-vpn-access.md`. Usage: `scripts/vpn-up.sh [push|sms|code]` (default push) / `scripts/vpn-down.sh`, wired as fish abbreviations `vpn` / `vpnd`; Duo is interactive every time. The pass entry `vpn/uiuc` (line 1 = NetID, line 2 = campus password) is set up interactively by vpn-up on first run if missing. The auth group constant `OpenConnect1 (Split)` lives in `scripts/vpn-up.sh` — if the school renames it, openconnect prints the valid groups on stderr. `checks/13-school-vpn.nix` pins gateway/plugin/script decisions.
 
 ### OpenCode (single default agent, OpenCode 2 CLI)
-OpenCode runs with native per-host auth/model selection and one default agent (ADR 0008). The only CLI is `opencode2`, installed through Home Manager in `modules/opencode/opencode.nix` from the locked `llm-agents` flake input (`numtide/llm-agents.nix`); the nixpkgs `opencode` is uninstalled. `modules/fish/fish/config.fish` binds `opencode` and `oc` to `opencode2`, forcing `TERM=xterm-256color` (Kitty's `TERM=xterm-kitty` trips the TUI). `modules/opencode/opencode.nix` configures recoverable output previews, short workflow instructions, and the pinned skill inputs symlinked under `~/.config/opencode/skills` (`matt`, `uiux`, `archify`). Start with plain `opencode`; the existing per-host RTK plugin loads normally. Archify's CLI needs `nodejs` (installed in `modules/home/common.nix`). Checks 16/17 pin the architecture and token-economy behavior; check 25 verifies both hosts' package selection, the absence of the nixpkgs `opencode`, the fish wrappers, and isolated CLI startup.
+OpenCode runs with native per-host auth/model selection and one default agent (ADR 0008). The only CLI is `opencode2`, installed through Home Manager in `modules/opencode/opencode.nix` from the locked `llm-agents` flake input (`numtide/llm-agents.nix`); the nixpkgs `opencode` is uninstalled. `modules/fish/fish/config.fish` binds `opencode` and `oc` to `opencode2`, forcing `TERM=xterm-256color` (Kitty's `TERM=xterm-kitty` trips the TUI). `modules/opencode/opencode.nix` configures recoverable output previews, short workflow instructions, and the pinned skill inputs symlinked under `~/.config/opencode/skills` (`agent-skills`, `uiux`, `archify`). Start with plain `opencode`; the existing per-host RTK plugin loads normally. Archify's CLI needs `nodejs` (installed in `modules/home/common.nix`). Checks 16/17 pin the architecture and token-economy behavior; check 25 verifies both hosts' package selection, the absence of the nixpkgs `opencode`, the fish wrappers, and isolated CLI startup.
 
 When changing OpenCode packages, configuration, skills, auth or token economy, read `modules/opencode/README.md` for the source-of-truth paths, deployment steps and runtime caveats. Tokens stay in OpenCode's native auth state, never in the repo or pass.
 
@@ -218,13 +218,36 @@ _This file is auto-maintained. Update when significant structural changes are ma
 
 ## Agent skills
 
+This repo uses [Addy Osmani's agent-skills](https://github.com/addyosmani/agent-skills) pack. `modules/opencode/opencode.nix` deploys the pinned flake input as `~/.config/opencode/skills/agent-skills`, so OpenCode discovers every `SKILL.md` under it. Skills also activate from their own descriptions; when a request matches one, load it with the `skill` tool before acting and follow its workflow rather than partially applying it.
+
+### Intent → skill mapping
+
+| Intent | Skill |
+| ------ | ----- |
+| Underspecified ask / "interview me" / "grill me" | `interview-me` |
+| New feature, change or project | `spec-driven-development` |
+| Breaking a spec into tasks | `planning-and-task-breakdown` |
+| Implementing a change | `incremental-implementation` + `test-driven-development` |
+| Bug, failing build or test, unexpected behaviour | `debugging-and-error-recovery` |
+| Review before merge | `code-review-and-quality` |
+| Simplifying working code | `code-simplification` |
+| Module/API boundary design | `api-and-interface-design` |
+| Niri/widget/HTML interface work | `frontend-ui-engineering` |
+| Secrets, firewall/exposure, input handling | `security-and-hardening` |
+| Measuring before optimising | `performance-optimization` |
+| Architectural decision / ADR | `documentation-and-adrs` |
+| Commits, bookmarks, change sizing | `git-workflow-and-versioning` |
+| Which skill applies at all | `using-agent-skills` |
+
+Ground framework/library choices in official docs (`source-driven-development`), and take an adversarial pass on high-stakes or irreversible changes (`doubt-driven-development`). The deployed pack also carries shared checklists at `agent-skills/references/` and review personas at `agent-skills/agents/` (relative to `~/.config/opencode/skills/`); whole-repo deployment keeps their relative paths working.
+
 ### Issue tracker
 
-Issues live as markdown files under `.scratch/<feature-slug>/` (local-markdown tracker; the directory is gitignored, so tickets never enter public history). See `docs/agents/issue-tracker.md`.
+Issues live as markdown files under `.scratch/<feature-slug>/` (local-markdown tracker; the directory is gitignored, so tickets never enter public history). Planning follows `planning-and-task-breakdown`, which treats this tracker as its task-list target (one file per task) and `spec.md` as the plan document. See `docs/agents/issue-tracker.md`.
 
 ### Triage labels
 
-Default canonical labels (`needs-triage`, `needs-info`, `ready-for-agent`, `ready-for-human`, `wontfix`) used as-is. See `docs/agents/triage-labels.md`.
+Triage state is a `Status:` line using the canonical labels (`needs-triage`, `needs-info`, `ready-for-agent`, `ready-for-human`, `wontfix`). See `docs/agents/triage-labels.md`.
 
 ### Domain docs
 

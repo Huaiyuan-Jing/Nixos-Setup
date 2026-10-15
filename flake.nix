@@ -37,10 +37,12 @@
       url = "github:Huaiyuan-Jing/bypy-nix";
       inputs.nixpkgs.follows = "nixpkgs";
     };
-    # matt-pocock skills: synced declaratively into ~/.config/opencode/skills/matt
-    # (pinned to a rev; bump here to update the skills, then re-lock).
-    matt-skills = {
-      url = "github:mattpocock/skills/5b15a47f2d7150f545fbcacbfe381787fc0230dc";
+    # Addy Osmani's agent-skills pack: synced declaratively into
+    # ~/.config/opencode/skills/agent-skills (pinned to a rev; bump here to
+    # update the skills, then re-lock). The whole repo is symlinked so the
+    # skills can resolve their shared references/ and agents/ material.
+    agent-skills = {
+      url = "github:addyosmani/agent-skills/aeac41d4d005999432bb7312f7ff06383a91d59d";
       flake = false;
     };
     # ui-ux-pro-max skill family (nextlevelbuilder). Synced declaratively into
