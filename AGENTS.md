@@ -119,6 +119,9 @@ Steam runs with CachyOS's x86-64-v3-compiled Proton (`proton-cachyos_x86_64_v3`,
 ### EasyEffects (both hosts)
 `modules/easyeffects/easyeffects.nix` enables the home-manager EasyEffects service, so the PipeWire effects daemon (`--service-mode`) starts with the graphical session and the `easyeffects` GUI is on PATH on both hosts. `programs.dconf.enable` is already enabled by the GNOME stack (the daemon's settings backend). Presets/EQ settings are **runtime state** in `~/.config/easyeffects` (not synced, not in the repo) — launch `easyeffects` to build them per host. `checks/18-easyeffects.nix` pins enablement, the dconf dependency, and the graphical-session wiring.
 
+### Default browser (both hosts)
+`modules/home/common.nix` sets LibreWolf as `BROWSER` and the default handler for HTTP/HTTPS, HTML/XHTML and PDF. An explicit PDF added association compensates for the package's desktop entry not advertising PDF support. Niri's `Mod+B` launches LibreWolf; Helium and the other browsers remain installed. `checks/26-default-browser.nix` verifies both hosts' package, environment and MIME associations.
+
 ### Nixvim (all hosts)
 `modules/nixvim/nixvim.nix` is the shared default editor; Helix remains available. Language tools come from project devShells, entered through Fish's direnv + nix-direnv integration. When changing editor plugins, language mappings, project environment integration or verification, read `modules/nixvim/README.md` for the boundary and checks 22/23. The Fish hook lives in the source-managed `config.fish`; JetBrainsMono Nerd Font is shared and selected by Kitty.
 
