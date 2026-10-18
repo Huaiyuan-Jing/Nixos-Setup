@@ -23,6 +23,12 @@ Home Manager installs a single CLI on every host:
 
   `TERM=xterm-256color` remains a TUI compatibility override, including when launched from Ghostty's native `TERM=xterm-ghostty`; `env` execs the binary directly, so the `opencode2` wrapper does not recurse.
 
+OpenCode's background opacity in Ghostty is 0.95, controlled by the shared
+`background-opacity` and `background-opacity-cells` settings in
+[`modules/ghostty/ghostty.nix`](../ghostty/ghostty.nix). This includes painted
+panel backgrounds without changing OpenCode's theme or CLI preferences; other
+terminal emulators need their own opacity settings.
+
 Update OpenCode 2 with `nix flake update llm-agents`, then run the checks below and switch each target host. Start it with `opencode` or `opencode2`; use `opencode2 --help` for its CLI. The config, plugin and token-economy guidance below describes the shared `~/.config/opencode` setup; check 25 covers the package selection, the absence of the nixpkgs `opencode`, the fish wrappers and isolated CLI startup.
 
 The manually hosted OpenCode 2 server uses TCP 4096 on both hosts. The firewall allows this port only on `tailscale0`, via `modules/system/security/exposure.nix` and the desktop's host-specific exposure list. `checks/03-firewall-sysctl.nix` pins this tailnet-only access. Server startup and listener configuration remain per-host runtime state.

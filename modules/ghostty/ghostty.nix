@@ -3,7 +3,11 @@
     enable = true;
     settings = {
       font-family = "JetBrainsMono Nerd Font";
-      background-opacity = 0.85;
+      theme = "Everforest Dark Hard";
+      background-opacity = 0.95;
+      # Include OpenCode's painted backgrounds; text remains opaque.
+      # https://ghostty.org/docs/config/reference#background-opacity-cells
+      background-opacity-cells = true;
       # background-blur requires compositor support not provided by Niri.
       # https://ghostty.org/docs/config/reference#background-blur
     };

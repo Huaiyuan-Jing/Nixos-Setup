@@ -5,7 +5,10 @@ installs Ghostty from locked nixpkgs and generates `~/.config/ghostty/config`.
 The existing source-managed Fish configuration stays in place; Ghostty's native
 shell integration handles Fish without another Home Manager Fish config tree.
 
-The font remains JetBrainsMono Nerd Font and background opacity remains 0.85.
+The font remains JetBrainsMono Nerd Font, the theme is Everforest Dark Hard,
+and background opacity is 0.95. `background-opacity-cells = true` applies that
+opacity to explicit cell backgrounds too, including OpenCode's panels. Text
+remains opaque; other TUIs' painted backgrounds also inherit this opacity.
 Niri's `Mod+Return` launches Ghostty, with the existing 80%-width window rule
 matching its default Wayland app-id, `com.mitchellh.ghostty`.
 
@@ -13,7 +16,8 @@ Background blur is deliberately omitted: [Ghostty's blur support](https://ghostt
 depends on the compositor (macOS and selected Linux desktops such as KDE), and
 does not provide the old blur intensity under this Niri setup. There is no
 separate dynamic-opacity enable switch to migrate; change `background-opacity`
-in the module and apply the configuration. Editor backgrounds remain unchanged.
+in the module and apply the configuration. Editor color settings remain unchanged,
+but their painted backgrounds also inherit Ghostty's opacity.
 The OpenCode Fish wrappers still set `TERM=xterm-256color` for TUI compatibility;
 Ghostty itself keeps its native TERM.
 
@@ -42,5 +46,7 @@ install, log out and back in to refresh D-Bus/systemd discovery. See the
 [upstream integration notes](https://ghostty.org/docs/linux/systemd).
 
 Configuration references: [font](https://ghostty.org/docs/config/reference#font-family),
+[theme](https://ghostty.org/docs/config/reference#theme),
 [opacity](https://ghostty.org/docs/config/reference#background-opacity),
+[cell opacity](https://ghostty.org/docs/config/reference#background-opacity-cells),
 [app-id](https://ghostty.org/docs/config/reference#class).
