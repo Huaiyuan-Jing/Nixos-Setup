@@ -80,7 +80,7 @@
     isNormalUser = true;
     description = "HuaiYuan Jing";
     extraGroups = ["networkmanager" "wheel" "video" "audio"];
-    shell = pkgs.fish;
+    shell = pkgs.zsh;
   };
 
   # programs.firefox.enable = true;

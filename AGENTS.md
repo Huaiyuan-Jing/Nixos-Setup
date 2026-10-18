@@ -5,6 +5,7 @@ NixOS configuration for two machines (Framework laptop + Desktop PC) using flake
 
 **Username:** `hyjing`  
 **Window Manager:** niri (KDL config files)  
+**Shell:** zsh via Home Manager (Fish-compatible; see `modules/zsh/README.md`)  
 **VCS:** jujutsu (`jj`) — commit with `jj commit`, move the bookmark with `jj bookmark move master --to @-`; do not use plain `git commit`.
 
 ---
@@ -40,7 +41,8 @@ Nixos-Setup/
 │   ├── mesh/mesh.json           # Mesh declaration: per-host tailnet IPs + Syncthing ids + external devices + service ports
 │   ├── home/common.nix          # Default home-manager user config
 │   └── [service]/               # Per-service modules
-│       ├── fish/fish.nix        # Fish shell settings
+│       ├── zsh/zsh.nix          # Zsh: Home Manager plugins + Fish-style abbreviations
+│       ├── zsh/zshrc.zsh        # Zsh functions (opencode wrappers, update)
 │       ├── ghostty/ghostty.nix  # Shared terminal (font/opacity; both hosts)
 │       ├── niri/niri.nix        # Window manager (KDL configs)
 │       ├── gpg/gpg.nix          # GPG key management
@@ -124,16 +126,19 @@ Steam runs with CachyOS's x86-64-v3-compiled Proton (`proton-cachyos_x86_64_v3`,
 `modules/home/common.nix` sets Helium as `BROWSER` and the default handler for HTTP/HTTPS, HTML/XHTML and PDF. An explicit PDF added association compensates for the package's desktop entry not advertising PDF support. Niri's `Mod+B` launches Helium; LibreWolf and the other browsers remain installed. `checks/26-default-browser.nix` verifies both hosts' package, environment and MIME associations.
 
 ### Nixvim (all hosts)
-`modules/nixvim/nixvim.nix` is the shared default editor; Helix remains available. Language tools come from project devShells, entered through Fish's direnv + nix-direnv integration. When changing editor plugins, language mappings, project environment integration or verification, read `modules/nixvim/README.md` for the boundary and checks 22/23. The Fish hook lives in the source-managed `config.fish`; JetBrainsMono Nerd Font is shared and selected by Ghostty.
+`modules/nixvim/nixvim.nix` is the shared default editor; Helix remains available. Language tools come from project devShells, entered through Zsh's direnv + nix-direnv integration. When changing editor plugins, language mappings, project environment integration or verification, read `modules/nixvim/README.md` for the boundary and checks 22/23. Home Manager generates the Zsh hook with `programs.direnv.enableZshIntegration`; `modules/zsh/zshrc.zsh` holds the interactive setup. JetBrainsMono Nerd Font is shared and selected by Ghostty.
 
 ### Ghostty (both hosts)
 `modules/ghostty/ghostty.nix` owns the shared terminal configuration. For terminal settings, Niri integration or deployment, read `modules/ghostty/README.md` (check 28); the out-of-store Niri shortcut changes before a system switch installs the new executable.
 
+### Zsh (both hosts)
+`modules/zsh/zsh.nix` replaces Fish as the login and interactive shell. Home Manager manages completion, autosuggestions, syntax highlighting, the `zsh-completions` plugin, `zsh-abbr`, Starship and zoxide; `modules/zsh/zshrc.zsh` keeps the Fish-style prefix history search, keybindings, `opencode`/`oc` wrappers and the `update` function. Starship owns the prompt (`PROMPT`/`RPROMPT`), and zoxide adds `z`/`zi` while leaving `cd` unchanged; `fzf` is installed for the `zi` picker. Every former Fish abbreviation (`js`, `jl`, `jd`, `jn`, `jsq`, `jg`, `jgp`, `jgf`, `jund`, `bd`, `vpn`, `vpnd`) is declared in `zsh-abbr`, and direnv/nix-direnv hook into Zsh through Home Manager. `checks/29-zsh.nix` pins the shell, plugin stack, abbreviations and functions; check 25 probes the OpenCode wrappers. For the Fish → Zsh mapping and deployment notes, read `modules/zsh/README.md`.
+
 ### School VPN (both hosts, split tunnel)
-`modules/vpn/school.nix` installs the NM openconnect plugin + openconnect CLI. The connection profile is **runtime state** (created by `vpn-up.sh` on first run, like the Syncthing runtime config) because NM forks edited declarative profiles — see ADR `docs/adr/0006-school-vpn-access.md`. Usage: `scripts/vpn-up.sh [push|sms|code]` (default push) / `scripts/vpn-down.sh`, wired as fish abbreviations `vpn` / `vpnd`; Duo is interactive every time. The pass entry `vpn/uiuc` (line 1 = NetID, line 2 = campus password) is set up interactively by vpn-up on first run if missing. The auth group constant `OpenConnect1 (Split)` lives in `scripts/vpn-up.sh` — if the school renames it, openconnect prints the valid groups on stderr. `checks/13-school-vpn.nix` pins gateway/plugin/script decisions.
+`modules/vpn/school.nix` installs the NM openconnect plugin + openconnect CLI. The connection profile is **runtime state** (created by `vpn-up.sh` on first run, like the Syncthing runtime config) because NM forks edited declarative profiles — see ADR `docs/adr/0006-school-vpn-access.md`. Usage: `scripts/vpn-up.sh [push|sms|code]` (default push) / `scripts/vpn-down.sh`, wired as zsh abbreviations `vpn` / `vpnd`; Duo is interactive every time. The pass entry `vpn/uiuc` (line 1 = NetID, line 2 = campus password) is set up interactively by vpn-up on first run if missing. The auth group constant `OpenConnect1 (Split)` lives in `scripts/vpn-up.sh` — if the school renames it, openconnect prints the valid groups on stderr. `checks/13-school-vpn.nix` pins gateway/plugin/script decisions.
 
 ### OpenCode (single default agent, OpenCode 2 CLI)
-OpenCode runs with native per-host auth/model selection and one default agent (ADR 0008). The only CLI is `opencode2`, installed through Home Manager in `modules/opencode/opencode.nix` from the locked `llm-agents` flake input (`numtide/llm-agents.nix`); the nixpkgs `opencode` is uninstalled. `modules/fish/fish/config.fish` binds `opencode` and `oc` to `opencode2`, keeping `TERM=xterm-256color` for TUI compatibility. `modules/opencode/opencode.nix` configures recoverable output previews, short workflow instructions, and the pinned skill inputs symlinked under `~/.config/opencode/skills` (`agent-skills`, `matt`, `uiux`, `archify`). Start with plain `opencode`; the existing per-host RTK plugin loads normally. Archify's CLI needs `nodejs` (installed in `modules/home/common.nix`). Checks 16/17 pin the architecture and token-economy behavior; check 25 verifies both hosts' package selection, the absence of the nixpkgs `opencode`, the fish wrappers, and isolated CLI startup. Check 27 pins all four skill sources on both hosts.
+OpenCode runs with native per-host auth/model selection and one default agent (ADR 0008). The only CLI is `opencode2`, installed through Home Manager in `modules/opencode/opencode.nix` from the locked `llm-agents` flake input (`numtide/llm-agents.nix`); the nixpkgs `opencode` is uninstalled. `modules/zsh/zshrc.zsh` binds `opencode` and `oc` to `opencode2`, keeping `TERM=xterm-256color` for TUI compatibility. `modules/opencode/opencode.nix` configures recoverable output previews, short workflow instructions, and the pinned skill inputs symlinked under `~/.config/opencode/skills` (`agent-skills`, `matt`, `uiux`, `archify`). Start with plain `opencode`; the existing per-host RTK plugin loads normally. Archify's CLI needs `nodejs` (installed in `modules/home/common.nix`). Checks 16/17 pin the architecture and token-economy behavior; check 25 verifies both hosts' package selection, the absence of the nixpkgs `opencode`, the zsh wrappers, and isolated CLI startup. Check 27 pins all four skill sources on both hosts; check 29 pins the Zsh shell and every preserved abbreviation/function.
 
 When changing OpenCode packages, configuration, skills, auth or token economy, read `modules/opencode/README.md` for the source-of-truth paths, deployment steps and runtime caveats. Tokens stay in OpenCode's native auth state, never in the repo or pass.
 
@@ -172,6 +177,10 @@ xz -dc /proc/config.gz | grep CONFIG_X86_NATIVE_CPU   # must print CONFIG_X86_NA
 - `~/.config/niri` is a runtime symlink to the repo's `modules/niri/niri/` (out-of-store link, not a store copy — so the gitignored `layout.kdl` is included); the path is the `niriRepoPath` option (defaults to the repo location, overridable per host)
 - Window management layout: `modules/niri/niri/cfg/layout.kdl` (gitignored because it's machine-specific and synced via Syncthing)
 
+**Zsh:**  
+- `modules/zsh/zsh.nix` owns `~/.zshrc` through Home Manager (`programs.zsh.initContent`); `modules/zsh/zshrc.zsh` is the interactive/functions source
+- `~/.config/zsh-abbr/user-abbreviations` is Home Manager-managed; edit `programs.zsh.zsh-abbr.abbreviations` in `modules/zsh/zsh.nix`, not the generated file
+
 **GPG:**  
 - Identity keypair: one shared PGP identity (`lucien@posteo.com`), primary key on the Framework laptop, subkeys exported to the desktop over the tailnet (see `docs/runbooks/security-rotation.md`)
 - Revocation certificate: `~/.gnupg/openpgp-revocs.d/`
@@ -194,6 +203,7 @@ xz -dc /proc/config.gz | grep CONFIG_X86_NATIVE_CPU   # must print CONFIG_X86_NA
 8. **jj is the VCS**: commit with `jj commit`, then `jj bookmark move master --to @-`; plain git commits desync the working copy
 9. **School VPN connection profile is runtime state**: created by `scripts/vpn-up.sh` on first run, not declared via ensureProfiles — NetworkManager forks any edited declarative profile and duplicates it on the next boot (ADR `docs/adr/0006-school-vpn-access.md`). Re-creating it from scratch is just `nmcli connection delete uiuc-vpn` + re-run `vpn-up.sh`.
 10. **Campus WiFi profiles are runtime state** (`IllinoisNet` + `eduroam`, the latter named `eduroam-manual` on the desktop): per-Host NetworkManager profiles with their own copy of the campus password, held to `ca-cert` + `domain-suffix-match wireless.illinois.edu`. `scripts/uiuc-wifi.sh` discovers them by SSID to rotate the password from `pass vpn/uiuc` (`docs/runbooks/security-rotation.md`).
+11. **Zsh abbreviations are declarative**: `~/.config/zsh-abbr/user-abbreviations` is generated by Home Manager, so `abbr --add` at runtime is not persistent — edit `programs.zsh.zsh-abbr.abbreviations` in `modules/zsh/zsh.nix` and rebuild. The old `~/.config/fish` runtime state is no longer managed by this repo.
 
 ---
 
@@ -203,6 +213,7 @@ xz -dc /proc/config.gz | grep CONFIG_X86_NATIVE_CPU   # must print CONFIG_X86_NA
 - **Machine-specific options go only in that machine's default.nix** (e.g., host-only services or hardware quirks)
 - **Synced settings are managed outside of git**: e.g., Syncthing credentials and Niri layout.kdl don't live in this repository  
 - **Test flake changes locally before switching configs** with `nix flake check --no-build` — security assertions live in `checks/`, one file per area, auto-registered by `flake.nix` (add a file, no flake edit needed)
+- **Shell aliases/abbreviations**: add Fish-style command abbreviations to `programs.zsh.zsh-abbr.abbreviations`; add functions and keybindings to `modules/zsh/zshrc.zsh`
 - **Secrets**: no secrets in the repo, ever — interactive ones go in `pass`; if a system-level secret is needed, re-introduce sops-nix (see Security Posture)
 
 ---

@@ -6,7 +6,7 @@
   imports = [
     ../gpg/gpg.nix
     ../niri/niri.nix
-    ../fish/fish.nix
+    ../zsh/zsh.nix
     ../fastfetch/fastfetch.nix
     ../ghostty/ghostty.nix
     ../helix/helix.nix
@@ -33,10 +33,12 @@
     prismlauncher
     lutris
     libreoffice
-    # opencode2 is the only OpenCode CLI; `opencode`/`oc` are fish wrappers
-    # (modules/fish/fish/config.fish). See modules/opencode/opencode.nix.
+    # opencode2 is the only OpenCode CLI; `opencode`/`oc` are zsh wrappers
+    # (modules/zsh/zshrc.zsh). See modules/opencode/opencode.nix.
     # Node.js for the archify opencode skill CLI (modules/opencode/opencode.nix)
     nodejs
+    # Python for ad-hoc scripts.
+    python3
     rtk
     inputs.bypy-nix.packages.${pkgs.stdenv.hostPlatform.system}.default
     aria2

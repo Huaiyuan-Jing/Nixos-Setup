@@ -49,8 +49,10 @@
     && noRef ../flake.lock "llmit"
     && noRef ../modules/home/common.nix "ollama"
     && noRef ../modules/home/common.nix "llmit"
-    && noRef ../modules/fish/fish/config.fish "ollama"
-    && noRef ../modules/fish/fish/config.fish "llmit"
+    && noRef ../modules/zsh/zsh.nix "ollama"
+    && noRef ../modules/zsh/zsh.nix "llmit"
+    && noRef ../modules/zsh/zshrc.zsh "ollama"
+    && noRef ../modules/zsh/zshrc.zsh "llmit"
     && noRef ../hosts/desktop/default.nix "ollama";
   ok = structureChecks && builtins.all (host: assertHost host host.config.networking.hostName) hostList;
 in

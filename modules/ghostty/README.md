@@ -2,8 +2,9 @@
 
 Both hosts share `ghostty.nix` through `modules/home/common.nix`. Home Manager
 installs Ghostty from locked nixpkgs and generates `~/.config/ghostty/config`.
-The existing source-managed Fish configuration stays in place; Ghostty's native
-shell integration handles Fish without another Home Manager Fish config tree.
+Zsh is configured by Home Manager ([`modules/zsh/zsh.nix`](../zsh/zsh.nix));
+Ghostty's native shell integration handles Zsh without a separate
+terminal-side shell config.
 
 The font remains JetBrainsMono Nerd Font, the theme is Everforest Dark Hard,
 and background opacity is 0.95. `background-opacity-cells = true` applies that
@@ -18,7 +19,7 @@ does not provide the old blur intensity under this Niri setup. There is no
 separate dynamic-opacity enable switch to migrate; change `background-opacity`
 in the module and apply the configuration. Editor color settings remain unchanged,
 but their painted backgrounds also inherit Ghostty's opacity.
-The OpenCode Fish wrappers still set `TERM=xterm-256color` for TUI compatibility;
+The OpenCode Zsh wrappers still set `TERM=xterm-256color` for TUI compatibility;
 Ghostty itself keeps its native TERM.
 
 ## Verify and apply

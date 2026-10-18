@@ -51,7 +51,8 @@ compile commands for clangd. Verilog is not configured. Flex (`.l`, `.lex`,
 
 ### Entering a project
 
-Fish loads direnv; nix-direnv handles `use flake`. A project's `flake.nix` alone
+Zsh loads direnv through Home Manager (`programs.direnv.enableZshIntegration`);
+nix-direnv handles `use flake`. A project's `flake.nix` alone
 does not activate its environment: add an `.envrc` containing:
 
 ```sh

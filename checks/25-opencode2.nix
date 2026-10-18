@@ -1,5 +1,5 @@
 # Public seams: every host's Home Manager packages, the installed CLI, and the
-# fish wrappers that make opencode2 the default `opencode`/`oc` command.
+# zsh wrappers that make opencode2 the default `opencode`/`oc` command.
 {
   lib,
   pkgs,
@@ -18,15 +18,17 @@
     && lib.assertMsg (lib.all (p: p.drvPath != host.pkgs.opencode.drvPath) home.home.packages)
     "${name}: the nixpkgs opencode must stay uninstalled; opencode2 is the only CLI";
 
-  # Modules are source-managed symlinks, so assert completions on the source fish.
-  fishConfig = builtins.readFile ../modules/fish/fish/config.fish;
+  # The zsh config is source-managed, so assert the wrappers on it.
+  zshConfig = builtins.readFile ../modules/zsh/zshrc.zsh;
   wrappersOk =
-    lib.assertMsg (lib.hasInfix "function opencode2 --wraps opencode2" fishConfig)
-    "fish must define the opencode2 wrapper"
-    && lib.assertMsg (lib.hasInfix "function opencode --wraps opencode2" fishConfig)
-    "fish must bind `opencode` to opencode2"
-    && lib.assertMsg (lib.hasInfix "function oc --wraps opencode2" fishConfig)
-    "fish must bind `oc` to opencode2";
+    lib.assertMsg (lib.hasInfix "opencode2()" zshConfig)
+    "zsh must define the opencode2 wrapper"
+    && lib.assertMsg (lib.hasInfix "env TERM=xterm-256color opencode2" zshConfig)
+    "the opencode2 wrapper must set TERM=xterm-256color"
+    && lib.assertMsg (lib.hasInfix "opencode()" zshConfig)
+    "zsh must bind `opencode` to opencode2"
+    && lib.assertMsg (lib.hasInfix "oc()" zshConfig)
+    "zsh must bind `oc` to opencode2";
 
   # Stands in for the real CLI so the runtime probe can inspect TERM and argv.
   fakeOpencode2 = pkgs.writeScript "fake-opencode2" ''
@@ -50,14 +52,14 @@ in
       printf '%s\n' "$version"
       test "$version" = ${lib.escapeShellArg "opencode v${opencode2.version}"}
 
-      # Behavioural probe: every fish entry point must run opencode2 with TERM
+      # Behavioural probe: every zsh entry point must run opencode2 with TERM
       # overridden, even when the inherited TERM is Ghostty's xterm-ghostty.
       fakebin="$TMPDIR/fakebin"
       mkdir -p "$fakebin"
       install -m 0755 ${fakeOpencode2} "$fakebin/opencode2"
       export PATH="$fakebin:$PATH"
       for name in opencode oc opencode2; do
-        result="$(TERM=xterm-ghostty ${pkgs.fish}/bin/fish -c "source ${../modules/fish/fish/config.fish}; $name hello world")"
+        result="$(TERM=xterm-ghostty ${pkgs.zsh}/bin/zsh -f -c "source ${../modules/zsh/zshrc.zsh}; $name hello world")"
         printf '%s -> %s\n' "$name" "$result"
         printf '%s\n' "$result" | ${pkgs.gnugrep}/bin/grep -qx 'TERM=xterm-256color'
         printf '%s\n' "$result" | ${pkgs.gnugrep}/bin/grep -qx 'ARGS=hello world'

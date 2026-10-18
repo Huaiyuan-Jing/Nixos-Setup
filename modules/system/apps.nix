@@ -1,7 +1,14 @@
 {pkgs, ...}: {
   programs.niri.enable = true;
   programs.xwayland.enable = true;
-  programs.fish.enable = true;
+  programs.zsh = {
+    enable = true;
+    # Home Manager owns completion (compinit) in ~/.zshrc; avoid running it
+    # twice, and skip the NixOS default SUSE prompt so the Fish-like prompt
+    # from modules/zsh/zshrc.zsh is the only one.
+    enableGlobalCompInit = false;
+    promptInit = "";
+  };
   programs.dconf.enable = true;
   programs.steam = {
     enable = true;
