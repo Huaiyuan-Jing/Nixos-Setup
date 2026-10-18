@@ -23,21 +23,53 @@ expanded text stays editable, matching Fish rather than a plain alias.
 
 Autosuggestions try history first, then the Zsh completion engine if history
 has no match (`autosuggestion.strategy = ["history" "completion"]`). This also
-suggests commands and paths you have not used before, when a completion exists.
+suggests commands, paths, options and arguments you have not used before,
+whenever a completion exists — for example `ls --` ghosts `--all` and
+`git ch` ghosts `checkout`. History wins when an entry matches, which is
+usually what you want for repeated commands.
+
 The gray suffix appears while typing; press Right at the end of the line to
-accept it, or Tab for the normal completion menu.
+accept it, or Tab for the normal completion menu. The ghost text only appears
+for candidates that literally extend what you typed, so `cd /home/hyjing/Nix`
+ghosts `os-Setup/`, while `cd /home/hyjing/nix` shows no ghost. Tab completion
+is case-insensitive (`matcher-list 'm:{a-zA-Z}={A-Za-z}'`), so the latter still
+completes to `Nixos-Setup/` on Tab. Upstream zsh-autosuggestions fetches
+completion candidates with an empty matcher list and drops suggestions that do
+not share the typed prefix, so case-insensitive ghost text is not possible
+without patching the plugin.
+
+Up/Down search history by substring (`historySubstringSearch`), so a fragment
+such as `rebuild` finds `sudo nixos-rebuild switch` even when it is not at the
+start of the line. Ctrl-R, Ctrl-T and Alt-C are fzf widgets.
 
 Fish history is not imported automatically. A history-only strategy can look
 broken just after migration because the new Zsh history has no matching entry.
 See the [upstream strategy documentation](https://github.com/zsh-users/zsh-autosuggestions/tree/v0.7.1#suggestion-strategy).
 
+### Plugin inventory
+
+| Plugin | State | Notes |
+|---|---|---|
+| `zsh-autosuggestions` | installed | Home Manager option; history + completion strategies |
+| `zsh-syntax-highlighting` | installed | Home Manager option |
+| `zsh-completions` | installed | extra completion definitions via `plugins` |
+| `fzf` | installed | `programs.fzf` with Zsh integration: Ctrl-R/Ctrl-T/Alt-C |
+| `zoxide` | installed | `programs.zoxide`; `z`/`zi`, fzf-backed picker |
+| `zsh-history-substring-search` | installed | Home Manager option; Up/Down substring search |
+| `colored-man-pages` | not installed | oh-my-zsh-only plugin; colors need `LESS_TERMCAP_*` |
+| `command-not-found` | not installed | NixOS option needs a `programs.sqlite` (nix-index database) |
+| `sudo` (Esc Esc) | not installed | oh-my-zsh-only plugin; no upstream package in nixpkgs |
+| `extract` (`x`) | not installed | oh-my-zsh-only plugin; no upstream package in nixpkgs |
+
+
 ## Home Manager and NixOS split
 
 - Home Manager owns `~/.zshrc` (`programs.zsh.initContent`), completion,
   autosuggestions, syntax highlighting, the `zsh-completions` plugin,
-  `zsh-abbr`, history, Starship, zoxide and the direnv hook. Starship owns
-  `PROMPT`/`RPROMPT`; `zshrc.zsh` deliberately sets neither. Zoxide adds
-  `z`/`zi` without replacing `cd`; `fzf` is installed for the `zi` picker.
+  `zsh-abbr`, substring history search, history, Starship, zoxide, the fzf
+  key bindings and the direnv hook. Starship owns `PROMPT`/`RPROMPT`;
+  `zshrc.zsh` deliberately sets neither. Zoxide adds `z`/`zi` without replacing
+  `cd`; fzf provides the `zi` picker plus Ctrl-R/Ctrl-T/Alt-C.
 - `zshrc.zsh` is guarded by `[[ -o interactive ]]`, so checks can source it in a
   non-interactive shell to inspect functions without starting fastfetch or the
   GPG agent.
@@ -60,8 +92,9 @@ Quote the entire flake argument, including `.#`. With `EXTENDED_GLOB` enabled,
 an unquoted `#` is a pattern operator; quoting only `"$(hostname)"` still causes
 `zsh: no matches found` before Nix runs.
 
-Check 29 pins the shell, plugins, abbreviations and functions; check 25 probes
-the OpenCode wrappers. Check 29 also exercises the configured suggestion
+Check 29 pins the shell, plugins, abbreviations, functions, case-insensitive
+completion, substring history search and fzf integration; check 25 probes the
+OpenCode wrappers. Check 29 also exercises the configured suggestion
 strategies for both hosts: unseen commands/paths with empty history, and
 history taking priority when an entry matches.
 It also runs the deployment example with stubbed commands under `EXTENDED_GLOB`

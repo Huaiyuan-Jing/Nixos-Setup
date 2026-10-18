@@ -4,11 +4,8 @@
   pkgs,
   ...
 }: {
-  # zoxide's interactive `zi` picker uses fzf.
-  home.packages = with pkgs; [fzf];
-
   # Fish-like interactive experience: autosuggestions, syntax highlighting,
-  # completion, prefix history search and auto-expanding abbreviations.
+  # completion, substring history search and auto-expanding abbreviations.
   programs.zsh = {
     enable = true;
     enableCompletion = true;
@@ -20,6 +17,14 @@
       strategy = ["history" "completion"];
     };
     syntaxHighlighting.enable = true;
+
+    # Substring history search on Up/Down (the continuation of Fish's prefix
+    # search). Both CSI and SS3 arrows are bound because terminals differ.
+    historySubstringSearch = {
+      enable = true;
+      searchUpKey = ["^[[A" "^[OA"];
+      searchDownKey = ["^[[B" "^[OB"];
+    };
     autocd = true;
     defaultKeymap = "emacs";
     setOptions = [
@@ -86,6 +91,13 @@
   # Richer prompt and directory jumping. Starship owns PROMPT/RPROMPT;
   # zoxide provides `z` and `zi` on top of the normal `cd`.
   programs.starship = {
+    enable = true;
+    enableZshIntegration = true;
+  };
+
+  # Fuzzy history/file/directory pickers: Ctrl-R, Ctrl-T and Alt-C. zoxide's
+  # `zi` also reuses the same fzf binary.
+  programs.fzf = {
     enable = true;
     enableZshIntegration = true;
   };

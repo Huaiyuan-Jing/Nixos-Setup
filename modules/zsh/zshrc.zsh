@@ -10,14 +10,8 @@ if [[ -o interactive ]]; then
   export GPG_TTY="$(tty)"
   gpg-connect-agent updatestartuptty /bye >/dev/null 2>&1
 
-  # Fish-style history prefix search on Up/Down.
-  autoload -Uz up-line-or-beginning-search down-line-or-beginning-search
-  zle -N up-line-or-beginning-search
-  zle -N down-line-or-beginning-search
-  bindkey '^[[A' up-line-or-beginning-search
-  bindkey '^[[B' down-line-or-beginning-search
-  bindkey '^[OA' up-line-or-beginning-search
-  bindkey '^[OB' down-line-or-beginning-search
+  # Fish-style history substring search on Up/Down is wired by
+  # programs.zsh.historySubstringSearch in zsh.nix.
 
   # Fish-like word navigation and line editing.
   bindkey '^[[1;5C' forward-word
@@ -31,6 +25,15 @@ if [[ -o interactive ]]; then
   bindkey '^U' kill-whole-line
 
   # Starship owns PROMPT/RPROMPT (see modules/zsh/zsh.nix).
+
+  # Case-insensitive completion, so `nix` offers `Nixos-Setup` after Tab.
+  # This does not affect the grey inline preview: zsh-autosuggestions fetches
+  # completions with an empty matcher-list and discards suggestions that do
+  # not literally extend the typed prefix, so ghost text still needs the
+  # exact case while Tab completion does not.
+  zstyle ':completion:*' matcher-list 'm:{a-zA-Z}={A-Za-z}'
+  # `cd` into a directory even when its name is also an exact match.
+  zstyle ':completion:*' accept-exact-dirs true
 
   # Fish's completion pager behavior.
   zstyle ':completion:*' menu select

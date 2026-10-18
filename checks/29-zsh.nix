@@ -47,8 +47,8 @@
     "zshrc must export GPG_TTY before refreshing the agent"
     && lib.assertMsg (lib.hasInfix "gpg-connect-agent updatestartuptty" zshrc)
     "zshrc must refresh the GPG agent's startup TTY"
-    && lib.assertMsg (lib.hasInfix "up-line-or-beginning-search" zshrc)
-    "zshrc must bind Fish-style history prefix search"
+    && lib.assertMsg (lib.hasInfix "matcher-list 'm:{a-zA-Z}={A-Za-z}'" zshrc)
+    "zshrc must complete paths case-insensitively"
     && lib.assertMsg (!(lib.hasInfix "PROMPT=" zshrc) && !(lib.hasInfix "RPROMPT=" zshrc))
     "Starship must own the prompt; zshrc must not set PROMPT/RPROMPT";
   assertHost = host: name: let
@@ -74,6 +74,16 @@
     && lib.assertMsg zsh.autosuggestion.enable "${name}: Zsh autosuggestions must be enabled"
     && lib.assertMsg (zsh.autosuggestion.strategy == ["history" "completion"])
     "${name}: autosuggestions must fall back to completion when history has no match"
+    && lib.assertMsg zsh.historySubstringSearch.enable
+    "${name}: Up/Down must search history by substring"
+    && lib.assertMsg (
+      lib.all (key: builtins.elem key zsh.historySubstringSearch.searchUpKey) ["^[[A" "^[OA"]
+    )
+    "${name}: Up must stay bound in both CSI and SS3 terminals"
+    && lib.assertMsg (
+      lib.all (key: builtins.elem key zsh.historySubstringSearch.searchDownKey) ["^[[B" "^[OB"]
+    )
+    "${name}: Down must stay bound in both CSI and SS3 terminals"
     && lib.assertMsg zsh.syntaxHighlighting.enable "${name}: Zsh syntax highlighting must be enabled"
     && lib.assertMsg zsh.autocd "${name}: Zsh autocd must be enabled"
     && lib.assertMsg (zsh.defaultKeymap == "emacs")
@@ -93,6 +103,8 @@
     "${name}: Starship must provide the prompt"
     && lib.assertMsg (home.programs.zoxide.enable && home.programs.zoxide.enableZshIntegration)
     "${name}: zoxide must provide z/zi"
+    && lib.assertMsg (home.programs.fzf.enable && home.programs.fzf.enableZshIntegration)
+    "${name}: fzf must be enabled with its Zsh key bindings"
     && lib.assertMsg (lib.any (p: lib.getName p == "fzf") home.home.packages)
     "${name}: fzf must be installed for zoxide's interactive zi"
     && lib.assertMsg (lib.all (key: builtins.hasAttr key abbrs) (builtins.attrNames expectedAbbrs))
