@@ -19,6 +19,18 @@ former Fish module and keeps the same shortcuts and helpers.
 `zsh-abbr` expands an abbreviation in the command line on space/Enter, so the
 expanded text stays editable, matching Fish rather than a plain alias.
 
+### Inline suggestions
+
+Autosuggestions try history first, then the Zsh completion engine if history
+has no match (`autosuggestion.strategy = ["history" "completion"]`). This also
+suggests commands and paths you have not used before, when a completion exists.
+The gray suffix appears while typing; press Right at the end of the line to
+accept it, or Tab for the normal completion menu.
+
+Fish history is not imported automatically. A history-only strategy can look
+broken just after migration because the new Zsh history has no matching entry.
+See the [upstream strategy documentation](https://github.com/zsh-users/zsh-autosuggestions/tree/v0.7.1#suggestion-strategy).
+
 ## Home Manager and NixOS split
 
 - Home Manager owns `~/.zshrc` (`programs.zsh.initContent`), completion,
@@ -45,7 +57,9 @@ sudo nixos-rebuild switch --flake .#"$(hostname)"
 ```
 
 Check 29 pins the shell, plugins, abbreviations and functions; check 25 probes
-the OpenCode wrappers.
+the OpenCode wrappers. Check 29 also exercises the configured suggestion
+strategies for both hosts: unseen commands/paths with empty history, and
+history taking priority when an entry matches.
 
 ## Caveats
 

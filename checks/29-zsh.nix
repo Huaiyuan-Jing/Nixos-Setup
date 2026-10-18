@@ -58,6 +58,8 @@
     "${name}: the NixOS default prompt must stay disabled"
     && lib.assertMsg zsh.enableCompletion "${name}: Zsh completion must be enabled"
     && lib.assertMsg zsh.autosuggestion.enable "${name}: Zsh autosuggestions must be enabled"
+    && lib.assertMsg (zsh.autosuggestion.strategy == ["history" "completion"])
+    "${name}: autosuggestions must fall back to completion when history has no match"
     && lib.assertMsg zsh.syntaxHighlighting.enable "${name}: Zsh syntax highlighting must be enabled"
     && lib.assertMsg zsh.autocd "${name}: Zsh autocd must be enabled"
     && lib.assertMsg (zsh.defaultKeymap == "emacs")
@@ -107,6 +109,16 @@ in
     buildCommand = ''
       ${pkgs.zsh}/bin/zsh -n ${../modules/zsh/zshrc.zsh}
       ${pkgs.zsh}/bin/zsh -f -c 'source ${../modules/zsh/zshrc.zsh}; (( $+functions[update] && $+functions[opencode2] && $+functions[opencode] && $+functions[oc] ))'
+      ${lib.concatMapStringsSep "\n" (host: let
+        home = host.config.home-manager.users.hyjing;
+      in ''
+        export HOME="$TMPDIR/${host.config.networking.hostName}"
+        export TERM=xterm-256color
+        mkdir -p "$HOME"
+        ${pkgs.coreutils}/bin/timeout 30s ${pkgs.zsh}/bin/zsh -f ${./zsh-autosuggestions.zsh} \
+          ${pkgs.zsh-autosuggestions}/share/zsh-autosuggestions/zsh-autosuggestions.zsh \
+          ${lib.escapeShellArgs home.programs.zsh.autosuggestion.strategy}
+      '') (lib.attrValues hosts)}
       touch "$out"
     '';
   })

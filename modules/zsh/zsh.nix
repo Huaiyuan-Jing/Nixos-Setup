@@ -15,6 +15,9 @@
     autosuggestion = {
       enable = true;
       highlight = "fg=8";
+      # Fish also suggests commands/paths that are not in shell history.
+      # https://github.com/zsh-users/zsh-autosuggestions/tree/v0.7.1#suggestion-strategy
+      strategy = ["history" "completion"];
     };
     syntaxHighlighting.enable = true;
     autocd = true;
