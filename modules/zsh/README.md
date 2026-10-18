@@ -50,16 +50,22 @@ See the [upstream strategy documentation](https://github.com/zsh-users/zsh-autos
 
 ```sh
 nix flake check --no-build
-nix build .#checks.x86_64-linux.29-zsh --no-link -L
-nix build .#checks.x86_64-linux.25-opencode2 --no-link -L
+nix build '.#checks.x86_64-linux.29-zsh' --no-link -L
+nix build '.#checks.x86_64-linux.25-opencode2' --no-link -L
 # Run only on each TARGET host (the native kernel can rebuild):
-sudo nixos-rebuild switch --flake .#"$(hostname)"
+sudo nixos-rebuild switch --flake ".#$(hostname)"
 ```
+
+Quote the entire flake argument, including `.#`. With `EXTENDED_GLOB` enabled,
+an unquoted `#` is a pattern operator; quoting only `"$(hostname)"` still causes
+`zsh: no matches found` before Nix runs.
 
 Check 29 pins the shell, plugins, abbreviations and functions; check 25 probes
 the OpenCode wrappers. Check 29 also exercises the configured suggestion
 strategies for both hosts: unseen commands/paths with empty history, and
 history taking priority when an entry matches.
+It also runs the deployment example with stubbed commands under `EXTENDED_GLOB`
+to catch quoting regressions without invoking sudo or rebuilding.
 
 ## Caveats
 

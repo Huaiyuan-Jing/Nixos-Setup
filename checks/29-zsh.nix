@@ -22,6 +22,20 @@
     vpnd = "~/Nixos-Setup/scripts/vpn-down.sh";
   };
   zshrc = builtins.readFile ../modules/zsh/zshrc.zsh;
+  # Execute the documented command with stubs: never rebuild or invoke sudo.
+  rebuildExample =
+    lib.findFirst
+    (lib.hasPrefix "sudo nixos-rebuild switch --flake ")
+    (throw "The Zsh README must contain a deployment command")
+    (lib.splitString "\n" (builtins.readFile ../modules/zsh/README.md));
+  rebuildProbe = pkgs.writeText "zsh-rebuild-example.zsh" ''
+    setopt EXTENDED_GLOB
+    hostname() { print -r -- desktop; }
+    sudo() {
+      [[ $# == 4 && $1 == nixos-rebuild && $2 == switch && $3 == --flake && $4 == '.#desktop' ]]
+    }
+    ${rebuildExample}
+  '';
   structure =
     lib.assertMsg (!(builtins.pathExists ../modules/fish))
     "modules/fish must stay deleted after the Zsh migration"
@@ -108,6 +122,7 @@ in
     ok = old.ok && structure;
     buildCommand = ''
       ${pkgs.zsh}/bin/zsh -n ${../modules/zsh/zshrc.zsh}
+      ${pkgs.zsh}/bin/zsh -f ${rebuildProbe}
       ${pkgs.zsh}/bin/zsh -f -c 'source ${../modules/zsh/zshrc.zsh}; (( $+functions[update] && $+functions[opencode2] && $+functions[opencode] && $+functions[oc] ))'
       ${lib.concatMapStringsSep "\n" (host: let
         home = host.config.home-manager.users.hyjing;

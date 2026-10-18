@@ -37,6 +37,10 @@
       && (terminal.settings.background-opacity or []) == [0.95]
       && (terminal.settings.background-opacity-cells or []) == [true])
     "${name}: Ghostty must use the shared icon font, Everforest Dark Hard and 95% background opacity, including OpenCode's painted cells"
+    && lib.assertMsg ((terminal.settings.working-directory or [])
+      == ["home"]
+      && (terminal.settings.window-inherit-working-directory or []) == [false])
+    "${name}: new Ghostty windows must start at home instead of inheriting a project directory"
     && lib.assertMsg (hm.xdg.configFile."ghostty/config".enable or false)
     "${name}: Ghostty configuration must be managed declaratively";
 in
@@ -46,7 +50,7 @@ in
       export HOME="$TMPDIR/home"
       export XDG_CONFIG_HOME="$HOME/.config"
       export XDG_CACHE_HOME="$HOME/.cache"
-      mkdir -p "$XDG_CONFIG_HOME" "$XDG_CACHE_HOME"
+      mkdir -p "$XDG_CONFIG_HOME/ghostty" "$XDG_CACHE_HOME"
       ${lib.concatMapStringsSep "\n" (host: let
         hm = host.config.home-manager.users.hyjing;
         ghostty = lib.getExe hm.programs.ghostty.package;
@@ -54,6 +58,11 @@ in
         echo "Validating Ghostty for ${host.config.networking.hostName}"
         ${ghostty} --version
         ${ghostty} +validate-config --config-file=${hm.xdg.configFile."ghostty/config".source}
+        # show-config reads the standard path and resolves "home" to a path.
+        install -m644 ${hm.xdg.configFile."ghostty/config".source} "$XDG_CONFIG_HOME/ghostty/config"
+        ${ghostty} +show-config > parsed-config
+        ${pkgs.gnugrep}/bin/grep -E '^working-directory = /' parsed-config
+        ${pkgs.gnugrep}/bin/grep -Fx 'window-inherit-working-directory = false' parsed-config
       '') (lib.attrValues hosts)}
       touch "$out"
     '';

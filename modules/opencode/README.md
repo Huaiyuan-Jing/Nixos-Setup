@@ -57,7 +57,7 @@ These settings reduce avoidable context and repetition, not the task's completio
 On each target host, switch its configuration from this checkout:
 
 ```sh
-sudo nixos-rebuild switch --flake .#"$(hostname)"
+sudo nixos-rebuild switch --flake ".#$(hostname)"
 ```
 
 **Quit and restart OpenCode** with plain `opencode`; configuration loads only at startup. If a prior system switch installed the old pure-mode session variable, log out and back in after switching to clear the inherited value.
@@ -66,11 +66,11 @@ sudo nixos-rebuild switch --flake .#"$(hostname)"
 # Public Nix option/type and architecture checks on both hosts:
 nix flake check --no-build
 # Focused CLI integration check (sandboxed, no auth or model requests):
-nix build .#checks.x86_64-linux.17-opencode-token-economy --no-link -L
+nix build '.#checks.x86_64-linux.17-opencode-token-economy' --no-link -L
 # OpenCode 2: both hosts' package selection and isolated CLI startup:
-nix build .#checks.x86_64-linux.25-opencode2 --no-link -L
+nix build '.#checks.x86_64-linux.25-opencode2' --no-link -L
 # All four skill packs are installed from the pinned sources on both hosts:
-nix build .#checks.x86_64-linux.27-opencode-skills --no-link -L
+nix build '.#checks.x86_64-linux.27-opencode-skills' --no-link -L
 # After switching, confirm the installed OpenCode 2 version:
 opencode2 --version
 # Inspect the merged config; projects can override global instructions/limits:

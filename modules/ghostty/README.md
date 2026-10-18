@@ -13,6 +13,11 @@ remains opaque; other TUIs' painted backgrounds also inherit this opacity.
 Niri's `Mod+Return` launches Ghostty, with the existing 80%-width window rule
 matching its default Wayland app-id, `com.mitchellh.ghostty`.
 
+New windows start in the user's home directory (`working-directory = home`,
+`window-inherit-working-directory = false`). Ghostty otherwise inherits the
+previously focused window's directory, which can make `Mod+Return` reopen a
+project folder. Tabs and splits retain their default directory inheritance.
+
 Background blur is deliberately omitted: [Ghostty's blur support](https://ghostty.org/docs/config/reference#background-blur)
 depends on the compositor (macOS and selected Linux desktops such as KDE), and
 does not provide the old blur intensity under this Niri setup. There is no
@@ -26,14 +31,15 @@ Ghostty itself keeps its native TERM.
 
 ```sh
 nix flake check --no-build
-nix build .#checks.x86_64-linux.28-ghostty .#checks.x86_64-linux.25-opencode2 --no-link -L
+nix build '.#checks.x86_64-linux.28-ghostty' '.#checks.x86_64-linux.25-opencode2' --no-link -L
 # Run only on each TARGET host (the native kernel can rebuild):
-sudo nixos-rebuild switch --flake .#"$(hostname)"
+sudo nixos-rebuild switch --flake ".#$(hostname)"
 ```
 
 Check 28 evaluates both hosts' package/configuration migration and Niri bindings,
 then validates both generated files with the actual Ghostty CLI in an isolated
-home. Check 25 probes all OpenCode entry points with inherited `xterm-ghostty`.
+home and checks the parsed home-directory policy. Check 25 probes all OpenCode
+entry points with inherited `xterm-ghostty`.
 
 Niri reads the repository through an out-of-store symlink, so the shortcut
 changes immediately, **before Ghostty is installed by the switch**. Keep an
@@ -50,4 +56,6 @@ Configuration references: [font](https://ghostty.org/docs/config/reference#font-
 [theme](https://ghostty.org/docs/config/reference#theme),
 [opacity](https://ghostty.org/docs/config/reference#background-opacity),
 [cell opacity](https://ghostty.org/docs/config/reference#background-opacity-cells),
+[working directory](https://ghostty.org/docs/config/reference#working-directory),
+[window directory inheritance](https://ghostty.org/docs/config/reference#window-inherit-working-directory),
 [app-id](https://ghostty.org/docs/config/reference#class).

@@ -114,7 +114,7 @@ For a laptop, add:
 Run on the target machine only — the kernel is self-built NATIVE and machine-specific:
 
 ```bash
-sudo nixos-rebuild boot --flake .#<host>
+sudo nixos-rebuild boot --flake '.#<host>'
 sudo reboot
 ```
 

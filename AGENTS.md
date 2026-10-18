@@ -98,7 +98,7 @@ Hardening targets **network attackers** and **secret leakage** only (ADR `docs/a
 **Note:** `modules/niri/niri/cfg/layout.kdl` is gitignored because it's synced between devices via syncthing and is machine-specific. Modify on the host you want to take effect.
 
 ### New Host Onboarding
-Bought a new computer? Install NixOS on it the usual way (LUKS + UEFI, user `hyjing`), then follow `docs/runbooks/onboarding.md`: preflight (`scripts/onboard-preflight.sh`) → clone → hostname → hardware config → tailscale login (captures the tailnet IP) → Syncthing device id → mesh entry in `modules/mesh/mesh.json` → host files. It deliberately stops before build, secrets and SecureBoot: build and boot yourself (`sudo nixos-rebuild boot --flake .#<host> && sudo reboot`), then set up per-host secrets per `docs/runbooks/security-rotation.md`. The mesh entry is local-only until you commit/push it; existing hosts pick it up on their next switch. The interactive wizards were deleted in favour of these runbooks (ADR `docs/adr/0015-onboarding-runbook.md`).
+Bought a new computer? Install NixOS on it the usual way (LUKS + UEFI, user `hyjing`), then follow `docs/runbooks/onboarding.md`: preflight (`scripts/onboard-preflight.sh`) → clone → hostname → hardware config → tailscale login (captures the tailnet IP) → Syncthing device id → mesh entry in `modules/mesh/mesh.json` → host files. It deliberately stops before build, secrets and SecureBoot: build and boot yourself (`sudo nixos-rebuild boot --flake '.#<host>' && sudo reboot`), then set up per-host secrets per `docs/runbooks/security-rotation.md`. The mesh entry is local-only until you commit/push it; existing hosts pick it up on their next switch. The interactive wizards were deleted in favour of these runbooks (ADR `docs/adr/0015-onboarding-runbook.md`).
 
 ### Machine-Specific Configurations
 **Framework (laptop):**
@@ -129,7 +129,7 @@ Steam runs with CachyOS's x86-64-v3-compiled Proton (`proton-cachyos_x86_64_v3`,
 `modules/nixvim/nixvim.nix` is the shared default editor; Helix remains available. Language tools come from project devShells, entered through Zsh's direnv + nix-direnv integration. When changing editor plugins, language mappings, project environment integration or verification, read `modules/nixvim/README.md` for the boundary and checks 22/23. Home Manager generates the Zsh hook with `programs.direnv.enableZshIntegration`; `modules/zsh/zshrc.zsh` holds the interactive setup. JetBrainsMono Nerd Font is shared and selected by Ghostty.
 
 ### Ghostty (both hosts)
-`modules/ghostty/ghostty.nix` owns the shared terminal configuration. For terminal settings, Niri integration or deployment, read `modules/ghostty/README.md` (check 28); the out-of-store Niri shortcut changes before a system switch installs the new executable.
+`modules/ghostty/ghostty.nix` owns the shared terminal configuration. New windows start at home; tabs and splits retain directory inheritance. For terminal settings, startup directories, Niri integration or deployment, read `modules/ghostty/README.md` (check 28); the out-of-store Niri shortcut changes before a system switch installs the new executable.
 
 ### Zsh (both hosts)
 `modules/zsh/zsh.nix` replaces Fish as the login and interactive shell. Home Manager manages completion, autosuggestions, syntax highlighting, the `zsh-completions` plugin, `zsh-abbr`, Starship and zoxide; `modules/zsh/zshrc.zsh` keeps the Fish-style prefix history search, keybindings, `opencode`/`oc` wrappers and the `update` function. Starship owns the prompt (`PROMPT`/`RPROMPT`), and zoxide adds `z`/`zi` while leaving `cd` unchanged; `fzf` is installed for the `zi` picker. Every former Fish abbreviation (`js`, `jl`, `jd`, `jn`, `jsq`, `jg`, `jgp`, `jgf`, `jund`, `bd`, `vpn`, `vpnd`) is declared in `zsh-abbr`, and direnv/nix-direnv hook into Zsh through Home Manager. `checks/29-zsh.nix` pins the shell, plugin stack, abbreviations and functions; check 25 probes the OpenCode wrappers. For the Fish → Zsh mapping and deployment notes, read `modules/zsh/README.md`.
@@ -150,7 +150,7 @@ Both machines share one kernel module (`modules/kernel/kernel.nix`) that rebuild
 ## Build Commands
 ```bash
 # Build and switch to a specific configuration
-nixos-rebuild switch --flake .#hostName  # e.g., framework or desktop
+nixos-rebuild switch --flake '.#hostName'  # e.g., framework or desktop
 
 # Security check seam (evaluates both hosts, no builds):
 nix flake check --no-build
@@ -161,11 +161,11 @@ nix flake update                   # updates all inputs
 
 ### Kernel deployment (self-built NATIVE kernels)```bash
 # Fast checks before a multi-hour build (on either machine):
-nix eval .#nixosConfigurations.<host>.config.boot.kernelPackages.kernel.passthru.cachyConfig.mArch   # must print "NATIVE"
+nix eval '.#nixosConfigurations.<host>.config.boot.kernelPackages.kernel.passthru.cachyConfig.mArch'   # must print "NATIVE"
 nix flake check --no-build         # evaluates both hosts + all security checks
 
 # Build + boot (run on the TARGET machine only — march=native is machine-specific):
-nixos-rebuild boot --flake .#framework && reboot
+nixos-rebuild boot --flake '.#framework' && reboot
 
 # Runtime verify after boot:
 xz -dc /proc/config.gz | grep CONFIG_X86_NATIVE_CPU   # must print CONFIG_X86_NATIVE_CPU=y

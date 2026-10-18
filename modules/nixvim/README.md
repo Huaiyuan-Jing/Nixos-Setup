@@ -126,8 +126,8 @@ Leader is Space.
 
 ```sh
 nix flake check --no-build
-nix build .#checks.x86_64-linux.23-nixvim-runtime --no-link -L
-nix build .#nixosConfigurations.framework.config.home-manager.users.hyjing.programs.nixvim.build.package --no-link
+nix build '.#checks.x86_64-linux.23-nixvim-runtime' --no-link -L
+nix build '.#nixosConfigurations.framework.config.home-manager.users.hyjing.programs.nixvim.build.package' --no-link
 ```
 
 Check 22 evaluates every host's editor/default/toolchain boundary. Check 23
@@ -138,7 +138,7 @@ and save/manual/`gq` formatting. It also tests actual insert-mode bracket/quote
 pairing, closing-delimiter skipping and paired deletion, and checks the file tree's resolved sources
 and missing-LSP action messages. Test tools are dependencies of the check only.
 
-Deploy on each target host with `sudo nixos-rebuild switch --flake .#<host>`.
+Deploy on each target host with `sudo nixos-rebuild switch --flake '.#<host>'`.
 This can rebuild the host-native kernel; schedule it on the target machine.
 After switching, reopen the login session for editor environment variables and
 restart Ghostty for its font setting.

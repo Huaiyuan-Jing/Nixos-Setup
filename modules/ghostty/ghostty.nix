@@ -2,6 +2,10 @@
   programs.ghostty = {
     enable = true;
     settings = {
+      # Fresh windows start at home; tabs and splits keep their own defaults.
+      # https://ghostty.org/docs/config/reference#window-inherit-working-directory
+      working-directory = "home";
+      window-inherit-working-directory = false;
       font-family = "JetBrainsMono Nerd Font";
       theme = "Everforest Dark Hard";
       background-opacity = 0.95;

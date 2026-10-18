@@ -30,7 +30,7 @@ Build on **desktop**, because its NATIVE kernel is CPU-specific:
 
 ```sh
 nix flake check --no-build
-sudo nixos-rebuild boot --flake .#desktop
+sudo nixos-rebuild boot --flake '.#desktop'
 sudo reboot
 ```
 
@@ -80,9 +80,9 @@ cached upstream package and preserves its OpenCL driver. No global
 fixes the Level Zero RPATH, and rerun this probe **after deploying**:
 
 ```sh
-nix shell .#nixosConfigurations.desktop.pkgs.python3 --command python3 -c \
+nix shell '.#nixosConfigurations.desktop.pkgs.python3' --command python3 -c \
   'import ctypes, sys; z = ctypes.CDLL(sys.argv[1]); r = z.zeInit(1); print("zeInit:", hex(r)); assert r == 0' \
-  "$(nix build --no-link --print-out-paths .#nixosConfigurations.desktop.pkgs.level-zero)/lib/libze_loader.so.1"
+  "$(nix build --no-link --print-out-paths '.#nixosConfigurations.desktop.pkgs.level-zero')/lib/libze_loader.so.1"
 ```
 
 The patched driver passed initialization and enumerated one GPU on desktop.
@@ -181,7 +181,7 @@ driver/runtime dependencies, headless render access, and absence of global
 GPU overrides. Run it in isolation with:
 
 ```sh
-nix build --no-link .#checks.x86_64-linux.24-desktop-gpu
+nix build --no-link '.#checks.x86_64-linux.24-desktop-gpu'
 ```
 
 Physical OCuLink enumeration, display routing and application acceleration

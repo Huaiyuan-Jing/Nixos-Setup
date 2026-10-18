@@ -95,7 +95,7 @@ Then lock down the Syncthing GUI on each Host: open `http://127.0.0.1:8384` → 
 Build each Host on itself — NATIVE kernels are machine-specific and slow (Framework ~1–3 h):
 
 ```bash
-sudo nixos-rebuild boot --flake .#<host> && sudo reboot
+sudo nixos-rebuild boot --flake '.#<host>' && sudo reboot
 ```
 
 Before switching, make sure `~/.ssh/authorized_keys` holds every Host's public key (sshd is pubkey-only).
