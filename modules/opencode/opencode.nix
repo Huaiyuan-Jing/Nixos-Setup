@@ -12,7 +12,9 @@
 # Skills: ~/.config/opencode/skills is single-sourced too — `agent-skills`
 # comes from the pinned agent-skills flake input (github:addyosmani/agent-skills,
 # symlinked as the whole repo so skills resolve their shared references/ and
-# agents/ material), `uiux` comes from the pinned uiux-skills input
+# agents/ material), `matt` comes from the pinned matt-skills input
+# (github:mattpocock/skills, also symlinked as the whole repo),
+# `uiux` comes from the pinned uiux-skills input
 # (github:nextlevelbuilder/ui-ux-pro-max-skill, its .claude/skills subtree),
 # `archify` comes from the pinned archify-skills input (github:tt-a1i/archify,
 # its archify/ subdir; its CLI runs on Node.js, installed in
@@ -46,6 +48,7 @@
   xdg.configFile."opencode/token-economy.md".source = ./token-economy.md;
 
   xdg.configFile."opencode/skills/agent-skills".source = inputs.agent-skills;
+  xdg.configFile."opencode/skills/matt".source = inputs.matt-skills;
   xdg.configFile."opencode/skills/uiux".source = "${inputs.uiux-skills}/.claude/skills";
   xdg.configFile."opencode/skills/archify".source = "${inputs.archify-skills}/archify";
 }

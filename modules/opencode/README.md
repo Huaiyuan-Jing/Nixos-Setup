@@ -31,7 +31,7 @@ The manually hosted OpenCode 2 server uses TCP 4096 on both hosts. The firewall 
 
 `opencode.nix` generates `~/.config/opencode/opencode.jsonc` and the short `token-economy.md` instruction file. The schema-only baseline from ADR 0008 was extended on 2026-09-10 with native output previews and workflow instructions. Model, provider, reasoning effort, agent steps, tools and compaction settings remain at their native/runtime defaults.
 
-`~/.config/opencode/skills` is single-sourced from the pinned flake inputs: `skills/agent-skills` ([`github:addyosmani/agent-skills`](https://github.com/addyosmani/agent-skills), symlinked as the whole repo so skills resolve their shared `references/` and `agents/` material), `skills/uiux` (`github:nextlevelbuilder/ui-ux-pro-max-skill`, its `.claude/skills` subtree), and `skills/archify` (`github:tt-a1i/archify`, its `archify/` subdir). Bump the pinned revs in `flake.nix` and re-lock to update. Archify's CLI runs with `node bin/archify.mjs` (Node.js >= 18, provided by `modules/home/common.nix`); the skill package itself is dependency-free. `node_modules/` and `package*.json` stay per-host (opencode's own build artifacts, gitignored by opencode itself) — do not sync them.
+`~/.config/opencode/skills` is single-sourced from the pinned flake inputs: `skills/agent-skills` ([`github:addyosmani/agent-skills`](https://github.com/addyosmani/agent-skills), symlinked as the whole repo so skills resolve their shared `references/` and `agents/` material), `skills/matt` ([`github:mattpocock/skills`](https://github.com/mattpocock/skills), also the whole repo), `skills/uiux` (`github:nextlevelbuilder/ui-ux-pro-max-skill`, its `.claude/skills` subtree), and `skills/archify` (`github:tt-a1i/archify`, its `archify/` subdir). Matt's pack was restored alongside Addy's on 2026-10-17 at its previous pin (`5b15a47f`); the existing repo workflow rules remain unchanged. Bump the pinned revs in `flake.nix` and re-lock to update. Archify's CLI runs with `node bin/archify.mjs` (Node.js >= 18, provided by `modules/home/common.nix`); the skill package itself is dependency-free. `node_modules/` and `package*.json` stay per-host (opencode's own build artifacts, gitignored by opencode itself) — do not sync them. `checks/27-opencode-skills.nix` verifies all four source links on both hosts.
 
 ## Auth & models
 
@@ -63,6 +63,8 @@ nix flake check --no-build
 nix build .#checks.x86_64-linux.17-opencode-token-economy --no-link -L
 # OpenCode 2: both hosts' package selection and isolated CLI startup:
 nix build .#checks.x86_64-linux.25-opencode2 --no-link -L
+# All four skill packs are installed from the pinned sources on both hosts:
+nix build .#checks.x86_64-linux.27-opencode-skills --no-link -L
 # After switching, confirm the installed OpenCode 2 version:
 opencode2 --version
 # Inspect the merged config; projects can override global instructions/limits:

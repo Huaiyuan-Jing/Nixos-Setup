@@ -1,6 +1,6 @@
 # Remove the LiteLLM proxy; opencode returns to a single default agent
 
-**Status**: accepted (2026-09-08); supersedes ADR 0007. Superseded in part (2026-10-14): the `matt-skills` flake input was replaced by `agent-skills` (`github:addyosmani/agent-skills`); the `uiux-skills`/`archify-skills` inputs are unchanged.
+**Status**: accepted (2026-09-08); supersedes ADR 0007. Superseded in part (2026-10-14): the `matt-skills` flake input was replaced by `agent-skills` (`github:addyosmani/agent-skills`). Updated (2026-10-17): `matt-skills` was restored at its previous pin alongside `agent-skills`; the `uiux-skills`/`archify-skills` inputs are unchanged.
 
 **Context**: The per-host LiteLLM proxy in front of opencode, plus the custom opencode agent zoo (build/planner/coder/reviewer/explore/... pinned to the `litellm/{reasoning,coding,quick}` aliases, the DeepSeek/Gemini fallback chains, and the ChatGPT/Codex OAuth work — patched package, transient login helper, per-host token dir) proved heavier than wanted. The user decided the machine should stop running a local routing proxy, and opencode should run as a single default agent that authenticates natively per host. Models and credentials become opencode's own runtime state again, exactly as upstream intends.
 

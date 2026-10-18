@@ -45,6 +45,12 @@
       url = "github:addyosmani/agent-skills/aeac41d4d005999432bb7312f7ff06383a91d59d";
       flake = false;
     };
+    # Restore Matt Pocock's skills alongside agent-skills at the previous pin.
+    # The whole repo is symlinked into ~/.config/opencode/skills/matt.
+    matt-skills = {
+      url = "github:mattpocock/skills/5b15a47f2d7150f545fbcacbfe381787fc0230dc";
+      flake = false;
+    };
     # ui-ux-pro-max skill family (nextlevelbuilder). Synced declaratively into
     # ~/.config/opencode/skills/uiux from the repo's .claude/skills subdir.
     # Pinned to a rev; bump here to update, then re-lock.
