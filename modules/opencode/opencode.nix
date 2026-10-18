@@ -28,7 +28,7 @@
 }: {
   # The only OpenCode CLI. Upstream names the v2 executable `opencode2`; the
   # nixpkgs `opencode` was removed, and `modules/fish/fish/config.fish` binds
-  # `opencode`/`oc` to this binary (forcing TERM=xterm-256color for Kitty).
+  # `opencode`/`oc` to this binary (TERM=xterm-256color for TUI compatibility).
   home.packages = [inputs.llm-agents.packages.${pkgs.stdenv.hostPlatform.system}.opencode2];
 
   # Normal startup retains locally installed plugins such as plugins/rtk.ts.

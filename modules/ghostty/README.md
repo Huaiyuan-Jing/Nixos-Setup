@@ -1,0 +1,46 @@
+# Ghostty
+
+Both hosts share `ghostty.nix` through `modules/home/common.nix`. Home Manager
+installs Ghostty from locked nixpkgs and generates `~/.config/ghostty/config`.
+The existing source-managed Fish configuration stays in place; Ghostty's native
+shell integration handles Fish without another Home Manager Fish config tree.
+
+The font remains JetBrainsMono Nerd Font and background opacity remains 0.85.
+Niri's `Mod+Return` launches Ghostty, with the existing 80%-width window rule
+matching its default Wayland app-id, `com.mitchellh.ghostty`.
+
+Background blur is deliberately omitted: [Ghostty's blur support](https://ghostty.org/docs/config/reference#background-blur)
+depends on the compositor (macOS and selected Linux desktops such as KDE), and
+does not provide the old blur intensity under this Niri setup. There is no
+separate dynamic-opacity enable switch to migrate; change `background-opacity`
+in the module and apply the configuration. Editor backgrounds remain unchanged.
+The OpenCode Fish wrappers still set `TERM=xterm-256color` for TUI compatibility;
+Ghostty itself keeps its native TERM.
+
+## Verify and apply
+
+```sh
+nix flake check --no-build
+nix build .#checks.x86_64-linux.28-ghostty .#checks.x86_64-linux.25-opencode2 --no-link -L
+# Run only on each TARGET host (the native kernel can rebuild):
+sudo nixos-rebuild switch --flake .#"$(hostname)"
+```
+
+Check 28 evaluates both hosts' package/configuration migration and Niri bindings,
+then validates both generated files with the actual Ghostty CLI in an isolated
+home. Check 25 probes all OpenCode entry points with inherited `xterm-ghostty`.
+
+Niri reads the repository through an out-of-store symlink, so the shortcut
+changes immediately, **before Ghostty is installed by the switch**. Keep an
+existing terminal open until the switch succeeds. The switch removes the old
+managed terminal package/config link; unmanaged files and old generations are
+not deleted.
+
+After switching, open a new terminal with `Mod+Return` and verify its font,
+transparency and width on each host. If desktop activation fails after the first
+install, log out and back in to refresh D-Bus/systemd discovery. See the
+[upstream integration notes](https://ghostty.org/docs/linux/systemd).
+
+Configuration references: [font](https://ghostty.org/docs/config/reference#font-family),
+[opacity](https://ghostty.org/docs/config/reference#background-opacity),
+[app-id](https://ghostty.org/docs/config/reference#class).

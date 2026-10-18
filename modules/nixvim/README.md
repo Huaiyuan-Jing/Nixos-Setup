@@ -87,7 +87,7 @@ disable the corresponding capability; there are no repeated startup errors.
 ## Editing behavior
 
 - Catppuccin Mocha, opaque editor backgrounds. All hosts install JetBrainsMono
-  Nerd Font and Kitty selects it. Kitty's existing terminal opacity is separate.
+  Nerd Font and Ghostty selects it. Ghostty's terminal opacity is separate.
 - Eight-space, space-based fallback indentation, including after builtin
   filetype plugins. Neovim's builtin EditorConfig and project formatter settings
   take precedence. Formatting can therefore produce a different indentation.
@@ -140,4 +140,4 @@ and missing-LSP action messages. Test tools are dependencies of the check only.
 Deploy on each target host with `sudo nixos-rebuild switch --flake .#<host>`.
 This can rebuild the host-native kernel; schedule it on the target machine.
 After switching, reopen the login session for editor environment variables and
-restart Kitty for its font setting.
+restart Ghostty for its font setting.

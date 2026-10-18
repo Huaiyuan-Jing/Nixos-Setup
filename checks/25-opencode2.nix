@@ -51,13 +51,13 @@ in
       test "$version" = ${lib.escapeShellArg "opencode v${opencode2.version}"}
 
       # Behavioural probe: every fish entry point must run opencode2 with TERM
-      # overridden, even when the inherited TERM is Kitty's xterm-kitty.
+      # overridden, even when the inherited TERM is Ghostty's xterm-ghostty.
       fakebin="$TMPDIR/fakebin"
       mkdir -p "$fakebin"
       install -m 0755 ${fakeOpencode2} "$fakebin/opencode2"
       export PATH="$fakebin:$PATH"
       for name in opencode oc opencode2; do
-        result="$(TERM=xterm-kitty ${pkgs.fish}/bin/fish -c "source ${../modules/fish/fish/config.fish}; $name hello world")"
+        result="$(TERM=xterm-ghostty ${pkgs.fish}/bin/fish -c "source ${../modules/fish/fish/config.fish}; $name hello world")"
         printf '%s -> %s\n' "$name" "$result"
         printf '%s\n' "$result" | ${pkgs.gnugrep}/bin/grep -qx 'TERM=xterm-256color'
         printf '%s\n' "$result" | ${pkgs.gnugrep}/bin/grep -qx 'ARGS=hello world'

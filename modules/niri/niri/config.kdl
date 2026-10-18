@@ -31,8 +31,8 @@ binds {
 // }
 
 window-rule {
-    match app-id="kitty"
-  	default-column-width { proportion 0.8; }
+    match app-id="^com\\.mitchellh\\.ghostty$"
+    default-column-width { proportion 0.8; }
 }
 window-rule {
   match app-id="dev.noctalia.Noctalia"

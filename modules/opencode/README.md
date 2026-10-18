@@ -21,7 +21,7 @@ Home Manager installs a single CLI on every host:
   end
   ```
 
-  `TERM=xterm-256color` works around Kitty's `TERM=xterm-kitty` tripping the TUI; `env` execs the binary directly, so the `opencode2` wrapper does not recurse.
+  `TERM=xterm-256color` remains a TUI compatibility override, including when launched from Ghostty's native `TERM=xterm-ghostty`; `env` execs the binary directly, so the `opencode2` wrapper does not recurse.
 
 Update OpenCode 2 with `nix flake update llm-agents`, then run the checks below and switch each target host. Start it with `opencode` or `opencode2`; use `opencode2 --help` for its CLI. The config, plugin and token-economy guidance below describes the shared `~/.config/opencode` setup; check 25 covers the package selection, the absence of the nixpkgs `opencode`, the fish wrappers and isolated CLI startup.
 

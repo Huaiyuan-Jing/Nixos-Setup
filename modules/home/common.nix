@@ -8,7 +8,7 @@
     ../niri/niri.nix
     ../fish/fish.nix
     ../fastfetch/fastfetch.nix
-    ../kitty/kitty.nix
+    ../ghostty/ghostty.nix
     ../helix/helix.nix
     ../nixvim/nixvim.nix
     ../swayidle/swayidle.nix
