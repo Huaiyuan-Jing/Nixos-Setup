@@ -46,18 +46,18 @@
     btrfs-assistant
   ];
 
-  home.sessionVariables.BROWSER = "librewolf";
+  home.sessionVariables.BROWSER = "helium";
 
   xdg.configFile."mimeapps.list".text = ''
     [Default Applications]
-    x-scheme-handler/http=librewolf.desktop
-    x-scheme-handler/https=librewolf.desktop
-    text/html=librewolf.desktop
-    application/xhtml+xml=librewolf.desktop
-    application/pdf=librewolf.desktop
+    x-scheme-handler/http=helium.desktop
+    x-scheme-handler/https=helium.desktop
+    text/html=helium.desktop
+    application/xhtml+xml=helium.desktop
+    application/pdf=helium.desktop
 
     [Added Associations]
-    application/pdf=librewolf.desktop;
+    application/pdf=helium.desktop;
   '';
   xdg.configFile."mimeapps.list".force = true;
 
