@@ -111,7 +111,8 @@ For a laptop, add:
 
 ## 9 · Build and boot
 
-Run on the target machine only — the kernel is self-built NATIVE and machine-specific:
+Run on the target host. The shared kernel comes from Chaotic's binary cache;
+verify cache access as described in `modules/kernel/README.md` before building:
 
 ```bash
 sudo nixos-rebuild boot --flake '.#<host>'

@@ -10,8 +10,8 @@
     editor = hm.programs.nixvim or {enable = false;};
   in
     lib.assertMsg editor.enable "${name}: shared Nixvim must be enabled"
-    && lib.assertMsg (editor.defaultEditor && !hm.programs.helix.defaultEditor)
-    "${name}: Nixvim must be the sole default editor alongside Helix"
+    && lib.assertMsg editor.defaultEditor
+    "${name}: Nixvim must be the default editor"
     && lib.assertMsg (!editor.viAlias && !editor.vimAlias)
     "${name}: Nixvim must not take over vi/vim"
     && lib.assertMsg (hm.programs.direnv.enable && hm.programs.direnv.nix-direnv.enable)

@@ -1,8 +1,8 @@
 # Shared Nixvim
 
 All hosts import `nixvim.nix` through the common Home Manager configuration.
-Nixvim is the default editor (`EDITOR` and `VISUAL`); Helix remains available as
-`hx`. Launch with `nvim`; `vi` and `vim` are not aliases.
+Nixvim is the default editor (`EDITOR` and `VISUAL`). Launch with `nvim`;
+`vi` and `vim` are not aliases.
 
 ## Provenance and maintenance
 
@@ -25,9 +25,8 @@ generic search/clipboard utilities. Language servers and formatters are **bare
 commands from the inherited project PATH**, not packages in the editor wrapper.
 No tool or parser is automatically downloaded at runtime.
 
-Shared `nixd` and `alejandra` packages were removed. Helix's existing Nix support
-also requires those commands in the project environment. Other shared runtimes
-with independent consumers, such as Node.js for Archify, remain installed.
+Supply `nixd` and `alejandra` in the project environment. Shared runtimes with
+independent consumers, such as Node.js for Archify, remain installed.
 
 The editor keeps lightweight language mappings in `languages.nix`:
 
@@ -139,6 +138,20 @@ pairing, closing-delimiter skipping and paired deletion, and checks the file tre
 and missing-LSP action messages. Test tools are dependencies of the check only.
 
 Deploy on each target host with `sudo nixos-rebuild switch --flake '.#<host>'`.
-This can rebuild the host-native kernel; schedule it on the target machine.
 After switching, reopen the login session for editor environment variables and
 restart Ghostty for its font setting.
+
+Helix and its custom Flex parser have been removed. Check 15 verifies that
+neither host installs the editor or deploys its configuration/runtime files.
+After switching each host, remove any remaining Helix-only runtime state:
+
+```sh
+rm -rf -- "${XDG_CONFIG_HOME:-$HOME/.config}/helix" \
+  "${XDG_CACHE_HOME:-$HOME/.cache}/helix" \
+  "${XDG_DATA_HOME:-$HOME/.local/share}/helix" \
+  "${XDG_STATE_HOME:-$HOME/.local/state}/helix"
+command -v hx # should find nothing outside an explicitly entered devShell
+```
+
+Old NixOS/Home Manager generations can retain the package in the Nix store for
+rollback; normal generation cleanup and garbage collection reclaim it later.

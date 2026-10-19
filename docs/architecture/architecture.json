@@ -25,7 +25,7 @@
       "id": "framework",
       "type": "backend",
       "label": "Framework",
-      "sublabel": "NixOS · 自编译 NATIVE 内核",
+      "sublabel": "NixOS · 预编译 CachyOS 内核",
       "pos": [
         80,
         300
@@ -154,7 +154,7 @@
       "dot": "violet",
       "title": "配置与内核",
       "items": [
-        "每台主机本地构建 NATIVE cachyos-lto 内核",
+        "两台主机共用 Chaotic 缓存的 cachyos-lto 内核",
         "checks/ 安全断言由 flake 自动注册",
         "密钥不入库：pass 凭据库 + PGP 身份密钥"
       ]

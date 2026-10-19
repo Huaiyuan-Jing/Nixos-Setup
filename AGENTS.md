@@ -34,8 +34,7 @@ Nixos-Setup/
 │   ├── system/common.nix        # Core OS settings (locale, users, services)
 │   ├── system/apps.nix          # System-wide app installations
 │   ├── system/security/exposure.nix # Threat-model surface: firewall allowlist + sysctl baseline, declared once
-│   ├── kernel/kernel.nix        # Kernel policy: self-built NATIVE cachyos-lto (both hosts)
-│   ├── kernel/structured-config.nix # Minimal structured config (MODULES/RUST), see kernel.nix
+│   ├── kernel/kernel.nix        # Shared cached generic x86-64 cachyos-lto kernel
 │   ├── ssh/ssh.nix              # sshd: pubkey-only, tailnet-only
 │   ├── vpn/school.nix           # School VPN: NM openconnect plugin + openconnect (profile is runtime state, ADR 0006)
 │   ├── mesh/mesh.json           # Mesh declaration: per-host tailnet IPs + Syncthing ids + external devices + service ports
@@ -47,14 +46,12 @@ Nixos-Setup/
 │       ├── niri/niri.nix        # Window manager (KDL configs)
 │       ├── gpg/gpg.nix          # GPG key management
 │       ├── syncthing/pairing.nix # Pairing: folders/GUI/ports behind one peer option
-│       ├── helix/helix.nix      # Helix editor config
 │       ├── nixvim/nixvim.nix    # Shared default editor; tools inherited from project devShells
 │       ├── swayidle/swayidle.nix # Lock/display idle timeouts
 │       ├── easyeffects/easyeffects.nix # PipeWire audio effects daemon (both hosts)
 │       ├── docker/docker.nix    # Rootless Docker daemon (no rootful socket/group)
 │   ├── opencode/opencode.nix # Native token economy + skills symlinks; single default agent, per-host native auth (ADR 0008)
 │   └── ...                  # Other service modules
-├── pkgs/helix-flex-grammar.nix  # Flex grammar for Helix (flake output; not in nixpkgs)
 └── .gitignore                   # Excludes sensitive files (*.password.txt, *private.asc, layout.kdl) and local scratch state (.scratch/)
 ```
 
@@ -126,7 +123,7 @@ Steam runs with CachyOS's x86-64-v3-compiled Proton (`proton-cachyos_x86_64_v3`,
 `modules/home/common.nix` sets Helium as `BROWSER` and the default handler for HTTP/HTTPS, HTML/XHTML and PDF. An explicit PDF added association compensates for the package's desktop entry not advertising PDF support. Niri's `Mod+B` launches Helium; LibreWolf and the other browsers remain installed. `checks/26-default-browser.nix` verifies both hosts' package, environment and MIME associations.
 
 ### Nixvim (all hosts)
-`modules/nixvim/nixvim.nix` is the shared default editor; Helix remains available. Language tools come from project devShells, entered through Zsh's direnv + nix-direnv integration. When changing editor plugins, language mappings, project environment integration or verification, read `modules/nixvim/README.md` for the boundary and checks 22/23. Home Manager generates the Zsh hook with `programs.direnv.enableZshIntegration`; `modules/zsh/zshrc.zsh` holds the interactive setup. JetBrainsMono Nerd Font is shared and selected by Ghostty.
+`modules/nixvim/nixvim.nix` is the shared default editor. Language tools come from project devShells, entered through Zsh's direnv + nix-direnv integration. When changing editor plugins, language mappings, project environment integration or verification, read `modules/nixvim/README.md` for the boundary and checks 22/23. Home Manager generates the Zsh hook with `programs.direnv.enableZshIntegration`; `modules/zsh/zshrc.zsh` holds the interactive setup. JetBrainsMono Nerd Font is shared and selected by Ghostty.
 
 ### Ghostty (both hosts)
 `modules/ghostty/ghostty.nix` owns the shared terminal configuration. New windows start at home; tabs and splits retain directory inheritance. For terminal settings, startup directories, Niri integration or deployment, read `modules/ghostty/README.md` (check 28); the out-of-store Niri shortcut changes before a system switch installs the new executable.
@@ -143,7 +140,7 @@ OpenCode runs with native per-host auth/model selection and one default agent (A
 When changing OpenCode packages, configuration, skills, auth or token economy, read `modules/opencode/README.md` for the source-of-truth paths, deployment steps and runtime caveats. Tokens stay in OpenCode's native auth state, never in the repo or pass.
 
 ### Kernel Policy
-Both machines share one kernel module (`modules/kernel/kernel.nix`) that rebuilds `linuxPackages_cachyos-lto` through chaotic-nyx's `cachyOverride` with `_processor_opt = "NATIVE"` (`-march=native`): each host compiles its own kernel locally, tuned for its own CPU (Zen 5 + AVX-512 on desktop; the Framework laptop uses its own CPU). ThinLTO, `-O3`, BORE + sched_ext are kept; CPU mitigations untouched; `DEBUG_INFO_BTF` stays on for scx/BPF. See `CONTEXT.md` and `docs/adr/0001-kernel-optimization-policy.md`.
+Both hosts use the unmodified `inputs.chaotic.legacyPackages.x86_64-linux.linuxPackages_cachyos-lto` from `modules/kernel/kernel.nix`. Its generic x86-64 target supports both Intel Framework and AMD desktop, and keeping Chaotic's own package set preserves binary-cache identity. `flake.lock` selects the version; check 30 verifies the upstream derivation, generic target, Framework's minimum kernel version and cache enablement. For cache verification and deployment, read `modules/kernel/README.md`. ADR `docs/adr/0017-cached-cachyos-kernel.md` supersedes the old per-host compilation policy.
 
 ---
 
@@ -159,16 +156,16 @@ nix flake check --no-build
 nix flake update                   # updates all inputs
 ```
 
-### Kernel deployment (self-built NATIVE kernels)```bash
-# Fast checks before a multi-hour build (on either machine):
-nix eval '.#nixosConfigurations.<host>.config.boot.kernelPackages.kernel.passthru.cachyConfig.mArch'   # must print "NATIVE"
+### Kernel deployment (cached kernels)
+```bash
 nix flake check --no-build         # evaluates both hosts + all security checks
 
-# Build + boot (run on the TARGET machine only — march=native is machine-specific):
-nixos-rebuild boot --flake '.#framework' && reboot
+# Verify all kernel outputs are available without compiling locally or remotely:
+nix build '.#nixosConfigurations.framework.config.boot.kernelPackages.kernel^*' --no-link --max-jobs 0 --builders ''
 
-# Runtime verify after boot:
-xz -dc /proc/config.gz | grep CONFIG_X86_NATIVE_CPU   # must print CONFIG_X86_NATIVE_CPU=y
+# Apply on each target host; reboot to load the new kernel:
+sudo nixos-rebuild switch --flake ".#$(hostname)"
+sudo reboot
 ```
 
 ## Important Variables & Paths
@@ -198,7 +195,7 @@ xz -dc /proc/config.gz | grep CONFIG_X86_NATIVE_CPU   # must print CONFIG_X86_NA
 3. **Niri layout is device-specific** (`layout.kdl` gitignored): sync happens but the file doesn't — this is by design since layouts differ between screens
 4. **No host serves models locally**: ollama was removed (ADR `docs/adr/0014-remove-local-ollama.md`) after the Bonsai/llama-prism server (ADR `docs/adr/0011-remove-local-model-serving.md`); model access goes through opencode's native providers, and the desktop's GPU is free for other work
 5. **Honkai Star Rail launcher** is available in flake output but not enabled by default — opt-in in `home.nix`
-6. **Kernels are self-built (NATIVE)**: uncached, machine-specific binaries — each host must compile its own config, never build the desktop config on the Framework laptop (see Kernel Policy above)
+6. **Kernel cache identity matters**: use Chaotic's unmodified generic package; CPU/config overrides lose cache coverage. After lock updates, verify substitution before rebuilding (see `modules/kernel/README.md`).
 7. **mDNS/avahi (UDP 5353) is still open**: enabled by an upstream module (GNOME/CUPS stack), deliberately left in place; the firewall check pins the current allowlist so any future auto-opened port trips CI
 8. **jj is the VCS**: commit with `jj commit`, then `jj bookmark move master --to @-`; plain git commits desync the working copy
 9. **School VPN connection profile is runtime state**: created by `scripts/vpn-up.sh` on first run, not declared via ensureProfiles — NetworkManager forks any edited declarative profile and duplicates it on the next boot (ADR `docs/adr/0006-school-vpn-access.md`). Re-creating it from scratch is just `nmcli connection delete uiuc-vpn` + re-run `vpn-up.sh`.

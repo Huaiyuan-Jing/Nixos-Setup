@@ -89,7 +89,7 @@ Enter is still required to execute, and sudo authentication is unchanged.
 nix flake check --no-build
 nix build '.#checks.x86_64-linux.29-zsh' --no-link -L
 nix build '.#checks.x86_64-linux.25-opencode2' --no-link -L
-# Run only on each TARGET host (the native kernel can rebuild):
+# Apply on each target host:
 sudo nixos-rebuild switch --flake ".#$(hostname)"
 ```
 

@@ -25,7 +25,7 @@ The single declaration of per-host identity facts — tailnet IP and Syncthing d
 _Avoid_: topology file, topology.json
 
 **Kernel optimization policy**:
-The rule that every machine runs a kernel compiled for the highest instruction-set level its own CPU supports, while keeping security mitigations enabled.
+The rule that every host shares a cached kernel compatible with all hosts' CPUs, while keeping security mitigations enabled.
 _Avoid_: optimized kernel, max kernel
 
 **Userspace optimization**:
@@ -36,16 +36,8 @@ _Avoid_: optimized packages, userspace march
 The CPU generation a kernel binary is compiled for — from generic, to a specific CPU family, to the exact build machine.
 _Avoid_: optimization level, CPU target
 
-**cachyOverride**:
-The upstream package hook used to rebuild the cachyos kernel with different build settings.
-_Avoid_: kernel override
-
-**Self-built kernel**:
-A kernel compiled on the machine that runs it; each machine gets binaries tuned for its own CPU.
-_Avoid_: custom kernel, local kernel
-
 **Cached kernel**:
-A kernel fetched from a shared binary cache; tuning is generic and capped at the newest cached variant.
+A kernel fetched from a shared binary cache instead of compiled locally; this setup uses a generic CPU target shared by all hosts.
 _Avoid_: prebuilt kernel
 
 **Threat model**:

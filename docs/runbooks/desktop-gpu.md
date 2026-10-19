@@ -26,7 +26,7 @@ model weights and the inference application are selected separately.
 
 ## Deploy and verify Intel
 
-Build on **desktop**, because its NATIVE kernel is CPU-specific:
+Apply on **desktop**; the shared cached kernel includes both `xe` and `amdgpu`:
 
 ```sh
 nix flake check --no-build

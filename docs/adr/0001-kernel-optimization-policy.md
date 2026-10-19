@@ -1,8 +1,10 @@
 ---
-status: accepted
+status: superseded by ADR-0017
 ---
 
 # Kernel optimization policy: self-built NATIVE cachyos-lto kernels on all devices
+
+Superseded on 2026-10-18 by [ADR 0017](0017-cached-cachyos-kernel.md): both hosts now use the shared cached generic kernel. The body below records the historical decision.
 
 Both machines run the same cachyos-lto kernel, rebuilt locally through chaotic-nyx's `cachyOverride` with `_processor_opt = "NATIVE"` (`-march=native`), so each machine gets the maximum ISA tuning its own CPU supports (Zen 5 + AVX-512 on the desktop, Alder Lake on the ThinkPad). We made this change because nyx caches no cachyos variant above znver4 — and the plain cached variant turns out to be compiled at the x86-64 baseline, since nyx's prepare step applies no march edit when the processor-opt is empty. We accepted losing the kernel binary cache: every kernel version bump means a local recompile on each machine (desktop ~30 min, ThinkPad ~1–3 h), because per-CPU tuning was the point.
 

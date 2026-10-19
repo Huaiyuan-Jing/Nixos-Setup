@@ -9,7 +9,6 @@
     ../zsh/zsh.nix
     ../fastfetch/fastfetch.nix
     ../ghostty/ghostty.nix
-    ../helix/helix.nix
     ../nixvim/nixvim.nix
     ../swayidle/swayidle.nix
     ../easyeffects/easyeffects.nix
