@@ -111,7 +111,7 @@ For a laptop, add:
 
 ## 9 · Build and boot
 
-Run on the target host. The shared kernel comes from Chaotic's binary cache;
+Run on the target host. The selected kernel comes from Chaotic's binary cache;
 verify cache access as described in `modules/kernel/README.md` before building:
 
 ```bash

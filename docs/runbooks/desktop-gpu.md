@@ -7,7 +7,7 @@
 | Now | Intel Arc Pro B70 | Intel Arc Pro B70 |
 | After the OCuLink adapter arrives | RX 9060 XT in the second PCIe slot via OCuLink | Intel Arc Pro B70 |
 
-The Ryzen 9900X also has an AMD integrated GPU. Identify each GPU by PCI
+The Ryzen 7 7800X3D also has an AMD integrated GPU. Identify each GPU by PCI
 address/device ID, rather than assuming `card0`, `renderD128`, or `DRI_PRIME=1`
 always means the same card.
 
@@ -26,7 +26,7 @@ model weights and the inference application are selected separately.
 
 ## Deploy and verify Intel
 
-Apply on **desktop**; the shared cached kernel includes both `xe` and `amdgpu`:
+Apply on **desktop**; its cached Zen 4 kernel includes both `xe` and `amdgpu`:
 
 ```sh
 nix flake check --no-build

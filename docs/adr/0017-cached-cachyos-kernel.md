@@ -1,8 +1,12 @@
 ---
-status: accepted
+status: superseded by ADR-0018
 ---
 
 # Shared cached CachyOS kernel replaces per-host compilation
+
+Superseded on 2026-10-19 by [ADR 0018](0018-desktop-cached-znver4-kernel.md):
+desktop uses the cached Zen 4 variant; other hosts retain the generic default.
+The body below records the original shared-package decision.
 
 On 2026-10-18 the user chose to stop compiling kernels on both hosts. This
 supersedes [ADR 0001](0001-kernel-optimization-policy.md):

@@ -25,7 +25,7 @@ The single declaration of per-host identity facts — tailnet IP and Syncthing d
 _Avoid_: topology file, topology.json
 
 **Kernel optimization policy**:
-The rule that every host shares a cached kernel compatible with all hosts' CPUs, while keeping security mitigations enabled.
+The rule that every host uses a cached kernel compatible with its CPU, with a generic default and explicitly selected CPU-family variants, while keeping security mitigations enabled.
 _Avoid_: optimized kernel, max kernel
 
 **Userspace optimization**:
@@ -37,7 +37,7 @@ The CPU generation a kernel binary is compiled for — from generic, to a specif
 _Avoid_: optimization level, CPU target
 
 **Cached kernel**:
-A kernel fetched from a shared binary cache instead of compiled locally; this setup uses a generic CPU target shared by all hosts.
+A kernel fetched from a shared binary cache instead of compiled locally; its march target may be generic or specific to a host's CPU family.
 _Avoid_: prebuilt kernel
 
 **Threat model**:

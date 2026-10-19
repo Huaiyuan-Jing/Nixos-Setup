@@ -32,6 +32,9 @@ in {
     ../../modules/syncthing/pairing.nix
   ];
 
+  # Ryzen 7 7800X3D: use Chaotic's published Zen 4 build without local overrides.
+  boot.kernelPackages = inputs.chaotic.legacyPackages.${pkgs.stdenv.hostPlatform.system}.linuxPackages_cachyos-lto-znver4;
+
   # Intel B70 drives the desktop today; the future OCuLink RX 9060 XT will
   # take over display/games while Intel stays available for compute.
   # Load both KMS drivers without depending on PCI/card enumeration order.

@@ -34,7 +34,7 @@ Nixos-Setup/
 │   ├── system/common.nix        # Core OS settings (locale, users, services)
 │   ├── system/apps.nix          # System-wide app installations
 │   ├── system/security/exposure.nix # Threat-model surface: firewall allowlist + sysctl baseline, declared once
-│   ├── kernel/kernel.nix        # Shared cached generic x86-64 cachyos-lto kernel
+│   ├── kernel/kernel.nix        # Cached generic cachyos-lto default; desktop selects znver4
 │   ├── ssh/ssh.nix              # sshd: pubkey-only, tailnet-only
 │   ├── vpn/school.nix           # School VPN: NM openconnect plugin + openconnect (profile is runtime state, ADR 0006)
 │   ├── mesh/mesh.json           # Mesh declaration: per-host tailnet IPs + Syncthing ids + external devices + service ports
@@ -98,13 +98,13 @@ Hardening targets **network attackers** and **secret leakage** only (ADR `docs/a
 Bought a new computer? Install NixOS on it the usual way (LUKS + UEFI, user `hyjing`), then follow `docs/runbooks/onboarding.md`: preflight (`scripts/onboard-preflight.sh`) → clone → hostname → hardware config → tailscale login (captures the tailnet IP) → Syncthing device id → mesh entry in `modules/mesh/mesh.json` → host files. It deliberately stops before build, secrets and SecureBoot: build and boot yourself (`sudo nixos-rebuild boot --flake '.#<host>' && sudo reboot`), then set up per-host secrets per `docs/runbooks/security-rotation.md`. The mesh entry is local-only until you commit/push it; existing hosts pick it up on their next switch. The interactive wizards were deleted in favour of these runbooks (ADR `docs/adr/0015-onboarding-runbook.md`).
 
 ### Machine-Specific Configurations
-**Framework (laptop):**
+**Framework (laptop/Core Ultra 5 325):**
 - UEFI boot with lanzaboote + SecureBoot
 - Power management: upower, power-profiles-daemon, powertop
 - Integrated graphics
 - Internal panel pinned to `2880x1920@120.000` (`mode` in `modules/niri/niri/cfg/display.kdl`), VRR on-demand
 
-**Desktop (PC/Ryzen 9900X):**
+**Desktop (PC/Ryzen 7 7800X3D):**
 - UEFI boot with lanzaboote + SecureBoot  
 - AMD kernel modules (`kvm-amd`) + CPU microcode updates
 - **GPU roles**: Intel Arc Pro B70 currently handles desktop/games and local compute; a future OCuLink RX 9060 XT will take over display/games, leaving Intel for compute. Host-specific drivers/runtimes live in `hosts/desktop/default.nix`, guarded by check 24. For GPU changes, LLM backend selection or the OCuLink display migration, read `docs/runbooks/desktop-gpu.md`.
@@ -140,7 +140,7 @@ OpenCode runs with native per-host auth/model selection and one default agent (A
 When changing OpenCode packages, configuration, skills, auth or token economy, read `modules/opencode/README.md` for the source-of-truth paths, deployment steps and runtime caveats. Tokens stay in OpenCode's native auth state, never in the repo or pass.
 
 ### Kernel Policy
-Both hosts use the unmodified `inputs.chaotic.legacyPackages.x86_64-linux.linuxPackages_cachyos-lto` from `modules/kernel/kernel.nix`. Its generic x86-64 target supports both Intel Framework and AMD desktop, and keeping Chaotic's own package set preserves binary-cache identity. `flake.lock` selects the version; check 30 verifies the upstream derivation, generic target, Framework's minimum kernel version and cache enablement. For cache verification and deployment, read `modules/kernel/README.md`. ADR `docs/adr/0017-cached-cachyos-kernel.md` supersedes the old per-host compilation policy.
+All hosts default to the unmodified `inputs.chaotic.legacyPackages.x86_64-linux.linuxPackages_cachyos-lto` via `lib.mkDefault` in `modules/kernel/kernel.nix`. Only desktop (Ryzen 7 7800X3D) selects `linuxPackages_cachyos-lto-znver4` in `hosts/desktop/default.nix`; Framework (Core Ultra 5 325) and other hosts use the generic build. Both variants are precompiled: keeping Chaotic's own package set preserves binary-cache identity. `flake.lock` selects the versions; check 30 verifies each host's upstream derivation/target, minimum kernel version and cache enablement. For cache verification and deployment, read `modules/kernel/README.md`. ADR `docs/adr/0018-desktop-cached-znver4-kernel.md` records the host-specific selection.
 
 ---
 
@@ -160,8 +160,10 @@ nix flake update                   # updates all inputs
 ```bash
 nix flake check --no-build         # evaluates both hosts + all security checks
 
-# Verify all kernel outputs are available without compiling locally or remotely:
-nix build '.#nixosConfigurations.framework.config.boot.kernelPackages.kernel^*' --no-link --max-jobs 0 --builders ''
+# Verify both variants without compiling locally or remotely:
+nix build '.#nixosConfigurations.framework.config.boot.kernelPackages.kernel^*' \
+  '.#nixosConfigurations.desktop.config.boot.kernelPackages.kernel^*' \
+  --no-link --max-jobs 0 --builders ''
 
 # Apply on each target host; reboot to load the new kernel:
 sudo nixos-rebuild switch --flake ".#$(hostname)"
@@ -195,7 +197,7 @@ sudo reboot
 3. **Niri layout is device-specific** (`layout.kdl` gitignored): sync happens but the file doesn't — this is by design since layouts differ between screens
 4. **No host serves models locally**: ollama was removed (ADR `docs/adr/0014-remove-local-ollama.md`) after the Bonsai/llama-prism server (ADR `docs/adr/0011-remove-local-model-serving.md`); model access goes through opencode's native providers, and the desktop's GPU is free for other work
 5. **Honkai Star Rail launcher** is available in flake output but not enabled by default — opt-in in `home.nix`
-6. **Kernel cache identity matters**: use Chaotic's unmodified generic package; CPU/config overrides lose cache coverage. After lock updates, verify substitution before rebuilding (see `modules/kernel/README.md`).
+6. **Kernel cache identity matters**: use Chaotic's unmodified published variants (desktop: znver4; others: generic). Custom CPU/config overrides lose cache coverage. After lock updates, verify substitution before rebuilding (see `modules/kernel/README.md`).
 7. **mDNS/avahi (UDP 5353) is still open**: enabled by an upstream module (GNOME/CUPS stack), deliberately left in place; the firewall check pins the current allowlist so any future auto-opened port trips CI
 8. **jj is the VCS**: commit with `jj commit`, then `jj bookmark move master --to @-`; plain git commits desync the working copy
 9. **School VPN connection profile is runtime state**: created by `scripts/vpn-up.sh` on first run, not declared via ensureProfiles — NetworkManager forks any edited declarative profile and duplicates it on the next boot (ADR `docs/adr/0006-school-vpn-access.md`). Re-creating it from scratch is just `nmcli connection delete uiuc-vpn` + re-run `vpn-up.sh`.

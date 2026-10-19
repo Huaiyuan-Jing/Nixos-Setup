@@ -92,7 +92,7 @@ Then lock down the Syncthing GUI on each Host: open `http://127.0.0.1:8384` → 
 
 ## Switch every Host and verify
 
-Apply on each Host. The shared kernel comes from Chaotic's binary cache:
+Apply on each Host. Each selected kernel comes from Chaotic's binary cache:
 
 ```bash
 sudo nixos-rebuild boot --flake '.#<host>' && sudo reboot

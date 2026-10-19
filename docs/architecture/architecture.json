@@ -39,7 +39,7 @@
       "id": "desktop",
       "type": "backend",
       "label": "Desktop PC",
-      "sublabel": "Ryzen 9900X · Radeon gfx1200",
+      "sublabel": "7800X3D · CachyOS znver4",
       "pos": [
         500,
         300
@@ -154,7 +154,7 @@
       "dot": "violet",
       "title": "配置与内核",
       "items": [
-        "两台主机共用 Chaotic 缓存的 cachyos-lto 内核",
+        "Chaotic 预编译内核：desktop 用 znver4，其余用通用版",
         "checks/ 安全断言由 flake 自动注册",
         "密钥不入库：pass 凭据库 + PGP 身份密钥"
       ]
