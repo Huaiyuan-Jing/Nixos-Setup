@@ -34,6 +34,11 @@
     # scheduler = "scx_rusty";
   };
 
+  boot.tmp = {
+    useTmpfs = true;
+    tmpfsSize = "50%";
+  };
+
   # zram + zswap
   zramSwap.enable = true;
   zramSwap.memoryPercent = 20;
