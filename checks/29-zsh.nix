@@ -97,6 +97,15 @@
     "${name}: zsh-abbr must be loaded as a Home Manager plugin"
     && lib.assertMsg (lib.any (p: p.name == "zsh-completions") zsh.plugins)
     "${name}: zsh-completions must be loaded as a Home Manager plugin"
+    && lib.assertMsg (lib.any (p:
+      p.name
+      == "sudo"
+      && toString p.src == "${host.pkgs.oh-my-zsh}/share/oh-my-zsh/plugins/sudo"
+      && p.file == "sudo.plugin.zsh")
+    zsh.plugins)
+    "${name}: Home Manager must load the standalone sudo plugin from locked nixpkgs"
+    && lib.assertMsg (!zsh.oh-my-zsh.enable)
+    "${name}: loading sudo must not enable the Oh My Zsh framework"
     && lib.assertMsg (lib.hasSuffix "zsh-abbr/user-abbreviations" zsh.localVariables.ABBR_USER_ABBREVIATIONS_FILE)
     "${name}: zsh-abbr must read the Home Manager abbreviation file"
     && lib.assertMsg (home.programs.starship.enable && home.programs.starship.enableZshIntegration)
@@ -138,6 +147,10 @@ in
       ${pkgs.zsh}/bin/zsh -f -c 'source ${../modules/zsh/zshrc.zsh}; (( $+functions[update] && $+functions[opencode2] && $+functions[opencode] && $+functions[oc] ))'
       ${lib.concatMapStringsSep "\n" (host: let
         home = host.config.home-manager.users.hyjing;
+        sudoPlugin =
+          lib.findFirst (p: p.name == "sudo")
+          (throw "${host.config.networking.hostName}: sudo plugin missing")
+          home.programs.zsh.plugins;
       in ''
         export HOME="$TMPDIR/${host.config.networking.hostName}"
         export TERM=xterm-256color
@@ -145,6 +158,8 @@ in
         ${pkgs.coreutils}/bin/timeout 30s ${pkgs.zsh}/bin/zsh -f ${./zsh-autosuggestions.zsh} \
           ${pkgs.zsh-autosuggestions}/share/zsh-autosuggestions/zsh-autosuggestions.zsh \
           ${lib.escapeShellArgs home.programs.zsh.autosuggestion.strategy}
+        ${pkgs.coreutils}/bin/timeout 30s ${pkgs.zsh}/bin/zsh -f ${./zsh-sudo.zsh} \
+          ${sudoPlugin.src}/${sudoPlugin.file} ${pkgs.zsh}/bin/zsh
       '') (lib.attrValues hosts)}
       touch "$out"
     '';

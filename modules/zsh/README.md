@@ -58,14 +58,19 @@ See the [upstream strategy documentation](https://github.com/zsh-users/zsh-autos
 | `zsh-history-substring-search` | installed | Home Manager option; Up/Down substring search |
 | `colored-man-pages` | not installed | oh-my-zsh-only plugin; colors need `LESS_TERMCAP_*` |
 | `command-not-found` | not installed | NixOS option needs a `programs.sqlite` (nix-index database) |
-| `sudo` (Esc Esc) | not installed | oh-my-zsh-only plugin; no upstream package in nixpkgs |
+| `sudo` (Esc Esc) | installed | Home Manager loads only `plugins/sudo` from locked `pkgs.oh-my-zsh`; the framework stays disabled |
 | `extract` (`x`) | not installed | oh-my-zsh-only plugin; no upstream package in nixpkgs |
 
+The [sudo plugin](https://github.com/ohmyzsh/ohmyzsh/tree/master/plugins/sudo)
+adds/removes `sudo` on the current command with Esc Esc. On an empty line it
+recalls the previous command and prefixes it; editor commands such as
+`nvim /etc/hosts` become `sudo -e /etc/hosts`. It only edits the command line:
+Enter is still required to execute, and sudo authentication is unchanged.
 
 ## Home Manager and NixOS split
 
 - Home Manager owns `~/.zshrc` (`programs.zsh.initContent`), completion,
-  autosuggestions, syntax highlighting, the `zsh-completions` plugin,
+  autosuggestions, syntax highlighting, the `zsh-completions` and `sudo` plugins,
   `zsh-abbr`, substring history search, history, Starship, zoxide, the fzf
   key bindings and the direnv hook. Starship owns `PROMPT`/`RPROMPT`;
   `zshrc.zsh` deliberately sets neither. Zoxide adds `z`/`zi` without replacing
@@ -99,6 +104,8 @@ strategies for both hosts: unseen commands/paths with empty history, and
 history taking priority when an entry matches.
 It also runs the deployment example with stubbed commands under `EXTENDED_GLOB`
 to catch quoting regressions without invoking sudo or rebuilding.
+The standalone sudo plugin is tested in a real ZLE session for Esc Esc
+prefix/removal, history recall and `sudo -e`, without executing the edited line.
 
 ## Caveats
 

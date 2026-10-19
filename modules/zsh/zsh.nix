@@ -66,11 +66,17 @@
       };
     };
 
-    # Extra completion definitions for commands that zsh does not ship.
+    # Load individual plugins, not the Oh My Zsh framework.
     plugins = [
       {
         name = "zsh-completions";
         src = pkgs.zsh-completions;
+      }
+      {
+        # https://github.com/ohmyzsh/ohmyzsh/tree/master/plugins/sudo
+        name = "sudo";
+        src = "${pkgs.oh-my-zsh}/share/oh-my-zsh/plugins/sudo";
+        file = "sudo.plugin.zsh";
       }
     ];
 
