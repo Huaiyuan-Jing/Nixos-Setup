@@ -46,6 +46,19 @@ Fish history is not imported automatically. A history-only strategy can look
 broken just after migration because the new Zsh history has no matching entry.
 See the [upstream strategy documentation](https://github.com/zsh-users/zsh-autosuggestions/tree/v0.7.1#suggestion-strategy).
 
+### Spelling correction
+
+Both hosts enable Zsh's built-in `CORRECT` and `CORRECT_ALL` in
+`programs.zsh.setOptions`. After Enter, Zsh offers corrections for command
+names and arguments (especially file paths), with confirmation before running.
+At the prompt, `y` accepts, `n` keeps the original, `a` cancels and `e` returns
+to editing. This is separate from inline autosuggestions.
+
+During the trial, `unsetopt CORRECT_ALL` in a terminal keeps command-name
+correction but disables argument correction for that shell. To make that
+choice permanent on both hosts, remove `"CORRECT_ALL"` from `zsh.nix` and
+rebuild; keep `"CORRECT"`.
+
 ### Plugin inventory
 
 | Plugin | State | Notes |

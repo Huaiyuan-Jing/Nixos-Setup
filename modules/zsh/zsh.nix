@@ -33,6 +33,9 @@
       "NO_BEEP"
       "COMPLETE_IN_WORD"
       "ALWAYS_TO_END"
+      # Trial command + argument correction; remove CORRECT_ALL for commands only.
+      "CORRECT"
+      "CORRECT_ALL"
     ];
     history = {
       size = 100000;
