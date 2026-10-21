@@ -25,20 +25,29 @@
   # aggregator concatenates those certificates. The old framework-laptop-kmod
   # installed the module by hand, so it shipped no certificate and the build
   # died with `cat: extra/framework_laptop.ko.cer: No such file or directory`.
-  # Fixed upstream in NixOS/nixpkgs@e81ffa28fd6; drop this override once the
-  # pinned nixpkgs (through chaotic) contains that commit.
+  # Fixed upstream in NixOS/nixpkgs@e81ffa28fd6. As soon as the pinned
+  # nixpkgs carries that commit this override throws instead of silently
+  # following the old install path: delete the whole boot.kernelPackages
+  # block below, then rebuild.
   boot.kernelPackages = lib.mkForce (
     inputs.chaotic.legacyPackages.${pkgs.stdenv.hostPlatform.system}.linuxPackages_cachyos-lto.extend
       (_self: super: {
-        framework-laptop-kmod = super.framework-laptop-kmod.overrideAttrs (old: {
-          makeFlags = (old.makeFlags or []) ++ [
-            "INSTALL_MOD_PATH=${placeholder "out"}"
-            "INSTALL_MOD_DIR=extra"
-            "DEPMOD=true"
-          ];
-          installTargets = ["modules_install"];
-          installPhase = null;
-        });
+        framework-laptop-kmod =
+          if super.framework-laptop-kmod ? installTargets then
+            throw ''
+              framework-laptop-kmod now installs through Kbuild modules_install
+              (upstream NixOS/nixpkgs@e81ffa28fd6 has reached the pinned nixpkgs).
+              Remove the boot.kernelPackages override in hosts/framework/default.nix. ''
+          else
+            super.framework-laptop-kmod.overrideAttrs (old: {
+              makeFlags = (old.makeFlags or []) ++ [
+                "INSTALL_MOD_PATH=${placeholder "out"}"
+                "INSTALL_MOD_DIR=extra"
+                "DEPMOD=true"
+              ];
+              installTargets = ["modules_install"];
+              installPhase = null;
+            });
       })
   );
 
