@@ -4,6 +4,7 @@
   ...
 }: {
   imports = [
+    ../calibre/calibre.nix
     ../gpg/gpg.nix
     ../niri/niri.nix
     ../zsh/zsh.nix
@@ -27,7 +28,6 @@
     tree
     zellij
     tor-browser
-    calibre
     obsidian
     prismlauncher
     lutris
