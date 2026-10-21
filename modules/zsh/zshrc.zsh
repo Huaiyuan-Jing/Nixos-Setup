@@ -87,7 +87,18 @@ update() {
 
   # Check if flake.lock has been modified in Jujutsu.
   if [[ -n "$(jj diff -- flake.lock)" ]]; then
-    echo "flake.lock updated. Generating commit message from update log..."
+    # Gate the push: retirement checks for the local backports (see
+    # modules/calibre/README.md and checks/32-framework-kmod-override.nix)
+    # must run against the new lock before it is committed, so a stale
+    # override never reaches the remote.
+    echo "Running flake checks before committing flake.lock..."
+    if ! check_log="$(nix flake check --no-build 2>&1)"; then
+      printf '%s\n' "$check_log"
+      echo "nix flake check failed: flake.lock left uncommitted and unpushed." >&2
+      echo "Retire the local override named above, then re-run: update" >&2
+      return 1
+    fi
+    echo "Flake checks passed. Generating commit message from update log..."
 
     # Extract the "Updated input" lines and their surrounding version lines.
     changes="$(printf '%s\n' "$update_log" | grep -A 2 'Updated input' | grep -v '^--$' | tr '\n' ' ')"

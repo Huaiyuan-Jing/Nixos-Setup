@@ -142,6 +142,8 @@ When changing OpenCode packages, configuration, skills, auth or token economy, r
 ### Kernel Policy
 All hosts default to the unmodified `inputs.chaotic.legacyPackages.x86_64-linux.linuxPackages_cachyos-lto` via `lib.mkDefault` in `modules/kernel/kernel.nix`. Only desktop (Ryzen 7 7800X3D) selects `linuxPackages_cachyos-lto-znver4` in `hosts/desktop/default.nix`; Framework (Core Ultra 5 325) and other hosts use the generic build. Both variants are precompiled: keeping Chaotic's own package set preserves binary-cache identity. `flake.lock` selects the versions; check 30 verifies each host's upstream derivation/target, minimum kernel version and cache enablement. For cache verification and deployment, read `modules/kernel/README.md`. ADR `docs/adr/0018-desktop-cached-znver4-kernel.md` records the host-specific selection.
 
+The framework host carries one temporary exception: `hosts/framework/default.nix` overrides `framework-laptop-kmod` to install through Kbuild `modules_install`, because the pinned nixpkgs predates `NixOS/nixpkgs@e81ffa28fd6` (out-of-tree modules must ship the per-module signing certificate required by nixpkgs #571181). `checks/32-framework-kmod-override.nix` fails — and the host itself refuses to evaluate — as soon as the pin carries that fix, so the override cannot rot silently. Keep the override out of the kernel selection itself: the kernel derivation must stay Chaotic's.
+
 ---
 
 ## Build Commands
@@ -155,6 +157,8 @@ nix flake check --no-build
 # Update dependencies (lock file)
 nix flake update                   # updates all inputs
 ```
+
+`update` (the zsh function in `modules/zsh/zshrc.zsh`) runs `nix flake check --no-build` after `nix flake update` and **before** committing `flake.lock`, so the retirement gates — check 31 (calibre backports, see `modules/calibre/README.md`) and check 32 (framework kernel override) — block a stale pin from being committed or pushed. A failing gate leaves `flake.lock` uncommitted and unpushed.
 
 ### Kernel deployment (cached kernels)
 ```bash
