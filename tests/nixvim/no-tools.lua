@@ -9,7 +9,8 @@ local function run()
       'Lualine theme notices: ' .. notices)
     vim.cmd.close()
   end
-  assert(not vim.o.autowrite and not vim.o.autowriteall, 'Saving must be explicit')
+  assert(not vim.o.autowrite and not vim.o.autowriteall,
+    'Builtin autowrite must stay disabled; autosave is plugin-driven')
   assert(vim.o.undofile, 'Persistent undo must be enabled')
   assert(not vim.list_contains(require('neo-tree').ensure_config().sources, 'git_status'),
     'The file tree must not expose a Git action view')

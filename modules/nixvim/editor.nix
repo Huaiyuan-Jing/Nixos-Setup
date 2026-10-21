@@ -52,6 +52,31 @@ in {
   # Neo-tree opens its log during setup, including on the very first launch.
   extraConfigLuaPre = "vim.fn.mkdir(vim.fn.stdpath('data'), 'p')";
   plugins = {
+    auto-save = {
+      enable = true;
+      settings = {
+        # Save when leaving insert mode, when leaving the buffer, or when the
+        # window loses focus. No TextChanged event: Conform formats every write,
+        # so saving mid-insert would reformat the buffer under the cursor.
+        trigger_events = {
+          immediate_save = ["BufLeave" "FocusLost"];
+          defer_save = ["InsertLeave"];
+          cancel_deferred_save = ["InsertEnter"];
+        };
+        # Only ordinary, modifiable, named file buffers. Unnamed scratch and
+        # special buffers (help, Neo-tree, terminals) are never written.
+        condition = ''
+          function(buf)
+            if not vim.api.nvim_buf_is_valid(buf) then
+              return false
+            end
+            return vim.bo[buf].modifiable
+              and vim.bo[buf].buftype == ""
+              and vim.api.nvim_buf_get_name(buf) ~= ""
+          end
+        '';
+      };
+    };
     nvim-autopairs.enable = true;
     web-devicons.enable = true;
     telescope.enable = true;

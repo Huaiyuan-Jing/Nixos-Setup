@@ -20,6 +20,7 @@ in
       export PATH=${lib.makeBinPath [pkgs.coreutils]}
       ${editor}/bin/nvim --headless -n -c 'lua dofile("${../tests/nixvim/autopairs.lua}")'
       ${editor}/bin/nvim --headless -n -c 'lua dofile("${../tests/nixvim/no-tools.lua}")'
+      ${editor}/bin/nvim --headless -n -c 'lua dofile("${../tests/nixvim/autosave.lua}")'
       # Model the environment inherited from a project devShell, using real tools.
       export PATH=${lib.makeBinPath [pkgs.nixd pkgs.alejandra pkgs.coreutils]}
       ${editor}/bin/nvim --headless -n -c 'lua dofile("${../tests/nixvim/project-tools.lua}")'
