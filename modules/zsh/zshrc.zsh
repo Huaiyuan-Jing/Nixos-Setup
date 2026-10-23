@@ -53,6 +53,15 @@ oc() {
   opencode2 "$@"
 }
 
+# https://yazi-rs.github.io/docs/quick-start/#shell-wrapper
+function y() {
+	local tmp cwd; tmp="$(mktemp -t "yazi-cwd.XXXXXX")"
+	command yazi "$@" --cwd-file="$tmp"
+	IFS= read -r -d '' cwd < "$tmp"
+	[ "$cwd" != "$PWD" ] && [ -d "$cwd" ] && builtin cd -- "$cwd" || builtin true
+	command rm -f -- "$tmp"
+}
+
 # Update the flake via Jujutsu, commit flake.lock, push, and rebuild.
 update() {
   pushd "$HOME/Nixos-Setup" >/dev/null || return 1

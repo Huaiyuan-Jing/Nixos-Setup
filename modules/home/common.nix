@@ -11,6 +11,7 @@
     ../fastfetch/fastfetch.nix
     ../ghostty/ghostty.nix
     ../nixvim/nixvim.nix
+    ../yazi/yazi.nix
     ../swayidle/swayidle.nix
     ../easyeffects/easyeffects.nix
     ../opencode/opencode.nix
