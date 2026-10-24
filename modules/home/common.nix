@@ -21,8 +21,30 @@
   home.packages = with pkgs; [
     wl-clipboard
     btop-rocm
-    p7zip
-    unrar
+    # Archive backends for the zsh `extract`/`x` plugin
+    # (modules/zsh/zsh.nix). Every branch of the pinned Oh My Zsh plugin
+    # must find its command on PATH.
+    p7zip # 7za: .7z
+    unrar # .rar
+    unzip # .zip and Java/Python/browser packages
+    cabextract # .cab / .exe
+    rpm # rpm2cpio: .rpm
+    lzip # .lz / .tar.lz
+    lz4 # .lz4 / .tar.lz4
+    lrzip # lrzuntar, lrunzip: .lrz / .tar.lrz
+    zpaq # .zpaq
+    qpdf # zlib-flate: .zlib
+    binutils-unwrapped # ar: .deb
+    gnutar
+    gzip # also uncompress: .Z
+    bzip2
+    xz # also lzcat/unlzma: .xz/.lzma/.tar.xz
+    zstd # also zstdcat/unzstd: .zst/.tar.zst
+    cpio # .cpio
+    # Optional parallel compressors the plugin prefers when available.
+    pigz
+    pbzip2
+    pixz
     inputs.helium.packages.${pkgs.stdenv.hostPlatform.system}.default
     signal-desktop
     sshfs

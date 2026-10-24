@@ -22,6 +22,65 @@
     vpnd = "~/Nixos-Setup/scripts/vpn-down.sh";
   };
   zshrc = builtins.readFile ../modules/zsh/zshrc.zsh;
+  # The check-level `pkgs` has no allowUnfree config, required by unrar. Use a
+  # host's configured package set for the archive backends instead.
+  backendPkgs = (builtins.head (lib.attrValues hosts)).pkgs;
+  # Backends consumed by the pinned Oh My Zsh extract plugin. Keep this list in
+  # sync with modules/home/common.nix and the plugin's case branches.
+  extractPackages = with backendPkgs; [
+    p7zip
+    unrar
+    unzip
+    cabextract
+    rpm
+    lzip
+    lz4
+    lrzip
+    zpaq
+    qpdf
+    binutils-unwrapped
+    gnutar
+    gzip
+    bzip2
+    xz
+    zstd
+    cpio
+    pigz
+    pbzip2
+    pixz
+  ];
+  extractBackends = map lib.getName extractPackages;
+  extractCommands = [
+    "7za"
+    "unrar"
+    "unzip"
+    "cabextract"
+    "rpm2cpio"
+    "lzip"
+    "lz4"
+    "lrzuntar"
+    "lrunzip"
+    "zpaq"
+    "zlib-flate"
+    "ar"
+    "tar"
+    "gzip"
+    "gunzip"
+    "uncompress"
+    "bzip2"
+    "bunzip2"
+    "xz"
+    "xzcat"
+    "lzcat"
+    "unlzma"
+    "zstd"
+    "zstdcat"
+    "unzstd"
+    "cpio"
+    "pigz"
+    "pbzip2"
+    "pixz"
+  ];
   # Execute the documented command with stubs: never rebuild or invoke sudo.
   rebuildExample =
     lib.findFirst
@@ -104,8 +163,19 @@
       && p.file == "sudo.plugin.zsh")
     zsh.plugins)
     "${name}: Home Manager must load the standalone sudo plugin from locked nixpkgs"
+    && lib.assertMsg (lib.any (p:
+      p.name
+      == "extract"
+      && toString p.src == "${host.pkgs.oh-my-zsh}/share/oh-my-zsh/plugins/extract"
+      && p.file == "extract.plugin.zsh")
+    zsh.plugins)
+    "${name}: Home Manager must load the standalone extract plugin from locked nixpkgs"
+    && lib.assertMsg (
+      lib.all (pkg: lib.any (p: lib.getName p == pkg) home.home.packages) extractBackends
+    )
+    "${name}: every archive backend for the zsh extract plugin must be installed"
     && lib.assertMsg (!zsh.oh-my-zsh.enable)
-    "${name}: loading sudo must not enable the Oh My Zsh framework"
+    "${name}: loading standalone plugins must not enable the Oh My Zsh framework"
     && lib.assertMsg (lib.hasSuffix "zsh-abbr/user-abbreviations" zsh.localVariables.ABBR_USER_ABBREVIATIONS_FILE)
     "${name}: zsh-abbr must read the Home Manager abbreviation file"
     && lib.assertMsg (home.programs.starship.enable && home.programs.starship.enableZshIntegration)
@@ -142,6 +212,13 @@ in
   (c.mkHostCheck "29-zsh" assertHost (lib.attrValues hosts)).overrideAttrs (old: {
     ok = old.ok && structure;
     buildCommand = ''
+      export PATH=${lib.makeBinPath extractPackages}:$PATH
+      for cmd in ${lib.escapeShellArgs extractCommands}; do
+        command -v "$cmd" >/dev/null || {
+          echo "missing extract backend: $cmd" >&2
+          exit 1
+        }
+      done
       ${pkgs.zsh}/bin/zsh -n ${../modules/zsh/zshrc.zsh}
       ${pkgs.zsh}/bin/zsh -f ${rebuildProbe}
       ${pkgs.zsh}/bin/zsh -f -c 'source ${../modules/zsh/zshrc.zsh}; (( $+functions[update] && $+functions[opencode2] && $+functions[opencode] && $+functions[oc] ))'
@@ -150,6 +227,10 @@ in
         sudoPlugin =
           lib.findFirst (p: p.name == "sudo")
           (throw "${host.config.networking.hostName}: sudo plugin missing")
+          home.programs.zsh.plugins;
+        extractPlugin =
+          lib.findFirst (p: p.name == "extract")
+          (throw "${host.config.networking.hostName}: extract plugin missing")
           home.programs.zsh.plugins;
       in ''
         export HOME="$TMPDIR/${host.config.networking.hostName}"
@@ -160,6 +241,8 @@ in
           ${lib.escapeShellArgs home.programs.zsh.autosuggestion.strategy}
         ${pkgs.coreutils}/bin/timeout 30s ${pkgs.zsh}/bin/zsh -f ${./zsh-sudo.zsh} \
           ${sudoPlugin.src}/${sudoPlugin.file} ${pkgs.zsh}/bin/zsh
+        ${pkgs.coreutils}/bin/timeout 60s ${pkgs.zsh}/bin/zsh -f ${./zsh-extract.zsh} \
+          ${extractPlugin.src}/${extractPlugin.file}
       '') (lib.attrValues hosts)}
       touch "$out"
     '';

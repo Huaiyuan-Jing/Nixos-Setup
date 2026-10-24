@@ -72,7 +72,7 @@ rebuild; keep `"CORRECT"`.
 | `colored-man-pages` | not installed | oh-my-zsh-only plugin; colors need `LESS_TERMCAP_*` |
 | `command-not-found` | not installed | NixOS option needs a `programs.sqlite` (nix-index database) |
 | `sudo` (Esc Esc) | installed | Home Manager loads only `plugins/sudo` from locked `pkgs.oh-my-zsh`; the framework stays disabled |
-| `extract` (`x`) | not installed | oh-my-zsh-only plugin; no upstream package in nixpkgs |
+| `extract` (`x`) | installed | Home Manager loads only `plugins/extract` from locked `pkgs.oh-my-zsh`; the framework stays disabled |
 
 The [sudo plugin](https://github.com/ohmyzsh/ohmyzsh/tree/master/plugins/sudo)
 adds/removes `sudo` on the current command with Esc Esc. On an empty line it
@@ -80,12 +80,32 @@ recalls the previous command and prefixes it; editor commands such as
 `nvim /etc/hosts` become `sudo -e /etc/hosts`. It only edits the command line:
 Enter is still required to execute, and sudo authentication is unchanged.
 
+### Archive extraction
+
+`extract` (alias `x`) comes from the pinned Oh My Zsh `extract` plugin. It
+creates a directory named after the archive, extracts into it, and lifts the
+contents up when the archive has a single top-level entry.
+
+```zsh
+x archive.zip
+x -r archive.tar.zst         # remove the archive after success
+x -t ~/Downloads archive.7z  # extract into an existing directory
+```
+
+Backends are installed by `modules/home/common.nix`: `7za`, `unrar`, `unzip`,
+`cabextract`, `rpm2cpio`, `lzip`, `lz4`, `lrzip`, `zpaq`, `zlib-flate` (qpdf),
+`ar` (binutils), plus `tar`, gzip/bzip2/xz/zstd, cpio and the parallel
+`pigz`/`pbzip2`/`pixz` variants. This covers the plugin's tar.*, zip-family,
+rar, 7z, rpm, deb, cab/exe, cpio, gz/bz2/xz/zst/lz4/lzma/Z/zpaq/zlib branches.
+Keep the package list and `checks/29-zsh.nix` in sync when changing it.
+
 ## Home Manager and NixOS split
 
 - Home Manager owns `~/.zshrc` (`programs.zsh.initContent`), completion,
-  autosuggestions, syntax highlighting, the `zsh-completions` and `sudo` plugins,
-  `zsh-abbr`, substring history search, history, Starship, zoxide, the fzf
-  key bindings and the direnv hook. Starship owns `PROMPT`/`RPROMPT`;
+  autosuggestions, syntax highlighting, the `zsh-completions`, `sudo` and
+  `extract` plugins, `zsh-abbr`, substring history search, history, Starship,
+  zoxide, the fzf key bindings and the direnv hook. Starship owns
+  `PROMPT`/`RPROMPT`;
   `zshrc.zsh` deliberately sets neither. Zoxide adds `z`/`zi` without replacing
   `cd`; fzf provides the `zi` picker plus Ctrl-R/Ctrl-T/Alt-C.
 - `zshrc.zsh` is guarded by `[[ -o interactive ]]`, so checks can source it in a

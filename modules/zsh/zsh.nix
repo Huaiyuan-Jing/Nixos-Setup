@@ -81,6 +81,14 @@
         src = "${pkgs.oh-my-zsh}/share/oh-my-zsh/plugins/sudo";
         file = "sudo.plugin.zsh";
       }
+      {
+        # https://github.com/ohmyzsh/ohmyzsh/tree/master/plugins/extract
+        # `extract` / `x` for every archive format; the backend commands are
+        # installed in modules/home/common.nix.
+        name = "extract";
+        src = "${pkgs.oh-my-zsh}/share/oh-my-zsh/plugins/extract";
+        file = "extract.plugin.zsh";
+      }
     ];
 
     # Read only the Home Manager-managed abbreviation file. Without this, a
