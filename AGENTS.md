@@ -161,7 +161,7 @@ nix flake check --no-build
 nix flake update                   # updates all inputs
 ```
 
-`update` (the zsh function in `modules/zsh/zshrc.zsh`) runs `nix flake check --no-build` after `nix flake update` and **before** committing `flake.lock`, so the retirement gates — check 31 (calibre backports, see `modules/calibre/README.md`) and check 32 (framework kernel override) — block a stale pin from being committed or pushed. A failing gate leaves `flake.lock` uncommitted and unpushed.
+`update` (the zsh function in `modules/zsh/zshrc.zsh`) runs `nix flake check --no-build` after `nix flake update` and **before** committing `flake.lock`, so the retirement gate — check 32 (framework kernel override) — blocks a stale pin from being committed or pushed. A failing gate leaves `flake.lock` uncommitted and unpushed.
 
 ### Kernel deployment (cached kernels)
 ```bash

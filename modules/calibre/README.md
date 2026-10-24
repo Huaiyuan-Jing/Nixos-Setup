@@ -1,41 +1,24 @@
-# Calibre build backports
+# Calibre runtime speechd wiring
 
 `calibre.nix` installs Calibre through the shared Home Manager configuration.
-It temporarily backports two upstream fixes to nixpkgs `02c087f3fe67` so both
-hosts can use the current lockfile and application updates:
+The two temporary nixpkgs backports that previously lived here have been
+retired: the locked nixpkgs now carries the upstream pyopenjtalk-plus Cython
+fix ([nixpkgs #576063](https://github.com/NixOS/nixpkgs/pull/576063)) and the
+speechd native-build-input fix
+([nixpkgs #576062](https://github.com/NixOS/nixpkgs/pull/576062)). Piper uses
+its upstream Python packages again, and the retirement assertions and
+`checks/31-calibre-backports.nix` were removed with the backports.
 
-- [nixpkgs #576063](https://github.com/NixOS/nixpkgs/pull/576063): patch
-  `pyopenjtalk-plus` 0.4.1-post9's TypeError-message test for newer Cython.
-  The test still checks the exception and recovery on the next valid call.
-- [nixpkgs #576062](https://github.com/NixOS/nixpkgs/pull/576062): move Python
-  into `speechd-minimal`'s native build inputs. With `strictDeps`, configure
-  otherwise cannot find Python and silently omits the `speechd` Python module
-  needed by Calibre.
+One local runtime fix remains. Calibre's launch wrappers do not expose
+`speechd` from the Python environment, so `calibre.nix`:
 
-Overrides are local to Calibre's dependency chain. Package tests and speech
-support remain enabled. The Python interpreter matches Calibre's upstream
-`python314Packages` selection.
+- builds `speechd-minimal` against Calibre's `python314Packages`;
+- appends the installed `speechd` module to Calibre's `PYTHONPATH`;
+- verifies the installed `calibre-debug` can import
+  `speechd.client.SSIPClient` with the inherited `PYTHONPATH` removed.
 
-Calibre's launch wrappers also add the installed `speechd` module to
-`PYTHONPATH`: upstream currently exposes it only inside the build environment.
-An installation check imports `speechd.client.SSIPClient` through the installed
-`calibre-debug` executable with the inherited `PYTHONPATH` removed.
-
-## Retirement gate
-
-Home Manager assertions deliberately fail `nixos-rebuild` and
-`nix flake check --no-build` when the **locked** nixpkgs:
-
-- includes the known Cython fix (recognized by patch output or upstream commit
-  URL, including renamed patches);
-- changes pyopenjtalk-plus from 0.4.1-post9, requiring review of the new release;
-- already supplies Python in speechd's native build inputs.
-
-Each signal blocks independently and names the local override to clean up.
-Remove that override and its associated assertion/test cases together. A new
-version requires verification rather than being treated as proof of a fix.
-`checks/31-calibre-backports.nix` exercises the current lock and simulated
-upstream fixes, including partial arrival and simultaneous fixes.
+This is still required with the current lock: unmodified upstream Calibre
+fails that import with `ModuleNotFoundError: No module named 'speechd'`.
 
 ## Verification
 
@@ -44,20 +27,18 @@ nix flake check --no-build
 nix build '.#nixosConfigurations.desktop.config.system.build.toplevel' --no-link
 ```
 
-The build runs the upstream pyopenjtalk-plus, Piper and Calibre test suites,
-including Calibre's speech-dispatcher test.
+The build runs Calibre's test suites, including its speech-dispatcher test,
+and the installed-package import check above.
 
 ## Removal
 
-Once the locked nixpkgs includes both fixes and the installed `calibre-debug`
-can import `speechd.client.SSIPClient` without a supplied `PYTHONPATH`, restore
-`calibre` to `modules/home/common.nix`'s package list, remove its import of this
-module, and delete this directory and `checks/31-calibre-backports.nix`.
-Run the verification commands above again.
+Once the installed `calibre-debug` can import `speechd.client.SSIPClient`
+without a supplied `PYTHONPATH`, restore `calibre` to
+`modules/home/common.nix`'s package list, remove its import of this module,
+and delete this directory.
 
-The runtime wrapper still needs an installed-package check before removal.
-These commands select **unmodified** upstream Calibre, bypassing the Home
-Manager assertions and local backports so cleanup can be verified:
+The commands below select **unmodified** upstream Calibre, bypassing the local
+wrapper so cleanup can be verified:
 
 ```sh
 nix build '.#nixosConfigurations.desktop.pkgs.calibre' --no-link
