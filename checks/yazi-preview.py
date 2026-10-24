@@ -28,6 +28,9 @@ root = Path.cwd() / "fixtures"
 root.mkdir(exist_ok=True)
 os.chdir(root)
 env = dict(os.environ, w="80", h="24", t="dark", TERM="xterm-256color")
+starship_config = root / "starship-probe.toml"
+starship_config.write_text('format = "STARSHIP_HEADER_PROBE "\nadd_newline = false\n')
+env["STARSHIP_CONFIG"] = str(starship_config)
 marker = "YAZI_PREVIEW_SENTINEL"
 
 
@@ -164,12 +167,13 @@ try:
             os.write(master, b"\x1b[1;1R")
         if b"\x1b[c" in chunk:
             os.write(master, b"\x1b[?1;2c")
-        if b"BOLD_RENDERING_PROBE" in unstyle(output):
+        if b"BOLD_RENDERING_PROBE" in unstyle(output) and b"STARSHIP_HEADER_PROBE" in unstyle(output):
             break
     else:
-        raise AssertionError(f"Yazi did not render the Markdown preview: {output[-4000:]!r}")
+        raise AssertionError(f"Yazi did not render the Markdown preview and Starship header: {output[-4000:]!r}")
     assert marker.encode() in unstyle(output)
     assert b"**BOLD_RENDERING_PROBE**" not in unstyle(output), "Yazi used raw code preview instead of Piper/Glow"
+    assert b"STARSHIP_HEADER_PROBE" in unstyle(output), "Yazi did not render the Starship header plugin"
     os.write(master, b"q")
     deadline = time.monotonic() + 5
     while process.poll() is None and time.monotonic() < deadline:

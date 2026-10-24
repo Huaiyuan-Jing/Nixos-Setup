@@ -40,7 +40,14 @@
       {mime = "vfs/*"; run = "vfs";}
       {mime = "null/*"; run = "null";}
     ])
-    "${name}: remote download/error placeholders must take precedence over extension-based readers";
+    "${name}: remote download/error placeholders must take precedence over extension-based readers"
+    && lib.assertMsg (
+      (yazi.plugins.starship.package.drvPath or "") == host.pkgs.yaziPlugins.starship.drvPath
+      && yazi.plugins.starship.setup
+      && lib.hasInfix ''require("starship"):setup()'' (hm.xdg.configFile."yazi/init.lua".text or "")
+      && lib.any (p: (p.pname or p.name or "") == "starship") yazi.extraPackages
+    )
+    "${name}: Starship header plugin must be linked, set up in init.lua and on Yazi's PATH";
 in
   (c.mkHostCheck "33-yazi" assertHost (lib.attrValues hosts)).overrideAttrs (_: {
     nativeBuildInputs = [pkgs.zsh (pkgs.python3.withPackages (p: [p.pyarrow p.openpyxl]))];
@@ -68,6 +75,8 @@ in
         ln -s ${hm.xdg.configFile."yazi/keymap.toml".source} config/keymap.toml
         ln -s ${hm.xdg.configFile."yazi/vfs.toml".source} config/vfs.toml
         ln -s ${yazi.plugins.piper.package} config/plugins/piper.yazi
+        ln -s ${hm.xdg.configFile."yazi/init.lua".source} config/init.lua
+        ln -s ${yazi.plugins.starship.package} config/plugins/starship.yazi
         (
           export PATH=${lib.makeBinPath (yazi.extraPackages ++ (with host.pkgs; [file _7zz-rar ffmpeg-headless resvg poppler-utils]))}:"$PATH"
           python3 ${./yazi-preview.py} config/yazi.toml ${lib.getExe yazi.finalPackage} "$PWD/config"

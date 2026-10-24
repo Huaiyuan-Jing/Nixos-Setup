@@ -1,9 +1,10 @@
 # Yazi (both hosts)
 
 `yazi.nix` is imported by `modules/home/common.nix`. Home Manager installs the
-locked nixpkgs Yazi and official Piper plugin, generates the TOML configuration,
-and adds preview tools to Yazi's own PATH. No `ya pkg add` or new flake input is
-needed. Keep these files declarative rather than editing `~/.config/yazi`.
+locked nixpkgs Yazi, the official Piper previewer and the Starship header plugin,
+generates the TOML/Lua configuration, and adds preview tools to Yazi's own PATH.
+No `ya pkg add` or new flake input is needed. Keep these files declarative rather
+than editing `~/.config/yazi`.
 
 ## Start and navigate
 
@@ -21,6 +22,19 @@ y sftp://truenas//mnt/Data/jellyfin_media_lib          # TrueNAS media library
 `modules/zsh/zshrc.zsh` contains the exact current upstream `y()` wrapper.
 Home Manager's older wrapper is disabled to avoid defining it twice. A remote
 VFS URL is not a local directory, so quitting there leaves the shell CWD alone.
+
+## Starship header
+
+`starship.yazi` replaces Yazi's default header with the same Starship prompt used
+by Zsh. It runs `starship prompt` on each directory/tab change, and `starship` is
+in Yazi's `extraPackages` so the header also works when Yazi is launched outside a
+login shell. Home Manager links the plugin from nixpkgs; `setup = true` emits
+`require("starship"):setup()` into the generated `~/.config/yazi/init.lua`.
+
+The prompt reads the normal `~/.config/starship.toml` (or Starship's defaults).
+Configure it through `programs.starship` rather than editing `~/.config/yazi`.
+A Starship theme with a background colour needs the plugin's documented
+`Tab.build` override, which conflicts with `full-border` (not enabled here).
 
 ## TrueNAS authentication and security
 
@@ -107,8 +121,9 @@ exec zsh
 
 Check 33 verifies both hosts' package/configuration contracts, Zsh directory
 following and cleanup (including spaces/newlines, invalid paths and remote URLs),
-generated TOML, actual document/data/media reader fixtures, SVG/archive/video/PDF
-backends, and real Yazi/Piper/Glow rendering in an isolated pseudo-terminal.
+generated TOML/Lua, actual document/data/media reader fixtures,
+SVG/archive/video/PDF backends, and real Yazi/Piper/Glow plus Starship-header
+rendering in an isolated pseudo-terminal.
 It uses no network or personal SSH credentials. Live TrueNAS access is a separate
 read-only manual probe; success on desktop does not prove framework's agent/key
 has been set up.

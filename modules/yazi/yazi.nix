@@ -32,8 +32,17 @@ in {
       hexyl
       wl-clipboard
       xdg-utils
+      starship
     ];
-    plugins.piper = pkgs.yaziPlugins.piper;
+    plugins = {
+      piper = pkgs.yaziPlugins.piper;
+      # Renders the Starship prompt in Yazi's header. setup = true makes Home
+      # Manager emit require("starship"):setup() into init.lua.
+      starship = {
+        package = pkgs.yaziPlugins.starship;
+        setup = true;
+      };
+    };
 
     settings.plugin = {
       prepend_previewers = [
