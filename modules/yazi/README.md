@@ -23,6 +23,27 @@ y sftp://truenas//mnt/Data/jellyfin_media_lib          # TrueNAS media library
 Home Manager's older wrapper is disabled to avoid defining it twice. A remote
 VFS URL is not a local directory, so quitting there leaves the shell CWD alone.
 
+## Smart plugins and system clipboard
+
+Three additional plugins are pinned from `pkgs.yaziPlugins`; no `ya pkg add`
+state is involved.
+
+- `F` runs `smart-filter`: realtime filtering, automatic entry when the filter
+  leaves a single directory, and open-on-submit. The native `f` filter remains
+  on `f` (smart-case, no open-on-submit), so the plugin can be tried without
+  losing the old behaviour.
+- `p` runs `smart-paste`: paste into the hovered directory, or into the CWD when
+  a file is hovered. `P` keeps Yazi's native paste-overwrite action.
+- `y` and `x` yank/cut as before and mirror the file list to the system
+  clipboard. `<C-p>` pastes files from the system clipboard into the current
+  directory, with overwrite/rename/skip prompts on name conflicts.
+
+The clipboard plugin uses `wl-copy`/`wl-paste` from `wl-clipboard`, already in
+`extraPackages`. It handles regular local files only: TrueNAS SFTP entries are
+skipped, and a TTY/SSH session without a display server makes copy/paste a
+silent no-op. `x` writes the same `text/uri-list` as copy, so GUI applications
+receive copied files rather than a true cut.
+
 ## Starship header
 
 `starship.yazi` replaces Yazi's default header with the same Starship prompt used
@@ -121,9 +142,10 @@ exec zsh
 
 Check 33 verifies both hosts' package/configuration contracts, Zsh directory
 following and cleanup (including spaces/newlines, invalid paths and remote URLs),
-generated TOML/Lua, actual document/data/media reader fixtures,
-SVG/archive/video/PDF backends, and real Yazi/Piper/Glow plus Starship-header
-rendering in an isolated pseudo-terminal.
+generated TOML/Lua, the pinned smart-filter/smart-paste/clipboard plugins and
+their keymaps, `wl-clipboard` availability, actual document/data/media reader
+fixtures, SVG/archive/video/PDF backends, and real Yazi/Piper/Glow plus
+Starship-header rendering in an isolated pseudo-terminal.
 It uses no network or personal SSH credentials. Live TrueNAS access is a separate
 read-only manual probe; success on desktop does not prove framework's agent/key
 has been set up.
@@ -132,5 +154,8 @@ Sources: [quick start](https://yazi-rs.github.io/docs/quick-start/#shell-wrapper
 [installation](https://yazi-rs.github.io/docs/installation/#nix),
 [VFS](https://yazi-rs.github.io/docs/configuration/vfs/),
 [Piper](https://github.com/yazi-rs/plugins/tree/main/piper.yazi),
+[smart-filter](https://github.com/yazi-rs/plugins/tree/main/smart-filter.yazi),
+[smart-paste](https://github.com/yazi-rs/plugins/tree/main/smart-paste.yazi),
+[clipboard](https://github.com/XYenon/clipboard.yazi),
 [Pandoc sandbox](https://pandoc.org/MANUAL.html#option--sandbox), and
 [26.9.1 SFTP handler](https://github.com/sxyazi/yazi/blob/v26.9.1/yazi-vfs/src/engine/sftp/conn.rs).

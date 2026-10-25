@@ -42,6 +42,12 @@ in {
         package = pkgs.yaziPlugins.starship;
         setup = true;
       };
+      # Keep the native `f` filter; `F` opts into continuous filtering.
+      "smart-filter" = pkgs.yaziPlugins.smart-filter;
+      # Paste into the hovered directory, or into the CWD when a file is hovered.
+      "smart-paste" = pkgs.yaziPlugins.smart-paste;
+      # File-level system clipboard; wl-clipboard is already in extraPackages.
+      clipboard = pkgs.yaziPlugins.clipboard;
     };
 
     settings.plugin = {
@@ -94,6 +100,34 @@ in {
         on = ["t" "s"];
         run = "tab_create ${media}";
         desc = "TrueNAS media library in a new tab";
+      }
+      # Native `f` remains the plain filter; `F` adds continuous filtering,
+      # automatic entry into a unique directory and open-on-submit.
+      {
+        on = "F";
+        run = "plugin smart-filter";
+        desc = "Smart filter";
+      }
+      {
+        on = "p";
+        run = "plugin smart-paste";
+        desc = "Paste into hovered directory or CWD";
+      }
+      # Yank/cut as before, then mirror the file list into the system clipboard.
+      {
+        on = "y";
+        run = ["yank" "plugin clipboard -- --action=copy"];
+        desc = "Yank files and copy to system clipboard";
+      }
+      {
+        on = "x";
+        run = ["yank --cut" "plugin clipboard -- --action=copy"];
+        desc = "Cut files and copy to system clipboard";
+      }
+      {
+        on = "<C-p>";
+        run = "plugin clipboard -- --action=paste";
+        desc = "Paste files from system clipboard";
       }
     ];
   };

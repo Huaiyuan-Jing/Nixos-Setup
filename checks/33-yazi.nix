@@ -47,7 +47,24 @@
       && lib.hasInfix ''require("starship"):setup()'' (hm.xdg.configFile."yazi/init.lua".text or "")
       && lib.any (p: (p.pname or p.name or "") == "starship") yazi.extraPackages
     )
-    "${name}: Starship header plugin must be linked, set up in init.lua and on Yazi's PATH";
+    "${name}: Starship header plugin must be linked, set up in init.lua and on Yazi's PATH"
+    && lib.assertMsg (
+      (yazi.plugins."smart-filter".package.drvPath or "") == host.pkgs.yaziPlugins.smart-filter.drvPath
+      && (yazi.plugins."smart-paste".package.drvPath or "") == host.pkgs.yaziPlugins.smart-paste.drvPath
+      && (yazi.plugins.clipboard.package.drvPath or "") == host.pkgs.yaziPlugins.clipboard.drvPath
+    )
+    "${name}: smart-filter, smart-paste and clipboard must use the pinned nixpkgs plugins"
+    && lib.assertMsg (
+      lib.any (k: k.on == "F" && k.run == "plugin smart-filter") keys
+      && !lib.any (k: k.on == "f") keys
+      && lib.any (k: k.on == "p" && k.run == "plugin smart-paste") keys
+      && lib.any (k: k.on == "y" && k.run == ["yank" "plugin clipboard -- --action=copy"]) keys
+      && lib.any (k: k.on == "x" && k.run == ["yank --cut" "plugin clipboard -- --action=copy"]) keys
+      && lib.any (k: k.on == "<C-p>" && k.run == "plugin clipboard -- --action=paste") keys
+    )
+    "${name}: smart filter/paste and clipboard must be bound to F, p, y, x and Ctrl-p, leaving native f untouched"
+    && lib.assertMsg (lib.any (p: (p.pname or p.name or "") == "wl-clipboard") yazi.extraPackages)
+    "${name}: clipboard integration requires wl-clipboard on Yazi's PATH";
 in
   (c.mkHostCheck "33-yazi" assertHost (lib.attrValues hosts)).overrideAttrs (_: {
     nativeBuildInputs = [pkgs.zsh (pkgs.python3.withPackages (p: [p.pyarrow p.openpyxl]))];
@@ -74,9 +91,8 @@ in
         ln -s ${hm.xdg.configFile."yazi/yazi.toml".source} config/yazi.toml
         ln -s ${hm.xdg.configFile."yazi/keymap.toml".source} config/keymap.toml
         ln -s ${hm.xdg.configFile."yazi/vfs.toml".source} config/vfs.toml
-        ln -s ${yazi.plugins.piper.package} config/plugins/piper.yazi
+        ${lib.concatStringsSep "\n" (lib.mapAttrsToList (name: value: "ln -s ${value.package} config/plugins/${name}.yazi") yazi.plugins)}
         ln -s ${hm.xdg.configFile."yazi/init.lua".source} config/init.lua
-        ln -s ${yazi.plugins.starship.package} config/plugins/starship.yazi
         (
           export PATH=${lib.makeBinPath (yazi.extraPackages ++ (with host.pkgs; [file _7zz-rar ffmpeg-headless resvg poppler-utils]))}:"$PATH"
           python3 ${./yazi-preview.py} config/yazi.toml ${lib.getExe yazi.finalPackage} "$PWD/config"
