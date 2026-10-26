@@ -35,7 +35,7 @@ The manually hosted OpenCode 2 server uses TCP 4096 on both hosts. The firewall 
 
 ## Config & skills
 
-`opencode.nix` generates `~/.config/opencode/opencode.jsonc` and the short `token-economy.md` instruction file. The schema-only baseline from ADR 0008 was extended on 2026-09-10 with native output previews and workflow instructions. Model, provider, reasoning effort, agent steps, tools and compaction settings remain at their native/runtime defaults.
+`opencode.nix` generates `~/.config/opencode/opencode.jsonc` and the short `token-economy.md` instruction file. The schema-only baseline from ADR 0008 was extended on 2026-09-10 with native output previews and workflow instructions. Model, provider, reasoning effort, agent steps, tools and compaction settings remain at their native/runtime defaults, with one exception: `providers.openai.models` restores the catalog 1,050,000-token window (922,000 input + 128,000 output) for GPT-6.1 Sol (standard, fast and ultrafast). OpenCode's built-in `opencode.provider.openai-context-caps` plugin otherwise caps ChatGPT OAuth sign-ins at 500,000 input (628,000 context) for Sol. GPT-6 Astra keeps the upstream 272,000-input cap because its long-context price is 5–10× Sol's.
 
 `~/.config/opencode/skills` is single-sourced from the pinned flake inputs: `skills/agent-skills` ([`github:addyosmani/agent-skills`](https://github.com/addyosmani/agent-skills), symlinked as the whole repo so skills resolve their shared `references/` and `agents/` material), `skills/matt` ([`github:mattpocock/skills`](https://github.com/mattpocock/skills), also the whole repo), `skills/uiux` (`github:nextlevelbuilder/ui-ux-pro-max-skill`, its `.claude/skills` subtree), and `skills/archify` (`github:tt-a1i/archify`, its `archify/` subdir). Matt's pack was restored alongside Addy's on 2026-10-17 at its previous pin (`5b15a47f`); the existing repo workflow rules remain unchanged. Bump the pinned revs in `flake.nix` and re-lock to update. Archify's CLI runs with `node bin/archify.mjs` (Node.js >= 18, provided by `modules/home/common.nix`); the skill package itself is dependency-free. `node_modules/` and `package*.json` stay per-host (opencode's own build artifacts, gitignored by opencode itself) — do not sync them. `checks/27-opencode-skills.nix` verifies all four source links on both hosts.
 
@@ -73,8 +73,10 @@ nix build '.#checks.x86_64-linux.25-opencode2' --no-link -L
 nix build '.#checks.x86_64-linux.27-opencode-skills' --no-link -L
 # After switching, confirm the installed OpenCode 2 version:
 opencode2 --version
-# Inspect the merged config; projects can override global instructions/limits:
+# Confirm the GPT-6.1 Sol window is 1050000 / 922000 / 128000:
+opencode2 api get /api/model
+# Inspect the resolved config sources; projects can override global instructions/limits:
 opencode debug config
 ```
 
-`debug config` lists discovered plugin origins; discovery alone is not evidence of execution. The integration check verifies that ordinary startup executes a self-contained local sentinel plugin, and exercises both output limits, complete saved output, and a failing command's exit status. RTK itself remains per-host runtime state. `checks/16-no-litellm.nix` continues to pin the removed proxy/model-routing architecture.
+`debug config` lists the resolved configuration sources; in 2.1.x it returns a source list rather than a merged config object. The integration check validates the generated document and exercises the session shell endpoint (exit status and complete output) without model requests or user auth. Tool-preview truncation remains upstream behavior; the check pins its configuration. RTK itself remains per-host runtime state. `checks/16-no-litellm.nix` continues to pin the removed proxy/model-routing architecture.

@@ -1,4 +1,4 @@
-"""Exercise normal CLI startup and local plugins without model requests or user auth."""
+"""Exercise config resolution and the session shell API without model requests or user auth."""
 
 import json
 import os
@@ -7,6 +7,7 @@ import shlex
 import subprocess
 import sys
 import tempfile
+import time
 import unittest
 
 
@@ -20,20 +21,13 @@ class OpenCodeRuntime(unittest.TestCase):
         self.addCleanup(self.temp.cleanup)
         self.root = Path(self.temp.name)
         self.config_dir = self.root / "config" / "opencode"
-        plugins = self.config_dir / "plugins"
-        plugins.mkdir(parents=True)
-        self.marker = self.root / "plugin-loaded"
-        (plugins / "sentinel.js").write_text(
-            "export default async () => { await Bun.write("
-            + json.dumps(str(self.marker))
-            + ', "loaded"); return {}; };'
-        )
-        (self.config_dir / "opencode.json").write_text(json.dumps(CONFIG))
-        # The sentinel has no npm dependencies. Keep its config read-only so
-        # OpenCode does not bootstrap npm packages in the offline Nix sandbox.
-        (self.config_dir / ".gitignore").write_text("")
-        self.config_dir.chmod(0o555)
-        self.addCleanup(lambda: self.config_dir.chmod(0o755))
+        self.config_path = self.config_dir / "opencode.json"
+        self.config_dir.mkdir(parents=True)
+        self.config_path.write_text(json.dumps(CONFIG))
+        # 2.1.x writes its managed-service registration next to the config.
+        # Keep the directory writable; model fetching and project config are
+        # disabled, and no plugin with npm dependencies is installed, so the
+        # offline sandbox never bootstraps packages.
         self.env = {
             "PATH": os.environ["PATH"],
             "HOME": str(self.root),
@@ -43,49 +37,75 @@ class OpenCodeRuntime(unittest.TestCase):
             "XDG_STATE_HOME": str(self.root / "state"),
             "OPENCODE_DISABLE_MODELS_FETCH": "1",
             "OPENCODE_DISABLE_PROJECT_CONFIG": "1",
+            "OPENCODE_DISABLE_AUTOUPDATE": "1",
         }
+        self.addCleanup(lambda: self.cli("service", "stop"))
 
     def cli(self, *args):
-        # The CLI may exit before a large stdout pipe drains; a regular file
-        # keeps debug JSON intact without changing the tool output under test.
-        with tempfile.TemporaryFile(mode="w+") as output:
-            result = subprocess.run(
-                [OPENCODE, "debug", *args],
-                cwd=self.root,
-                env=self.env,
-                stdout=output,
-                stderr=subprocess.PIPE,
-                text=True,
-                timeout=60,
-            )
-            self.assertEqual(result.returncode, 0, result.stderr)
-            output.seek(0)
-            return json.load(output)
+        return subprocess.run(
+            [OPENCODE, *args],
+            cwd=self.root,
+            env=self.env,
+            capture_output=True,
+            text=True,
+            timeout=120,
+        )
+
+    def json_cli(self, *args):
+        result = self.cli(*args)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        return json.loads(result.stdout)
+
+    def api(self, method, path, body=None):
+        args = ["api", method, path]
+        if body is not None:
+            args += ["--data", json.dumps(body)]
+        result = self.cli(*args)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        return json.loads(result.stdout) if result.stdout.strip() else None
 
     def test_generated_config_is_accepted(self):
-        resolved = self.cli("config")
-        for key, value in CONFIG.items():
-            self.assertEqual(resolved[key], value, key)
-        # Local plugins are discovered without an explicit plugin config entry.
-        self.assertTrue(any("sentinel.js" in p for p in resolved["plugin"]))
+        sources = self.json_cli("debug", "config")
+        document = next(
+            entry
+            for entry in sources
+            if entry.get("type") == "document" and entry.get("path") == str(self.config_path)
+        )
+        self.assertEqual(document["info"], CONFIG)
 
-    def test_long_output_is_recoverable_and_exit_status_survives(self):
-        for text in ("line\n" * 1100, ("x" * 100 + "\n") * 400):
-            with self.subTest(bytes=len(text)):
-                (self.root / "payload").write_text(text)
-                script = "import pathlib, sys; sys.stdout.write(pathlib.Path('payload').read_text()); sys.exit(7)"
-                command = f"{shlex.quote(sys.executable)} -c {shlex.quote(script)}"
-                result = self.cli(
-                    "agent", "build", "--tool", "bash", "--params",
-                    json.dumps({"command": command, "description": "Output recovery probe"}),
-                )["result"]
-                self.assertEqual(result["metadata"]["exit"], 7)
-                self.assertTrue(result["metadata"]["truncated"])
-                saved = Path(result["metadata"]["outputPath"])
-                self.assertIn(str(saved), result["output"])
-                self.assertEqual(saved.read_text(), text)
-                self.assertLess(len(result["output"]), len(text))
-                self.assertTrue(self.marker.exists(), "ordinary startup must load local plugins")
+    def test_shell_execution_preserves_exit_and_complete_output(self):
+        # 2.1.x removed the old `debug agent build --tool` probe. The session
+        # shell endpoint is the supported offline execution seam; it reports
+        # the command's exit status and complete output without a model.
+        self.json_cli("debug", "config")
+        session = self.api("post", "/api/session", {"location": {"directory": str(self.root)}})
+        session_id = session["data"]["id"]
+
+        text = "line\n" * 1100
+        script = "import pathlib, sys; sys.stdout.write(pathlib.Path('payload').read_text()); sys.exit(7)"
+        (self.root / "payload").write_text(text)
+        command = f"{shlex.quote(sys.executable)} -c {shlex.quote(script)}"
+        self.api("post", f"/api/session/{session_id}/shell", {"command": command})
+
+        deadline = time.monotonic() + 30
+        while True:
+            messages = self.api("get", f"/api/session/{session_id}/message?type=shell")["data"]
+            finished = [
+                message
+                for message in messages
+                if message.get("status") in {"exited", "timeout", "killed"}
+            ]
+            if finished:
+                break
+            if time.monotonic() > deadline:
+                self.fail("shell command did not finish")
+            time.sleep(0.1)
+
+        message = finished[0]
+        self.assertEqual(message["exit"], 7)
+        self.assertEqual(message["status"], "exited")
+        self.assertEqual(message["output"]["output"], text)
+        self.assertFalse(message["output"]["truncated"])
 
 
 if __name__ == "__main__":

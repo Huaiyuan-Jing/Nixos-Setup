@@ -3,8 +3,10 @@
 # the opencode multi-agent routing architecture are gone. No host may enable a
 # litellm proxy; the llm-router module/script/package/test tree is absent from
 # the active config; and the generated opencode config is the minimal default
-# (no provider, no custom agent definitions, no pinned model), so
-# opencode runs as a single default agent with per-host native auth.
+# (no custom provider, no custom agent definitions, no pinned model), so
+# opencode runs as a single default agent with per-host native auth. Catalog
+# model limit overrides, such as the GPT-6.1 Sol long-context window, are
+# allowed and pinned by check 17.
 {
   lib,
   pkgs,
@@ -24,7 +26,7 @@
     && lib.assertMsg (!lib.hasInfix "litellm" (ocText host))
     "${name}: generated opencode config must not reference litellm"
     && lib.assertMsg (!(oc ? provider) && !(oc ? agent) && !(oc ? model) && !(oc ? small_model))
-    "${name}: generated opencode config must be the minimal default (no provider/agent/model — single default agent)"
+    "${name}: generated opencode config must not define a custom provider/agent/model (single default agent; catalog limit overrides are allowed)"
     && lib.assertMsg ((oc."$schema" or null) == "https://opencode.ai/config.json")
     "${name}: generated opencode config must declare the opencode schema";
 

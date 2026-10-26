@@ -3,12 +3,27 @@
   lib,
   pkgs,
   hosts,
+  inputs,
   ...
 }: let
   c = import ./lib.nix {inherit lib pkgs;};
   firstHome = (lib.head (lib.attrValues hosts)).config.home-manager.users.hyjing;
   generated = pkgs.writeText "opencode-check.json" firstHome.xdg.configFile."opencode/opencode.jsonc".text;
-  opencode = pkgs.opencode;
+  opencode = inputs.llm-agents.packages.${pkgs.stdenv.hostPlatform.system}.opencode2;
+  solWindow = {
+    limit = {
+      context = 1050000;
+      input = 922000;
+      output = 128000;
+    };
+  };
+  expectedProviders = {
+    openai.models = {
+      "gpt-6.1-sol" = solWindow;
+      "gpt-6.1-sol-fast" = solWindow;
+      "gpt-6.1-sol-ultrafast" = solWindow;
+    };
+  };
   assertHost = host: name: let
     home = host.config.home-manager.users.hyjing;
     oc = builtins.fromJSON home.xdg.configFile."opencode/opencode.jsonc".text;
@@ -25,8 +40,10 @@
       }
     )
     "${name}: use recoverable tool previews (1000 lines / 32 KiB)"
-    && lib.assertMsg (builtins.attrNames oc == ["$schema" "instructions" "tool_output"])
-    "${name}: token economy must preserve native models, reasoning, tools, skills and compaction defaults"
+    && lib.assertMsg ((oc.providers or {}) == expectedProviders)
+    "${name}: only GPT-6.1 Sol may restore the 1.05M catalog window"
+    && lib.assertMsg (builtins.attrNames oc == ["$schema" "instructions" "providers" "tool_output"])
+    "${name}: token economy must preserve native models, reasoning, tools, skills and compaction defaults except the Sol long-context override"
     && lib.assertMsg ((oc.instructions or []) == ["${home.xdg.configHome}/opencode/token-economy.md"])
     "${name}: OpenCode must load the shared token-economy instructions"
     && lib.assertMsg (home.xdg.configFile ? "opencode/token-economy.md")
@@ -35,7 +52,7 @@ in
   (c.mkHostCheck "17-opencode-token-economy" assertHost (lib.attrValues hosts)).overrideAttrs {
     buildCommand = ''
       ${pkgs.python3}/bin/python3 ${./opencode-runtime.py} ${generated} \
-        ${opencode}/bin/opencode -v
+        ${opencode}/bin/opencode2
       touch "$out"
     '';
   }

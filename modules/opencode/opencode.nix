@@ -4,8 +4,9 @@
 # The model-routing architecture (per-host proxy + custom agent zoo pinned to
 # the reasoning/coding/quick proxy aliases) is removed (ADR 0007 superseded by
 # ADR 0008). opencode is now a SINGLE default agent: the
-# generated config adds only recoverable output previews and shared workflow
-# instructions (no provider, custom agents or pinned model). Native auth decides the model at
+# generated config adds only recoverable output previews, shared workflow
+# instructions and the Sol-only context window below (no custom provider,
+# agents or pinned model). Native auth decides the model at
 # runtime (`opencode auth login`; ChatGPT/Codex subscription first). No
 # secret-shaped literal or provider key ever belongs in this file.
 #
@@ -20,12 +21,33 @@
 # its archify/ subdir; its CLI runs on Node.js, installed in
 # modules/home/common.nix). node_modules/ and package*.json stay per-host
 # (build artifacts, gitignored by opencode itself).
+#
+# ChatGPT OAuth context caps: OpenCode's built-in
+# `opencode.provider.openai-context-caps` plugin lowers OpenAI model windows
+# for ChatGPT sign-ins (GPT-6.1 Sol: 500k input; GPT-6 Astra: 272k input).
+# The per-model limit override below restores the catalog 1.05M window for
+# GPT-6.1 Sol only. Astra keeps the upstream cap because its long-context
+# price is 5–10x Sol's. Set both `context` and `input` (compaction may prefer
+# either) and keep input at the verified 922k backend ceiling.
 {
   config,
   inputs,
   pkgs,
   ...
-}: {
+}: let
+  solWindow = {
+    limit = {
+      context = 1050000;
+      input = 922000;
+      output = 128000;
+    };
+  };
+  solModelIds = [
+    "gpt-6.1-sol"
+    "gpt-6.1-sol-fast"
+    "gpt-6.1-sol-ultrafast"
+  ];
+in {
   # The only OpenCode CLI. Upstream names the v2 executable `opencode2`; the
   # nixpkgs `opencode` was removed, and `modules/zsh/zshrc.zsh` binds
   # `opencode`/`oc` to this binary (TERM=xterm-256color for TUI compatibility).
@@ -41,6 +63,13 @@
         max_bytes = 32768;
       };
       instructions = ["${config.xdg.configHome}/opencode/token-economy.md"];
+      providers.openai.models = builtins.listToAttrs (
+        map (id: {
+          name = id;
+          value = solWindow;
+        })
+        solModelIds
+      );
     };
     force = true;
   };
