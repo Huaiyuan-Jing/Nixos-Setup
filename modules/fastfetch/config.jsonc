@@ -1,6 +1,8 @@
 {
   "$schema": "https://github.com/fastfetch-cli/fastfetch/raw/dev/doc/json_schema.json",
   "logo": {
+    "type": "builtin",
+    "source": "nixos",
     "color": {
       "1": "magenta",
       "2": "blue",
@@ -8,93 +10,162 @@
       "4": "green",
       "5": "black",
       "6": "white",
-      "7": "red",
-      "9": "reset_"
+      "7": "red"
     },
     "padding": {
-      "right": 2
+      "top": 2,
+      "right": 3
     }
   },
   "display": {
+    "separator": "  ",
     "bar": {
       "char": {
-        "elapsed": "/",
-        "total": "/"
+        "elapsed": "■",
+        "total": " "
       },
-      "width": 20
+      "width": 12
     },
     "percent": {
-      "type": 3,
-      "color": {
-        "green": "red",
-        "yellow": "red"
-      },
-      "ndigits": 2
-    },
-    "key": {
-      "width": 15
-    },
-    // "color": "blink_",
-    "separator": " ~> "
+      "type": 2
+    }
   },
   "modules": [
-    "break",
-    "break",
-    "break",
-    "break",
     {
       "type": "title",
-      "format": "{6}{7}{#yellow}{8}{#}"
+      "color": {
+        "user": "magenta",
+        "at": "white",
+        "host": "cyan"
+      }
     },
     "separator",
     {
       "type": "os",
-      "format": "{#blue}{1}{#} {#yellow}{13}{#} ({#blue}{12}{#})"
+      "key": "╭─{icon}",
+      "keyColor": "green",
+      "format": "{pretty-name} ({arch})"
     },
     {
-      "type": "localip",
-      "showIpv6": false,
-      "showMac": false,
-      "compact": true
+      "type": "kernel",
+      "key": "├─{icon}",
+      "keyColor": "green"
     },
     {
-      "type": "publicip"
+      "type": "shell",
+      "key": "├─{icon}",
+      "keyColor": "green"
     },
-    "shell",
+    {
+      "type": "packages",
+      "key": "├─{icon}",
+      "keyColor": "green"
+    },
+    {
+      "type": "uptime",
+      "key": "╰─{icon}",
+      "keyColor": "green"
+    },
     "break",
-    "uptime",
     {
-      "type": "command",
-      "key": "OS life",
-      "text": "b=$(stat -c %w /); [ \"$b\" = \"-\" ] && b=$(stat -c %y /); d=$(( ($(date +%s) - $(date -d \"$b\" +%s)) / 86400 )); printf '%s days (%s)' \"$d\" \"$(date -d \"$b\" +%F)\""
+      "type": "host",
+      "key": "╭─{icon}",
+      "keyColor": "blue",
+      "format": "{name}"
     },
     {
       "type": "cpu",
+      "key": "├─{icon}",
+      "keyColor": "blue",
       "showPeCoreCount": true,
       "temp": true
     },
     {
       "type": "gpu",
-      "key": "GPU",
-      "hideType": "integrated"
+      "key": "├─{icon}",
+      "keyColor": "blue"
+    },
+    {
+      "type": "sound",
+      "key": "├─{icon}",
+      "keyColor": "blue",
+      "format": "{name}"
     },
     {
       "type": "memory",
-      "key": "RAM"
+      "key": "├─{icon}",
+      "keyColor": "blue",
+      "format": "{percentage-bar} {used} / {total}"
+    },
+    {
+      "type": "swap",
+      "key": "├─{icon}",
+      "keyColor": "blue",
+      "format": "{percentage-bar} {used} / {total}"
+    },
+    {
+      "type": "disk",
+      "key": "├─{icon}",
+      "keyColor": "blue",
+      "format": "{size-percentage-bar} {size-used} / {size-total} - {filesystem} ({mountpoint})"
+    },
+    {
+      "type": "localip",
+      "key": "╰─{icon}",
+      "keyColor": "blue",
+      "showIpv6": false,
+      "showMac": false,
+      "compact": true
     },
     "break",
     {
-      "type": "disk"
+      "type": "display",
+      "key": "╭─{icon}",
+      "keyColor": "yellow",
+      "compactType": "original-with-refresh-rate"
+    },
+    {
+      "type": "de",
+      "key": "├─{icon}",
+      "keyColor": "yellow"
+    },
+    {
+      "type": "wm",
+      "key": "├─{icon}",
+      "keyColor": "yellow"
+    },
+    {
+      "type": "theme",
+      "key": "├─{icon}",
+      "keyColor": "yellow"
+    },
+    {
+      "type": "icons",
+      "key": "├─{icon}",
+      "keyColor": "yellow"
+    },
+    {
+      "type": "cursor",
+      "key": "├─{icon}",
+      "keyColor": "yellow"
+    },
+    {
+      "type": "font",
+      "key": "├─{icon}",
+      "keyColor": "yellow"
+    },
+    {
+      "type": "terminal",
+      "key": "╰─{icon}",
+      "keyColor": "yellow"
     },
     "break",
     {
-      "type": "media",
-      "format": "{5}: <{#underline_yellow}{1}{#}> {?3}by {#1}{3}{#}{?}"
-    },
-    {
-      "type": "sound"
-    },
-    "break",
-    "colors"
+      "type": "colors",
+      "paddingLeft": 2,
+      "block": {
+        "width": 3
+      }
+    }
   ]
 }

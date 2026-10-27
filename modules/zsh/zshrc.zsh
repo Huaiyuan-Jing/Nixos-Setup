@@ -2,7 +2,7 @@
 # non-interactive zsh to verify the exported functions without running
 # fastfetch or touching the GPG agent.
 if [[ -o interactive ]]; then
-  fastfetch --logo NixOS2
+  fastfetch
 
   # Set GPG_TTY before refreshing the agent: Home Manager exports it later in
   # .zshrc, and services.gpg-agent only refreshes the startup TTY when SSH
