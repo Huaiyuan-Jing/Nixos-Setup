@@ -38,11 +38,16 @@ state is involved.
   clipboard. `<C-p>` pastes files from the system clipboard into the current
   directory, with overwrite/rename/skip prompts on name conflicts.
 
-The clipboard plugin uses `wl-copy`/`wl-paste` from `wl-clipboard`, already in
-`extraPackages`. It handles regular local files only: TrueNAS SFTP entries are
-skipped, and a TTY/SSH session without a display server makes copy/paste a
-silent no-op. `x` writes the same `text/uri-list` as copy, so GUI applications
-receive copied files rather than a true cut.
+The plugin is installed as `system-clipboard`, not `clipboard`: Yazi 26.9.1
+ships a built-in plugin under the name `clipboard`, and invoking a custom
+plugin with that name prints a deprecation popup. The pinned package is still
+`pkgs.yaziPlugins.clipboard` (XYenon's plugin).
+
+The system-clipboard plugin uses `wl-copy`/`wl-paste` from `wl-clipboard`,
+already in `extraPackages`. It handles regular local files only: TrueNAS SFTP
+entries are skipped, and a TTY/SSH session without a display server makes
+copy/paste a silent no-op. `x` writes the same `text/uri-list` as copy, so GUI
+applications receive copied files rather than a true cut.
 
 ## Starship header
 
@@ -142,7 +147,7 @@ exec zsh
 
 Check 33 verifies both hosts' package/configuration contracts, Zsh directory
 following and cleanup (including spaces/newlines, invalid paths and remote URLs),
-generated TOML/Lua, the pinned smart-filter/smart-paste/clipboard plugins and
+generated TOML/Lua, the pinned smart-filter/smart-paste/system-clipboard plugins and
 their keymaps, `wl-clipboard` availability, actual document/data/media reader
 fixtures, SVG/archive/video/PDF backends, and real Yazi/Piper/Glow plus
 Starship-header rendering in an isolated pseudo-terminal.
@@ -156,6 +161,6 @@ Sources: [quick start](https://yazi-rs.github.io/docs/quick-start/#shell-wrapper
 [Piper](https://github.com/yazi-rs/plugins/tree/main/piper.yazi),
 [smart-filter](https://github.com/yazi-rs/plugins/tree/main/smart-filter.yazi),
 [smart-paste](https://github.com/yazi-rs/plugins/tree/main/smart-paste.yazi),
-[clipboard](https://github.com/XYenon/clipboard.yazi),
+[clipboard plugin](https://github.com/XYenon/clipboard.yazi),
 [Pandoc sandbox](https://pandoc.org/MANUAL.html#option--sandbox), and
 [26.9.1 SFTP handler](https://github.com/sxyazi/yazi/blob/v26.9.1/yazi-vfs/src/engine/sftp/conn.rs).

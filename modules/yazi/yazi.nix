@@ -47,7 +47,9 @@ in {
       # Paste into the hovered directory, or into the CWD when a file is hovered.
       "smart-paste" = pkgs.yaziPlugins.smart-paste;
       # File-level system clipboard; wl-clipboard is already in extraPackages.
-      clipboard = pkgs.yaziPlugins.clipboard;
+      # Yazi 26.9.1 reserves the plugin name `clipboard` for its built-in one,
+      # so the custom plugin must use a different name.
+      system-clipboard = pkgs.yaziPlugins.clipboard;
     };
 
     settings.plugin = {
@@ -116,17 +118,17 @@ in {
       # Yank/cut as before, then mirror the file list into the system clipboard.
       {
         on = "y";
-        run = ["yank" "plugin clipboard -- --action=copy"];
+        run = ["yank" "plugin system-clipboard -- --action=copy"];
         desc = "Yank files and copy to system clipboard";
       }
       {
         on = "x";
-        run = ["yank --cut" "plugin clipboard -- --action=copy"];
+        run = ["yank --cut" "plugin system-clipboard -- --action=copy"];
         desc = "Cut files and copy to system clipboard";
       }
       {
         on = "<C-p>";
-        run = "plugin clipboard -- --action=paste";
+        run = "plugin system-clipboard -- --action=paste";
         desc = "Paste files from system clipboard";
       }
     ];

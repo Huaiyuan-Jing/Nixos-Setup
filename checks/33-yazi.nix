@@ -51,20 +51,23 @@
     && lib.assertMsg (
       (yazi.plugins."smart-filter".package.drvPath or "") == host.pkgs.yaziPlugins.smart-filter.drvPath
       && (yazi.plugins."smart-paste".package.drvPath or "") == host.pkgs.yaziPlugins.smart-paste.drvPath
-      && (yazi.plugins.clipboard.package.drvPath or "") == host.pkgs.yaziPlugins.clipboard.drvPath
+      && (yazi.plugins.system-clipboard.package.drvPath or "") == host.pkgs.yaziPlugins.clipboard.drvPath
+      # Yazi 26.9.1+ reserves the built-in plugin name `clipboard`; a custom
+      # plugin with that name triggers a deprecation popup on every yank.
+      && !(yazi.plugins ? clipboard)
     )
-    "${name}: smart-filter, smart-paste and clipboard must use the pinned nixpkgs plugins"
+    "${name}: smart-filter, smart-paste and system-clipboard must use the pinned nixpkgs plugins"
     && lib.assertMsg (
       lib.any (k: k.on == "F" && k.run == "plugin smart-filter") keys
       && !lib.any (k: k.on == "f") keys
       && lib.any (k: k.on == "p" && k.run == "plugin smart-paste") keys
-      && lib.any (k: k.on == "y" && k.run == ["yank" "plugin clipboard -- --action=copy"]) keys
-      && lib.any (k: k.on == "x" && k.run == ["yank --cut" "plugin clipboard -- --action=copy"]) keys
-      && lib.any (k: k.on == "<C-p>" && k.run == "plugin clipboard -- --action=paste") keys
+      && lib.any (k: k.on == "y" && k.run == ["yank" "plugin system-clipboard -- --action=copy"]) keys
+      && lib.any (k: k.on == "x" && k.run == ["yank --cut" "plugin system-clipboard -- --action=copy"]) keys
+      && lib.any (k: k.on == "<C-p>" && k.run == "plugin system-clipboard -- --action=paste") keys
     )
-    "${name}: smart filter/paste and clipboard must be bound to F, p, y, x and Ctrl-p, leaving native f untouched"
+    "${name}: smart filter/paste and system clipboard must be bound to F, p, y, x and Ctrl-p, leaving native f untouched"
     && lib.assertMsg (lib.any (p: (p.pname or p.name or "") == "wl-clipboard") yazi.extraPackages)
-    "${name}: clipboard integration requires wl-clipboard on Yazi's PATH";
+    "${name}: system clipboard integration requires wl-clipboard on Yazi's PATH";
 in
   (c.mkHostCheck "33-yazi" assertHost (lib.attrValues hosts)).overrideAttrs (_: {
     nativeBuildInputs = [pkgs.zsh (pkgs.python3.withPackages (p: [p.pyarrow p.openpyxl]))];
