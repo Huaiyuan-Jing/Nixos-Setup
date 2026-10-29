@@ -6,6 +6,9 @@
       # https://ghostty.org/docs/config/reference#window-inherit-working-directory
       working-directory = "home";
       window-inherit-working-directory = false;
+      # Copy selections to both the system and primary selection clipboards.
+      # https://ghostty.org/docs/config/reference#copy-on-select
+      copy-on-select = "clipboard";
       font-family = "JetBrainsMono Nerd Font";
       theme = "Everforest Dark Hard";
       background-opacity = 0.95;

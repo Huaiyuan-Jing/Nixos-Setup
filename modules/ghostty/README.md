@@ -18,6 +18,10 @@ New windows start in the user's home directory (`working-directory = home`,
 previously focused window's directory, which can make `Mod+Return` reopen a
 project folder. Tabs and splits retain their default directory inheritance.
 
+Selecting text automatically copies it to both the system and selection
+clipboards (`copy-on-select = clipboard`). Paste with `Ctrl+Shift+V` in Ghostty
+or `Ctrl+V` in other applications.
+
 Background blur is deliberately omitted: [Ghostty's blur support](https://ghostty.org/docs/config/reference#background-blur)
 depends on the compositor (macOS and selected Linux desktops such as KDE), and
 does not provide the old blur intensity under this Niri setup. There is no
@@ -58,4 +62,5 @@ Configuration references: [font](https://ghostty.org/docs/config/reference#font-
 [cell opacity](https://ghostty.org/docs/config/reference#background-opacity-cells),
 [working directory](https://ghostty.org/docs/config/reference#working-directory),
 [window directory inheritance](https://ghostty.org/docs/config/reference#window-inherit-working-directory),
+[copy on select](https://ghostty.org/docs/config/reference#copy-on-select),
 [app-id](https://ghostty.org/docs/config/reference#class).
