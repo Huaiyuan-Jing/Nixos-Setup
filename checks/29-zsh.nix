@@ -212,7 +212,7 @@ in
   (c.mkHostCheck "29-zsh" assertHost (lib.attrValues hosts)).overrideAttrs (old: {
     ok = old.ok && structure;
     buildCommand = ''
-      export PATH=${lib.makeBinPath extractPackages}:$PATH
+      export PATH=${lib.makeBinPath (extractPackages ++ [pkgs.jujutsu])}:$PATH
       for cmd in ${lib.escapeShellArgs extractCommands}; do
         command -v "$cmd" >/dev/null || {
           echo "missing extract backend: $cmd" >&2
@@ -222,6 +222,7 @@ in
       ${pkgs.zsh}/bin/zsh -n ${../modules/zsh/zshrc.zsh}
       ${pkgs.zsh}/bin/zsh -f ${rebuildProbe}
       ${pkgs.zsh}/bin/zsh -f -c 'source ${../modules/zsh/zshrc.zsh}; (( $+functions[update] && $+functions[opencode2] && $+functions[opencode] && $+functions[oc] ))'
+      ${pkgs.zsh}/bin/zsh -f ${./zsh-update.zsh} ${../modules/zsh/zshrc.zsh}
       ${lib.concatMapStringsSep "\n" (host: let
         home = host.config.home-manager.users.hyjing;
         sudoPlugin =

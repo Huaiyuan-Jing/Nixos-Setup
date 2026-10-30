@@ -116,6 +116,36 @@ Keep the package list and `checks/29-zsh.nix` in sync when changing it.
 - `ABBR_USER_ABBREVIATIONS_FILE` is pinned in `programs.zsh.localVariables` so
   a stale `~/.config/zsh/abbreviations` cannot shadow the declarative set.
 
+## Updating dependencies
+
+`update` fetches/rebases with Jujutsu, updates `flake.lock`, checks the flake,
+commits the lockfile, moves `master`, pushes and rebuilds when needed. Every
+failed step stops the sequence with a nonzero status; failed updates or checks
+leave the lockfile available for inspection without committing or pushing it.
+The caller's directory and directory stack are preserved, including on failure.
+
+Jujutsu can return success from a rebase that introduces conflicts. `update`
+checks the working copy **and all its ancestors** before fetching and after
+rebasing, and stops before invoking Nix if any are conflicted. Inspect with:
+
+```sh
+jj status
+jj log -r '::@ & conflicts()'
+```
+
+Resolve the conflicts before retrying. If the conflicted commit is the parent,
+edit the files in the working copy, review `jj diff`, then squash only the
+resolution paths into that parent (for example,
+`jj squash --use-destination-message -- flake.lock`). Resolving the working-copy
+file alone does not resolve the ancestor. Compare both dependency pins before
+choosing a lockfile resolution; do not blindly drop other inputs' updates.
+
+To use a repaired helper before a system rebuild installs the new `~/.zshrc`:
+
+```zsh
+source ~/Nixos-Setup/modules/zsh/zshrc.zsh
+```
+
 ## Verify and apply
 
 ```sh
@@ -139,6 +169,9 @@ It also runs the deployment example with stubbed commands under `EXTENDED_GLOB`
 to catch quoting regressions without invoking sudo or rebuilding.
 The standalone sudo plugin is tested in a real ZLE session for Esc Esc
 prefix/removal, history recall and `sudo -e`, without executing the edited line.
+Check 29 also tests `update`'s failure boundaries and success paths with stubbed
+external commands, plus ancestor-conflict detection after a real, isolated
+Jujutsu rebase. These probes never fetch, push or rebuild the system.
 
 ## Caveats
 

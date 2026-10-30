@@ -63,16 +63,26 @@ function y() {
 }
 
 # Update the flake via Jujutsu, commit flake.lock, push, and rebuild.
-update() {
-  pushd "$HOME/Nixos-Setup" >/dev/null || return 1
+update() (
+  # Keep the caller's directory/stack unchanged on every exit path. Interactive
+  # shells do not use errexit, so each fallible step must be checked explicitly.
+  cd -- "$HOME/Nixos-Setup" || return 1
 
   local remote_bookmark="master@origin"
   local remote_before remote_after remote_updated need_rebuild update_log changes commit_msg
+  local conflicts lock_diff check_log
+
+  conflicts="$(jj log -r '::@ & conflicts()' --no-graph -T 'commit_id ++ "\n"')" || return $?
+  if [[ -n "$conflicts" ]]; then
+    echo "Unresolved Jujutsu conflicts: update stopped before fetching." >&2
+    echo "Inspect with: jj log -r '::@ & conflicts()'" >&2
+    return 1
+  fi
 
   echo "Pulling latest changes via Jujutsu..."
-  remote_before="$(jj log -r "$remote_bookmark" --no-graph -T 'commit_id' 2>/dev/null)"
-  jj git fetch
-  remote_after="$(jj log -r "$remote_bookmark" --no-graph -T 'commit_id' 2>/dev/null)"
+  remote_before="$(jj log -r "$remote_bookmark" --no-graph -T 'commit_id')" || return $?
+  jj git fetch || return $?
+  remote_after="$(jj log -r "$remote_bookmark" --no-graph -T 'commit_id')" || return $?
 
   remote_updated=0
   if [[ -n "$remote_after" && "$remote_before" != "$remote_after" ]]; then
@@ -81,21 +91,31 @@ update() {
   fi
 
   # Rebase the working copy onto the remote main branch to avoid divergence.
-  if jj log -r "$remote_bookmark" --no-graph -T commit_id >/dev/null 2>&1; then
-    echo "Rebasing onto $remote_bookmark..."
-    jj rebase -d "$remote_bookmark"
-  else
-    echo "Remote bookmark $remote_bookmark not found, skipping rebase."
+  echo "Rebasing onto $remote_bookmark..."
+  jj rebase -d "$remote_bookmark" || return $?
+
+  # A successful jj rebase may still introduce conflicts, including in parents
+  # of the empty working-copy commit. Do not feed conflict markers to Nix.
+  conflicts="$(jj log -r '::@ & conflicts()' --no-graph -T 'commit_id ++ "\n"')" || return $?
+  if [[ -n "$conflicts" ]]; then
+    echo "Rebase left unresolved Jujutsu conflicts: no flake update, push or rebuild performed." >&2
+    echo "Inspect with: jj log -r '::@ & conflicts()'" >&2
+    return 1
   fi
 
   need_rebuild=0
 
   echo "Updating nix flake..."
-  update_log="$(nix flake update 2>&1)"
+  if ! update_log="$(nix flake update 2>&1)"; then
+    printf '%s\n' "$update_log"
+    echo "nix flake update failed: no commit, push or rebuild performed." >&2
+    return 1
+  fi
   printf '%s\n' "$update_log"
 
   # Check if flake.lock has been modified in Jujutsu.
-  if [[ -n "$(jj diff -- flake.lock)" ]]; then
+  lock_diff="$(jj diff -- flake.lock)" || return $?
+  if [[ -n "$lock_diff" ]]; then
     # Gate the push: the flake checks must pass against the new lock before
     # it is committed, so a failing check never reaches the remote.
     echo "Running flake checks before committing flake.lock..."
@@ -116,14 +136,14 @@ update() {
 
     commit_msg="chore(flake): update flake.lock $changes"
 
-    jj commit -m "$commit_msg" flake.lock
+    jj commit -m "$commit_msg" flake.lock || return $?
 
     # Move the master bookmark to the commit just created (@-).
     echo "Moving master bookmark to the new commit..."
-    jj bookmark set master -r @-
+    jj bookmark move master --to @- || return $?
 
     echo "Pushing changes to remote..."
-    jj git push
+    jj git push || return $?
 
     need_rebuild=1
   fi
@@ -134,10 +154,9 @@ update() {
 
   if [[ "$need_rebuild" -eq 1 ]]; then
     echo "Rebuilding and switching NixOS configuration..."
-    sudo nixos-rebuild switch --flake ".#$(hostname)"
+    sudo nixos-rebuild switch --flake ".#$(hostname)" || return $?
   else
     echo "No remote updates and flake.lock unchanged. No system rebuild needed."
   fi
 
-  popd >/dev/null
-}
+)
