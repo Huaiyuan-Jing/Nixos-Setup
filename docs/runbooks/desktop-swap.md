@@ -2,8 +2,8 @@
 
 `hosts/desktop/default.nix` selects `/swap/swapfile`: a **64 GiB** disk-backed
 swap file, priority **0**. Shared zram stays at **20%** of RAM, priority **5**.
-The host override replaces the original swap-partition entry from the generated
-hardware configuration. Its LUKS mapping remains available for rollback.
+Disk swap is owned by the host configuration; the generated hardware file has
+no swap-partition entry, and initrd unlocks only the two Btrfs members.
 
 ## Allocation is runtime state
 
@@ -46,9 +46,35 @@ versions print `ERROR` while returning zero. Actual successful `swapon` and the
 entry in `/proc/swaps` are required before replacing the existing disk swap.
 
 After the file is active, apply the host configuration with
-`sudo nixos-rebuild switch --flake '.#desktop'`. A switch removes the old disk
-swap entry; verify that the active disk swap is the 64 GiB file and that zram
-remains active. Swap activation itself needs no reboot.
+`sudo nixos-rebuild switch --flake '.#desktop'`. Verify that the active disk swap
+is the 64 GiB file and that zram remains active. Swap activation itself needs
+no reboot.
+
+## Reclaimed swap partition
+
+On 2026-10-30, the former `nvme0n1p3` was reclaimed online by extending
+`nvme0n1p2` to its former end, adding **9448931328 bytes (about 8.8 GiB)** to
+Btrfs. This preserved the EFI partition, GPT disk/partition UUIDs and the
+root partition's starting sector **2101248**. Root's LUKS UUID stays
+`4c48651d-7fe3-47ce-9c2e-4e4433cacdc7`. Growth proceeds outside-in: GPT partition,
+kernel partition view, LUKS mapping, then Btrfs **device 1**. Each layer must
+report the expected new size before proceeding to the next.
+
+Verified final sizes: `p2` is **1999323058176** bytes; its LUKS mapping and
+Btrfs device 1 are **1999306280960** bytes. Btrfs device 2 remains
+**512092344320** bytes. The 64 GiB swap file and zram stayed active throughout;
+no reboot was needed.
+
+The pre-change GPT sectors, text/JSON tables and both affected LUKS headers are
+backed up under `/var/backups/desktop-swap-reclaim/backup-EUlcMDLK/` (root-only).
+The one-time helpers live in `.scratch/desktop-swap-reclaim/`. Install the initrd
+without the old swap unlock entry before removing the partition. If the kernel
+rejects an online partition update, stop before growing the mapping/filesystem.
+The updated generation was installed and verified as the default boot entry.
+Older boot generations can still require the deleted swap device; remove that
+unlock declaration and rebuild before using one as a rollback target.
+After Btrfs has grown, restoring the old partition table alone would truncate
+the filesystem; these backups are recovery inputs, not an automatic undo.
 
 ## Maintenance
 
@@ -60,4 +86,6 @@ disabling this file for filesystem maintenance. Re-verify placement before
 re-enabling it after relocation or snapshot operations.
 
 Sources: [Btrfs swap-file constraints](https://btrfs.readthedocs.io/en/latest/Swapfile.html),
+[Btrfs filesystem resizing](https://btrfs.readthedocs.io/en/latest/btrfs-filesystem.html),
+[cryptsetup resize](https://man7.org/linux/man-pages/man8/cryptsetup-resize.8.html),
 [FICLONERANGE](https://man7.org/linux/man-pages/man2/FICLONERANGE.2const.html).

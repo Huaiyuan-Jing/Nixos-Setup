@@ -38,7 +38,7 @@ in {
   # 64 GiB, preallocated and swapon-verified on one device of the Btrfs pool.
   # Omit size: automatic recreation could place extents on multiple devices.
   # Provisioning and maintenance: docs/runbooks/desktop-swap.md.
-  swapDevices = lib.mkForce [
+  swapDevices = [
     {
       device = "/swap/swapfile";
       priority = 0;
@@ -70,8 +70,6 @@ in {
     clinfo
     nvtopPackages.full # Intel xe today, Intel + AMD after the OCuLink migration.
   ];
-
-  boot.initrd.luks.devices."luks-95ab918a-c407-4712-8385-c7ee3e3894d3".device = "/dev/disk/by-uuid/95ab918a-c407-4712-8385-c7ee3e3894d3";
 
   boot.initrd.luks.devices."luks-788e945c-8e63-44d5-826b-934661d84f6d".device = "/dev/disk/by-uuid/788e945c-8e63-44d5-826b-934661d84f6d";
 
