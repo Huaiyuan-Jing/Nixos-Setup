@@ -15,6 +15,14 @@ On a fresh NixOS install (LUKS + UEFI, user `hyjing`), follow [`docs/runbooks/on
 - **OpenCode 2**: `opencode2` is the only OpenCode CLI, installed through Home Manager from the locked `numtide/llm-agents.nix` flake (minimal generated config; skills synced from pinned flake inputs). The nixpkgs `opencode` is uninstalled; zsh binds `opencode` and `oc` to `opencode2` with `TERM=xterm-256color`. Models/auth are per-host opencode-native — run `opencode auth login` (ChatGPT/Codex subscription first). The local model-routing proxy was removed (ADR 0008). See [`modules/opencode/README.md`](modules/opencode/README.md) for updates and verification.
 - **Sync**: Documents, Code, CalibreLib synced between every host and the TrueNAS via Syncthing
 
+## Temporary GTK2 compatibility
+
+Lutris' upstream FHS game runtime still includes 64-bit and 32-bit GTK2.
+`modules/system/common.nix` allows only the `gtk+` package's `broken` problem with
+a warning; other broken packages remain blocked (check 36). GTK2 is scheduled
+for removal before NixOS 27.05. Remove this exception and `checks/36-lutris-gtk2.nix`
+once Lutris no longer needs GTK2; do not enable global `allowBroken`.
+
 ## Architecture
 
 ![NixOS 双机架构总览](docs/architecture/architecture.png)

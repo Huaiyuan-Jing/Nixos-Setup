@@ -90,6 +90,10 @@
 
   # programs.firefox.enable = true;
   nixpkgs.config.allowUnfree = true;
+  # Lutris' FHS game runtime still needs GTK2 on both architectures. Keep the
+  # package-specific warning, not allowBroken; remove when Lutris drops GTK2.
+  # https://nixos.org/manual/nixpkgs/unstable/#sec-problems
+  nixpkgs.config.problems.handlers."gtk+".broken = "warn";
 
   nix.settings = {
     experimental-features = ["nix-command" "flakes"];
