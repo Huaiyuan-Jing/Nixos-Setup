@@ -5,16 +5,15 @@
 # the reasoning/coding/quick proxy aliases) is removed (ADR 0007 superseded by
 # ADR 0008). opencode is now a SINGLE default agent: the
 # generated config adds only recoverable output previews, shared workflow
-# instructions and the Sol-only context window below (no custom provider,
-# agents or pinned model). Native auth decides the model at
+# instructions, Superpowers and the Sol-only context window below (no custom
+# provider, agents or pinned model). Native auth decides the model at
 # runtime (`opencode auth login`; ChatGPT/Codex subscription first). No
 # secret-shaped literal or provider key ever belongs in this file.
 #
-# Skills: ~/.config/opencode/skills is single-sourced too — `agent-skills`
-# comes from the pinned agent-skills flake input (github:addyosmani/agent-skills,
-# symlinked as the whole repo so skills resolve their shared references/ and
-# agents/ material), `matt` comes from the pinned matt-skills input
-# (github:mattpocock/skills, also symlinked as the whole repo),
+# Skills: Superpowers is loaded as a V2 plugin from its pinned repo directory;
+# the plugin registers its skills and workflow bootstrap. The remaining packs
+# live under ~/.config/opencode/skills: `matt` comes from the matt-skills input
+# (github:mattpocock/skills, symlinked as the whole repo),
 # `uiux` comes from the pinned uiux-skills input
 # (github:nextlevelbuilder/ui-ux-pro-max-skill, its .claude/skills subtree),
 # `archify` comes from the pinned archify-skills input (github:tt-a1i/archify,
@@ -57,6 +56,9 @@ in {
   xdg.configFile."opencode/opencode.jsonc" = {
     text = builtins.toJSON {
       "$schema" = "https://opencode.ai/config.json";
+      # Upstream's local V2 install requires the directory containing index.js:
+      # https://github.com/obra/superpowers/blob/v7.0.2/.opencode/INSTALL.md
+      plugins = ["${inputs.superpowers}"];
       # Full output stays on disk; this limits only the initial context preview.
       tool_output = {
         max_lines = 1000;
@@ -76,7 +78,6 @@ in {
 
   xdg.configFile."opencode/token-economy.md".source = ./token-economy.md;
 
-  xdg.configFile."opencode/skills/agent-skills".source = inputs.agent-skills;
   xdg.configFile."opencode/skills/matt".source = inputs.matt-skills;
   xdg.configFile."opencode/skills/uiux".source = "${inputs.uiux-skills}/.claude/skills";
   xdg.configFile."opencode/skills/archify".source = "${inputs.archify-skills}/archify";

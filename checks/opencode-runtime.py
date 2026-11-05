@@ -1,4 +1,4 @@
-"""Exercise config resolution and the session shell API without model requests or user auth."""
+"""Exercise config, plugin skills and the shell API without model requests or user auth."""
 
 import json
 import os
@@ -42,14 +42,21 @@ class OpenCodeRuntime(unittest.TestCase):
         self.addCleanup(lambda: self.cli("service", "stop"))
 
     def cli(self, *args):
-        return subprocess.run(
-            [OPENCODE, *args],
-            cwd=self.root,
-            env=self.env,
-            capture_output=True,
-            text=True,
-            timeout=120,
-        )
+        # 2.2.5 can exit before a large API response drains through a pipe.
+        # A regular file captures the complete skill catalog (~180 KiB).
+        with tempfile.TemporaryFile(mode="w+") as stdout:
+            result = subprocess.run(
+                [OPENCODE, *args],
+                cwd=self.root,
+                env=self.env,
+                stdout=stdout,
+                stderr=subprocess.PIPE,
+                text=True,
+                timeout=120,
+            )
+            stdout.seek(0)
+            result.stdout = stdout.read()
+            return result
 
     def json_cli(self, *args):
         result = self.cli(*args)
@@ -72,6 +79,29 @@ class OpenCodeRuntime(unittest.TestCase):
             if entry.get("type") == "document" and entry.get("path") == str(self.config_path)
         )
         self.assertEqual(document["info"], CONFIG)
+
+    def test_superpowers_registers_native_skills(self):
+        # Plugin initialization continues after the service starts accepting API calls.
+        deadline = time.monotonic() + 30
+        while True:
+            plugins = self.api("get", "/api/plugin")["data"]
+            matches = [plugin for plugin in plugins if plugin.get("id") == "superpowers"]
+            if matches or time.monotonic() > deadline:
+                break
+            time.sleep(0.1)
+        self.assertEqual(len(matches), 1, plugins)
+        self.assertEqual(matches[0]["state"]["status"], "active", matches[0])
+
+        source = Path(CONFIG["plugins"][0]) / "skills"
+        expected = {path.parent.name: path for path in source.glob("*/SKILL.md")}
+        self.assertIn("using-superpowers", expected)
+        skills = self.api("get", "/api/skill")["data"]
+        for skill_id, path in expected.items():
+            with self.subTest(skill=skill_id):
+                registered = [skill for skill in skills if skill["id"] == skill_id]
+                self.assertEqual(len(registered), 1)
+                self.assertEqual(Path(registered[0]["path"]), path)
+                self.assertTrue(registered[0]["content"].strip())
 
     def test_shell_execution_preserves_exit_and_complete_output(self):
         # 2.1.x removed the old `debug agent build --tool` probe. The session

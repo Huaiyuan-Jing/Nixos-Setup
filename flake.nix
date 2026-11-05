@@ -37,15 +37,14 @@
       url = "github:Huaiyuan-Jing/bypy-nix";
       inputs.nixpkgs.follows = "nixpkgs";
     };
-    # Addy Osmani's agent-skills pack: synced declaratively into
-    # ~/.config/opencode/skills/agent-skills (pinned to a rev; bump here to
-    # update the skills, then re-lock). The whole repo is symlinked so the
-    # skills can resolve their shared references/ and agents/ material.
-    agent-skills = {
-      url = "github:addyosmani/agent-skills/aeac41d4d005999432bb7312f7ff06383a91d59d";
+    # Superpowers v7.0.2: OpenCode V2 loads the pinned repo directory as a
+    # plugin; it registers skills and injects its workflow bootstrap.
+    # Bump the rev here, then re-lock to update both hosts together.
+    superpowers = {
+      url = "github:obra/superpowers/22f0b463e7a5e579904dd6211a520321035526f7";
       flake = false;
     };
-    # Restore Matt Pocock's skills alongside agent-skills at the previous pin.
+    # Matt Pocock's skills supplement Superpowers.
     # The whole repo is symlinked into ~/.config/opencode/skills/matt.
     matt-skills = {
       url = "github:mattpocock/skills/5b15a47f2d7150f545fbcacbfe381787fc0230dc";

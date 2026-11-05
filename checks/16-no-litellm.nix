@@ -19,7 +19,7 @@
   ocText = host: host.config.home-manager.users.hyjing.xdg.configFile."opencode/opencode.jsonc".text;
 
   assertHost = host: name: let
-    oc = builtins.fromJSON (ocText host);
+    oc = builtins.fromJSON (builtins.unsafeDiscardStringContext (ocText host));
   in
     lib.assertMsg (!host.config.services.litellm.enable)
     "${name}: services.litellm must not be enabled (LiteLLM proxy removed, ADR 0008)"

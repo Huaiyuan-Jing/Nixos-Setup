@@ -141,7 +141,7 @@ Steam runs with CachyOS's x86-64-v3-compiled Proton (`proton-cachyos_x86_64_v3`,
 `modules/vpn/school.nix` installs the NM openconnect plugin + openconnect CLI. The connection profile is **runtime state** (created by `vpn-up.sh` on first run, like the Syncthing runtime config) because NM forks edited declarative profiles — see ADR `docs/adr/0006-school-vpn-access.md`. Usage: `scripts/vpn-up.sh [push|sms|code]` (default push) / `scripts/vpn-down.sh`, wired as zsh abbreviations `vpn` / `vpnd`; Duo is interactive every time. The pass entry `vpn/uiuc` (line 1 = NetID, line 2 = campus password) is set up interactively by vpn-up on first run if missing. The auth group constant `OpenConnect1 (Split)` lives in `scripts/vpn-up.sh` — if the school renames it, openconnect prints the valid groups on stderr. `checks/13-school-vpn.nix` pins gateway/plugin/script decisions.
 
 ### OpenCode (single default agent, OpenCode 2 CLI)
-OpenCode runs with native per-host auth/model selection and one default agent (ADR 0008). The only CLI is `opencode2`, installed through Home Manager in `modules/opencode/opencode.nix` from the locked `llm-agents` flake input (`numtide/llm-agents.nix`); the nixpkgs `opencode` is uninstalled. `modules/zsh/zshrc.zsh` binds `opencode` and `oc` to `opencode2`, keeping `TERM=xterm-256color` for TUI compatibility. `modules/opencode/opencode.nix` configures recoverable output previews, short workflow instructions, and the pinned skill inputs symlinked under `~/.config/opencode/skills` (`agent-skills`, `matt`, `uiux`, `archify`). It also restores the catalog 1.05M window (922k input + 128k output) for GPT-6.1 Sol (standard/fast/ultrafast) through per-model `limit` overrides; GPT-6 Astra keeps the upstream ChatGPT OAuth cap. Start with plain `opencode`; the existing per-host RTK plugin loads normally. Archify's CLI needs `nodejs` (installed in `modules/home/common.nix`). Checks 16/17 pin the architecture and token-economy behavior; check 25 verifies both hosts' package selection, the absence of the nixpkgs `opencode`, the zsh wrappers, and isolated CLI startup. Check 27 pins all four skill sources on both hosts; check 29 pins the Zsh shell and every preserved abbreviation/function.
+OpenCode runs with native per-host auth/model selection and one default agent (ADR 0008). The only CLI is `opencode2`, installed through Home Manager in `modules/opencode/opencode.nix` from the locked `llm-agents` flake input (`numtide/llm-agents.nix`); the nixpkgs `opencode` is uninstalled. `modules/zsh/zshrc.zsh` binds `opencode` and `oc` to `opencode2`, keeping `TERM=xterm-256color` for TUI compatibility. `modules/opencode/opencode.nix` configures recoverable output previews, short workflow instructions, the pinned Superpowers V2 plugin, and the skill inputs symlinked under `~/.config/opencode/skills` (`matt`, `uiux`, `archify`). Superpowers loads from its Nix store repository directory and registers its own skills/bootstrap. The module also restores the catalog 1.05M window (922k input + 128k output) for GPT-6.1 Sol (standard/fast/ultrafast) through per-model `limit` overrides; GPT-6 Astra keeps the upstream ChatGPT OAuth cap. Start with plain `opencode`; the existing per-host RTK plugin loads normally. Archify's CLI needs `nodejs` (installed in `modules/home/common.nix`). Checks 16/17 pin the architecture, token-economy behavior and runtime Superpowers skill registration; check 25 verifies both hosts' package selection, the absence of the nixpkgs `opencode`, the zsh wrappers, and isolated CLI startup. Check 27 pins the Superpowers plugin and three skill links on both hosts; check 29 pins the Zsh shell and every preserved abbreviation/function.
 
 When changing OpenCode packages, configuration, skills, auth or token economy, read `modules/opencode/README.md` for the source-of-truth paths, deployment steps and runtime caveats. Tokens stay in OpenCode's native auth state, never in the repo or pass.
 
@@ -244,7 +244,7 @@ _This file is auto-maintained. Update when significant structural changes are ma
 
 ## Agent skills
 
-This repo uses [Addy Osmani's agent-skills](https://github.com/addyosmani/agent-skills) pack. `modules/opencode/opencode.nix` deploys the pinned flake input as `~/.config/opencode/skills/agent-skills`, so OpenCode discovers every `SKILL.md` under it. Skills also activate from their own descriptions; when a request matches one, load it with the `skill` tool before acting and follow its workflow rather than partially applying it.
+This repo uses [Superpowers](https://github.com/obra/superpowers). `modules/opencode/opencode.nix` loads the pinned `superpowers` flake input through OpenCode V2's `plugins` array. The plugin registers skills and injects the `using-superpowers` bootstrap. Invoke skills with their bare IDs through the native `skill` tool (for example, `brainstorming`, without the `superpowers:` prefix). When a request matches a skill's description, load it before acting and follow its workflow; an already-injected bootstrap does not need loading again.
 
 [Matt Pocock's skills](https://github.com/mattpocock/skills) are also installed on both hosts at `~/.config/opencode/skills/matt` from the pinned `matt-skills` input. They supplement the existing packs; the workflow mapping and `.scratch/` tracker conventions below remain the defaults.
 
@@ -252,26 +252,27 @@ This repo uses [Addy Osmani's agent-skills](https://github.com/addyosmani/agent-
 
 | Intent | Skill |
 | ------ | ----- |
-| Underspecified ask / "interview me" / "grill me" | `interview-me` |
-| New feature, change or project | `spec-driven-development` |
-| Breaking a spec into tasks | `planning-and-task-breakdown` |
-| Implementing a change | `incremental-implementation` + `test-driven-development` |
-| Bug, failing build or test, unexpected behaviour | `debugging-and-error-recovery` |
-| Review before merge | `code-review-and-quality` |
-| Simplifying working code | `code-simplification` |
-| Module/API boundary design | `api-and-interface-design` |
-| Niri/widget/HTML interface work | `frontend-ui-engineering` |
-| Secrets, firewall/exposure, input handling | `security-and-hardening` |
-| Measuring before optimising | `performance-optimization` |
-| Architectural decision / ADR | `documentation-and-adrs` |
-| Commits, bookmarks, change sizing | `git-workflow-and-versioning` |
-| Which skill applies at all | `using-agent-skills` |
+| New feature, design or unclear requirements | `brainstorming` |
+| Stress-test a plan / "grill me" | `grilling` (Matt) |
+| Breaking requirements into tasks | `writing-plans` |
+| Implementing an approved plan | `executing-plans` + `test-driven-development` |
+| Delegated implementation | `subagent-driven-development` |
+| Independent parallel tasks | `dispatching-parallel-agents` |
+| Bug, failing build or test, unexpected behaviour | `systematic-debugging` |
+| Review before merge / respond to review | `requesting-code-review` / `receiving-code-review` |
+| Completion claims | `verification-before-completion` |
+| Module/API boundary design | `codebase-design` (Matt) |
+| Niri/widget/HTML interface work | `ui-ux-pro-max` |
+| Architectural decision / ADR | `domain-modeling` (Matt) |
+| Finish a change | `finishing-a-development-branch` (use the repo's `jj` commands) |
+| Agent instructions / skills | `writing-for-agents` (Matt) / `writing-skills` |
+| Superpowers installation or discovery problems | `diagnosing-superpowers` |
 
-Ground framework/library choices in official docs (`source-driven-development`), and take an adversarial pass on high-stakes or irreversible changes (`doubt-driven-development`). The deployed pack also carries shared checklists at `agent-skills/references/` and review personas at `agent-skills/agents/` (relative to `~/.config/opencode/skills/`); whole-repo deployment keeps their relative paths working.
+Ground framework/library choices in official docs, and review high-stakes or irreversible changes before applying them. For secrets or exposure changes, use this repo's threat model and security checks. Superpowers' Git examples must be adapted to this repo's `jj` workflow; commits use `jj commit`, followed by `jj bookmark move master --to @-`.
 
 ### Issue tracker
 
-Issues live as markdown files under `.scratch/<feature-slug>/` (local-markdown tracker; the directory is gitignored, so tickets never enter public history). Planning follows `planning-and-task-breakdown`, which treats this tracker as its task-list target (one file per task) and `spec.md` as the plan document. See `docs/agents/issue-tracker.md`.
+Issues live as markdown files under `.scratch/<feature-slug>/` (local-markdown tracker; the directory is gitignored, so tickets never enter public history). `brainstorming` and `writing-plans` use this tracker instead of their default `docs/superpowers/` paths: `spec.md` holds the design/plan and `issues/` holds one file per task. See `docs/agents/issue-tracker.md`.
 
 ### Triage labels
 

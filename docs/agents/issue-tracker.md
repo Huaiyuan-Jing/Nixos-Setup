@@ -10,15 +10,15 @@ Issues and specs for this repo live as markdown files in `.scratch/` (gitignored
 - Triage state is recorded as a `Status:` line near the top of each issue file (see `triage-labels.md` for the label strings)
 - Comments and conversation history append to the bottom of the file under a `## Comments` heading
 
-## Planning with the agent-skills pack
+## Planning with Superpowers
 
-`planning-and-task-breakdown` defaults to `tasks/plan.md` + `tasks/todo.md`. This repo's agent rules designate the `.scratch/` tracker instead, so:
+`brainstorming` and `writing-plans` default to documents under `docs/superpowers/`. This repo's agent rules override those locations with the local `.scratch/` tracker:
 
-- The **plan document** is `.scratch/<feature-slug>/spec.md` (design decisions, risks, open questions).
-- The **task list target** is `.scratch/<feature-slug>/issues/`, one file per task — not `tasks/todo.md`. Do not maintain a parallel `tasks/` checklist.
+- The **design and plan document** is `.scratch/<feature-slug>/spec.md` (requirements, approved design, implementation approach, risks, open questions).
+- The **task list target** is `.scratch/<feature-slug>/issues/`, one file per task, with the skill's checkable steps. Keep one authoritative task list here.
 - `spec.md` records that the tasks are tracked under `.scratch/<feature-slug>/issues/`, so downstream sessions know where to look.
 
-Each task file mirrors the skill's task structure: description, acceptance criteria (what "done" means for that task, distinct from the project-wide Definition of Done), verification steps, dependencies, files likely touched, and estimated scope. Update `Status:` as work progresses and append findings under `## Comments`; do not rewrite history, and never bulk-close or delete another plan's open tasks.
+Each task file mirrors the skill's task structure: description, acceptance criteria, exact files and interfaces, verification commands, dependencies, and checkbox steps. Link each task back to `spec.md`; executors read both. Use `verification-before-completion` before declaring success, including the checks required by `AGENTS.md`. Update `Status:` as work progresses and append findings under `## Comments`; do not rewrite history, and never bulk-close or delete another plan's open tasks.
 
 ## When a skill says "publish to the issue tracker"
 

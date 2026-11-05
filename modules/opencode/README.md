@@ -37,7 +37,9 @@ The manually hosted OpenCode 2 server uses TCP 4096 on both hosts. The firewall 
 
 `opencode.nix` generates `~/.config/opencode/opencode.jsonc` and the short `token-economy.md` instruction file. The schema-only baseline from ADR 0008 was extended on 2026-09-10 with native output previews and workflow instructions. Model, provider, reasoning effort, agent steps, tools and compaction settings remain at their native/runtime defaults, with one exception: `providers.openai.models` restores the catalog 1,050,000-token window (922,000 input + 128,000 output) for GPT-6.1 Sol (standard, fast and ultrafast). OpenCode's built-in `opencode.provider.openai-context-caps` plugin otherwise caps ChatGPT OAuth sign-ins at 500,000 input (628,000 context) for Sol. GPT-6 Astra keeps the upstream 272,000-input cap because its long-context price is 5–10× Sol's.
 
-`~/.config/opencode/skills` is single-sourced from the pinned flake inputs: `skills/agent-skills` ([`github:addyosmani/agent-skills`](https://github.com/addyosmani/agent-skills), symlinked as the whole repo so skills resolve their shared `references/` and `agents/` material), `skills/matt` ([`github:mattpocock/skills`](https://github.com/mattpocock/skills), also the whole repo), `skills/uiux` (`github:nextlevelbuilder/ui-ux-pro-max-skill`, its `.claude/skills` subtree), and `skills/archify` (`github:tt-a1i/archify`, its `archify/` subdir). Matt's pack was restored alongside Addy's on 2026-10-17 at its previous pin (`5b15a47f`); the existing repo workflow rules remain unchanged. Bump the pinned revs in `flake.nix` and re-lock to update. Archify's CLI runs with `node bin/archify.mjs` (Node.js >= 18, provided by `modules/home/common.nix`); the skill package itself is dependency-free. `node_modules/` and `package*.json` stay per-host (opencode's own build artifacts, gitignored by opencode itself) — do not sync them. `checks/27-opencode-skills.nix` verifies all four source links on both hosts.
+[Superpowers](https://github.com/obra/superpowers) replaces Addy's pack. The `superpowers` flake input pins v7.0.2 (`22f0b463`); the generated V2 `plugins` array points to its Nix store **repository directory**, which contains `index.js`. This follows the local-install option in the [upstream installation guide](https://github.com/obra/superpowers/blob/v7.0.2/.opencode/INSTALL.md) and [OpenCode V2 plugin loading](https://opencode.ai/v2/docs/plugins). Nix provides an immutable, dependency-free source shared by both hosts, so plugin loading needs no runtime package download. Superpowers requires OpenCode >= 2.0.4 and registers its skills plus the `using-superpowers` bootstrap itself. Home Manager removes the former managed `skills/agent-skills` link on activation; no Superpowers skill symlink or `skills.paths` entry is needed.
+
+The other packs remain pinned flake sources under `~/.config/opencode/skills`: `skills/matt` ([`github:mattpocock/skills`](https://github.com/mattpocock/skills), the whole repo), `skills/uiux` (`github:nextlevelbuilder/ui-ux-pro-max-skill`, its `.claude/skills` subtree), and `skills/archify` (`github:tt-a1i/archify`, its `archify/` subdir). Bump a source's pinned rev in `flake.nix` and run `nix flake lock` to update it, then check and switch both hosts. `opencode plugin update` does not update the Nix-managed local Superpowers source. Archify's CLI runs with `node bin/archify.mjs` (Node.js >= 18, provided by `modules/home/common.nix`); the skill package itself is dependency-free. `node_modules/` and `package*.json` stay per-host — do not sync them. Check 27 verifies the Superpowers registration, removal of Addy's input/link, and the three remaining skill links on both hosts; check 17 exercises actual plugin activation and registration of every bundled Superpowers skill.
 
 ## Auth & models
 
@@ -60,23 +62,28 @@ On each target host, switch its configuration from this checkout:
 sudo nixos-rebuild switch --flake ".#$(hostname)"
 ```
 
-**Quit and restart OpenCode** with plain `opencode`; configuration loads only at startup. If a prior system switch installed the old pure-mode session variable, log out and back in after switching to clear the inherited value.
+OpenCode V2 watches configuration changes and reloads plugins automatically; use `/reload` to force a reload after switching. If a prior system switch installed the old pure-mode session variable, log out and back in after switching to clear the inherited value.
 
 ```sh
 # Public Nix option/type and architecture checks on both hosts:
 nix flake check --no-build
-# Focused CLI integration check (sandboxed, no auth or model requests):
+# Config, Superpowers skill registration and shell API (sandboxed, no auth/model requests):
 nix build '.#checks.x86_64-linux.17-opencode-token-economy' --no-link -L
 # OpenCode 2: both hosts' package selection and isolated CLI startup:
 nix build '.#checks.x86_64-linux.25-opencode2' --no-link -L
-# All four skill packs are installed from the pinned sources on both hosts:
+# Superpowers plugin and three skill links use pinned sources on both hosts:
 nix build '.#checks.x86_64-linux.27-opencode-skills' --no-link -L
 # After switching, confirm the installed OpenCode 2 version:
 opencode2 --version
+# Superpowers should be active; its bundled skills should be registered:
+opencode2 api get /api/plugin
+opencode2 api get /api/skill
 # Confirm the GPT-6.1 Sol window is 1050000 / 922000 / 128000:
 opencode2 api get /api/model
 # Inspect the resolved config sources; projects can override global instructions/limits:
 opencode debug config
 ```
 
-`debug config` lists the resolved configuration sources; in 2.1.x it returns a source list rather than a merged config object. The integration check validates the generated document and exercises the session shell endpoint (exit status and complete output) without model requests or user auth. Tool-preview truncation remains upstream behavior; the check pins its configuration. RTK itself remains per-host runtime state. `checks/16-no-litellm.nix` continues to pin the removed proxy/model-routing architecture.
+You can also ask OpenCode "Tell me about your superpowers" as suggested upstream. Invoke bundled skills by bare ID, for example `brainstorming` or `systematic-debugging`.
+
+`debug config` lists the resolved configuration sources; in 2.1.x it returns a source list rather than a merged config object. The integration check validates the generated document, waits for asynchronous Superpowers activation, verifies its complete native skill catalog, and exercises the session shell endpoint (exit status and complete output) without model requests or user auth. It captures CLI stdout in a regular file because OpenCode 2.2.5 can truncate large API responses when exiting with stdout connected to a pipe. Tool-preview truncation remains upstream behavior; the check pins its configuration. RTK itself remains per-host runtime state. `checks/16-no-litellm.nix` continues to pin the removed proxy/model-routing architecture.
