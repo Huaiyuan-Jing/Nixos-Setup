@@ -73,6 +73,16 @@
     "application/xhtml+xml"
     "application/pdf"
   ];
+  textMimeTypes = import ../nixvim/mime-types.nix;
+  # Preserve these four measured legacy text/XML fallbacks when their parents
+  # move to Neovim. Added Associations advertises support that the existing
+  # Calibre/Helium desktop entries previously supplied only through inheritance.
+  preservedFallbackHandlers = {
+    "text/richtext" = "calibre-ebook-viewer.desktop";
+    "text/enriched" = "calibre-ebook-viewer.desktop";
+    "application/vnd.apple.mpegurl" = "calibre-ebook-viewer.desktop";
+    "application/xspf+xml" = "helium.desktop";
+  };
 in {
   imports = [
     ../calibre/calibre.nix
@@ -149,9 +159,12 @@ in {
     [Default Applications]
     ${lib.concatMapStringsSep "\n" (mime: "${mime}=${archiveManager}") archiveMimeTypes}
     ${lib.concatMapStringsSep "\n" (mime: "${mime}=helium.desktop") browserMimeTypes}
+    ${lib.concatMapStringsSep "\n" (mime: "${mime}=nvim.desktop") textMimeTypes}
+    ${lib.concatStringsSep "\n" (lib.mapAttrsToList (mime: handler: "${mime}=${handler}") preservedFallbackHandlers)}
 
     [Added Associations]
     application/pdf=helium.desktop;
+    ${lib.concatStringsSep "\n" (lib.mapAttrsToList (mime: handler: "${mime}=${handler};") preservedFallbackHandlers)}
   '';
   xdg.configFile."mimeapps.list".force = true;
 

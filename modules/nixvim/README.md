@@ -4,6 +4,39 @@ All hosts import `nixvim.nix` through the common Home Manager configuration.
 Nixvim is the default editor (`EDITOR` and `VISUAL`). Launch with `nvim`;
 `vi` and `vim` are not aliases.
 
+## Desktop text-file defaults
+
+File-manager/XDG opens of editable text use `nvim.desktop` on both hosts, rather
+than Calibre. `mime-types.nix` is the shared allowlist for the desktop entry and
+the existing managed `mimeapps.list`: plain text, Markdown (including aliases),
+source/scripts, build/config files, JSON/JSON5, YAML, TOML, XML, CSV, logs and
+patches. Add supported formats there, with representative coverage in check 37.
+
+The Home Manager entry launches the configured Ghostty with
+`<ghostty> -e <configured-nvim> -- %F`, with absolute executable paths and
+`Terminal=false`. Multiple filenames stay separate literal arguments, including
+spaces, Unicode, shell metacharacters and leading-dash basenames; no shell
+command string or external terminal-discovery helper is involved.
+
+HTML/XHTML, HTTP/HTTPS and PDF retain Helium defaults. SVG and other images,
+ebooks, Office/rich-text documents, archives and audio/video are not editor
+associations; installed dedicated handlers remain available, and File Roller
+keeps its archive defaults. This is an explicit allowlist, not every descendant
+of `text/plain` or XML: those include rich documents and media playlists.
+
+Four protected subtypes previously had only inherited text/XML handlers.
+`modules/home/common.nix` preserves their measured old effective defaults:
+`text/richtext`, `text/enriched` and `application/vnd.apple.mpegurl` stay with
+`calibre-ebook-viewer.desktop`; `application/xspf+xml` stays with `helium.desktop`.
+Each has both a Default Applications entry and an Added Associations entry,
+because the existing desktop entries did not advertise those exact types.
+This prevents the new Neovim parent defaults from capturing them; it preserves
+legacy behavior rather than choosing a new rich-document/media application.
+
+A desktop launch inherits the graphical session's environment, not a project's
+devShell. Start from the project shell as described below when language tools
+are needed.
+
 ## Provenance and maintenance
 
 The starting point is [wverac/nixvim](https://github.com/wverac/nixvim), inspected
@@ -130,6 +163,7 @@ Leader is Space.
 
 ```sh
 nix flake check --no-build
+nix build '.#checks.x86_64-linux.37-text-file-handler' '.#checks.x86_64-linux.26-default-browser' '.#checks.x86_64-linux.34-archive-handler' --no-link -L
 nix build '.#checks.x86_64-linux.23-nixvim-runtime' --no-link -L
 nix build '.#nixosConfigurations.framework.config.home-manager.users.hyjing.programs.nixvim.build.package' --no-link
 ```
@@ -144,7 +178,23 @@ leave, buffer leave and focus loss (with unnamed buffers left untouched), and
 checks the file tree's resolved sources and missing-LSP action messages. Test
 tools are dependencies of the check only.
 
+Check 37 verifies both hosts' text defaults and configured launcher, validates
+the generated desktop file, and runs real GIO resolution against competing
+Calibre, Helium and LibreOffice entries plus headless protected-format viewers.
+It compares protected-type defaults from a frozen old browser/archive policy
+(with only the old PDF added association) against the final associations plus
+the generated Neovim entry, including SVG, FictionBook, RTF, flat-XML Office
+formats and playlists. The old fixture contains none of the new preservation
+entries; the four legacy fallback handlers are independently asserted before
+and after. A terminal capture double replaces only Ghostty for a bounded,
+headless multi-file `gio launch` argument test; it does not start a graphical
+terminal or edit files. Checks 26 and 34 retain browser/archive regression
+coverage.
+
 Deploy on each target host with `sudo nixos-rebuild switch --flake '.#<host>'`.
+That activation installs the desktop entry and text associations; repository
+edits alone do not change running defaults, and no `xdg-mime default` commands
+are needed.
 After switching, reopen the login session for editor environment variables and
 restart Ghostty for its font setting.
 
