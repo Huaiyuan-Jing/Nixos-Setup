@@ -29,9 +29,12 @@
       fcitx5-gtk
     ];
   };
-  services.scx = {
+  services.scx-loader = {
     enable = true;
-    # scheduler = "scx_rusty";
+    config = {
+      default_sched = "scx_lavd";
+      default_mode = "Auto";
+    };
   };
 
   boot.tmp = {
