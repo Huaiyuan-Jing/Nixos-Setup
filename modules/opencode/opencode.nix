@@ -5,7 +5,8 @@
 # the reasoning/coding/quick proxy aliases) is removed (ADR 0007 superseded by
 # ADR 0008). opencode is now a SINGLE default agent: the
 # generated config adds only recoverable output previews, shared workflow
-# instructions, Superpowers and the Sol-only context window below (no custom
+# instructions, Superpowers, the two pinned sidebar plugins (user-message
+# timeline + project sessions) and the Sol-only context window below (no custom
 # provider, agents or pinned model). Native auth decides the model at
 # runtime (`opencode auth login`; ChatGPT/Codex subscription first). No
 # secret-shaped literal or provider key ever belongs in this file.
@@ -46,6 +47,46 @@
     "gpt-6.1-sol-fast"
     "gpt-6.1-sol-ultrafast"
   ];
+  # Published OpenCode 2 sidebar plugins. The npm tarball already contains the
+  # built parts (`dist/index.js` or `dist/server.js` plus `dist/tui.js`), so it
+  # is unpacked into a plain store directory and loaded like any local plugin
+  # directory: OpenCode reads `package.json` `exports` and loads the server part
+  # in `plugins`, which also advertises `tui: true` for the TUI part. Bump the
+  # version and hash together; the tarball hash comes from
+  # `nix store prefetch-file <tarball-url>`.
+  npmPlugin = {
+    pname,
+    version,
+    hash,
+  }:
+    pkgs.stdenvNoCC.mkDerivation {
+      pname = "${pname}-plugin";
+      inherit version;
+      src = pkgs.fetchurl {
+        url = "https://registry.npmjs.org/${pname}/-/${pname}-${version}.tgz";
+        inherit hash;
+      };
+      nativeBuildInputs = [pkgs.gnutar pkgs.gzip];
+      dontUnpack = true;
+      dontConfigure = true;
+      dontBuild = true;
+      installPhase = ''
+        runHook preInstall
+        mkdir -p $out
+        tar -xzf $src --strip-components=1 -C $out
+        runHook postInstall
+      '';
+    };
+  userTimeline = npmPlugin {
+    pname = "opencode-user-timeline";
+    version = "0.2.4";
+    hash = "sha256-gyNxhWRV2rnsoT9NoycYfCHdwU40X+DEsyOz7+oN/kk=";
+  };
+  sessionsSidebar = npmPlugin {
+    pname = "opencode-sessions-sidebar";
+    version = "0.2.0";
+    hash = "sha256-huxW10qX7TKowIM9U2xFiLYx7FwYWfNFBlI238kmpAg=";
+  };
 in {
   # The only OpenCode CLI. Upstream names the v2 executable `opencode2`; the
   # nixpkgs `opencode` was removed, and `modules/zsh/zshrc.zsh` binds
@@ -58,7 +99,13 @@ in {
       "$schema" = "https://opencode.ai/config.json";
       # Upstream's local V2 install requires the directory containing index.js:
       # https://github.com/obra/superpowers/blob/v7.0.2/.opencode/INSTALL.md
-      plugins = ["${inputs.superpowers}"];
+      # The two sidebar plugins are local directories unpacked from their npm
+      # tarballs; `plugin add` would rewrite this file on every switch.
+      plugins = [
+        "${inputs.superpowers}"
+        "${userTimeline}"
+        "${sessionsSidebar}"
+      ];
       # Full output stays on disk; this limits only the initial context preview.
       tool_output = {
         max_lines = 1000;

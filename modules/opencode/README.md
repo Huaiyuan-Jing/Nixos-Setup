@@ -41,6 +41,25 @@ The manually hosted OpenCode 2 server uses TCP 4096 on both hosts. The firewall 
 
 The other packs remain pinned flake sources under `~/.config/opencode/skills`: `skills/matt` ([`github:mattpocock/skills`](https://github.com/mattpocock/skills), the whole repo), `skills/uiux` (`github:nextlevelbuilder/ui-ux-pro-max-skill`, its `.claude/skills` subtree), and `skills/archify` (`github:tt-a1i/archify`, its `archify/` subdir). Bump a source's pinned rev in `flake.nix` and run `nix flake lock` to update it, then check and switch both hosts. `opencode plugin update` does not update the Nix-managed local Superpowers source. Archify's CLI runs with `node bin/archify.mjs` (Node.js >= 18, provided by `modules/home/common.nix`); the skill package itself is dependency-free. `node_modules/` and `package*.json` stay per-host — do not sync them. Check 27 verifies the Superpowers registration, removal of Addy's input/link, and the three remaining skill links on both hosts; check 17 exercises actual plugin activation and registration of every bundled Superpowers skill.
 
+## Sidebar plugins
+
+Two published TUI plugins add panels to the session sidebar on both hosts. They load as local plugin directories unpacked from their pinned npm tarballs, so each host runs the same tested build without a runtime package download:
+
+| Plugin | Version | Sidebar panel | Controls |
+| --- | --- | --- | --- |
+| [`opencode-user-timeline`](https://github.com/huahai0202/opencode-user-timeline) | 0.2.4 | user-message timeline with click-to-jump | `Alt+U`, `/nodes`, command palette |
+| [`opencode-sessions-sidebar`](https://github.com/Mangome/opencode-sessions-sidebar) | 0.2.0 | the project's active sessions, click to switch | header to collapse, `/sessions-count` |
+
+Both packages ship built parts: a server entry (`dist/index.js` or `dist/server.js`) that advertises `tui: true`, and `dist/tui.js` through the package's `./tui` export. That is why they go in the generated `plugins` array next to Superpowers rather than `cli.json`: the TUI loads the TUI parts of the plugins its server loads, and both panels then mount in `sidebar.content`. `opencode plugin add` is deliberately not used — it would rewrite the Home Manager-generated `opencode.jsonc` on the next switch.
+
+`npmPlugin` in `opencode.nix` unpacks each tarball into a store directory. Bump one by editing its `version` and `hash`:
+
+```sh
+nix store prefetch-file https://registry.npmjs.org/opencode-user-timeline/-/opencode-user-timeline-<version>.tgz --json
+```
+
+Check 27 verifies both pinned versions and entry points on disk, then starts an isolated service and requires both plugins active with the TUI feature in `/api/plugin`.
+
 ## Auth & models
 
 Model/provider are opencode-native **runtime state per host**: run `opencode auth login` on each machine (ChatGPT/Codex subscription first). Tokens live in opencode's own auth state on the host — never in the repo and never in pass.
@@ -75,7 +94,8 @@ nix build '.#checks.x86_64-linux.25-opencode2' --no-link -L
 nix build '.#checks.x86_64-linux.27-opencode-skills' --no-link -L
 # After switching, confirm the installed OpenCode 2 version:
 opencode2 --version
-# Superpowers should be active; its bundled skills should be registered:
+# Superpowers should be active (server only); its bundled skills should be
+# registered. Both sidebar plugins should be active with the tui feature:
 opencode2 api get /api/plugin
 opencode2 api get /api/skill
 # Confirm the GPT-6.1 Sol window is 1050000 / 922000 / 128000:
