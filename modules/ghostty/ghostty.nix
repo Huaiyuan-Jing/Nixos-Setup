@@ -10,7 +10,7 @@
       # https://ghostty.org/docs/config/reference#copy-on-select
       copy-on-select = "clipboard";
       font-family = "JetBrainsMono Nerd Font";
-      theme = "Everforest Dark Hard";
+      theme = "Ayu Mirage";
       background-opacity = 0.95;
       # Include OpenCode's painted backgrounds; text remains opaque.
       # https://ghostty.org/docs/config/reference#background-opacity-cells

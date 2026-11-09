@@ -33,10 +33,10 @@
     # The key-value format normalizes scalar settings to lists for duplicate keys.
     && lib.assertMsg ((terminal.settings.font-family or [])
       == ["JetBrainsMono Nerd Font"]
-      && (terminal.settings.theme or []) == ["Everforest Dark Hard"]
+      && (terminal.settings.theme or []) == ["Ayu Mirage"]
       && (terminal.settings.background-opacity or []) == [0.95]
       && (terminal.settings.background-opacity-cells or []) == [true])
-    "${name}: Ghostty must use the shared icon font, Everforest Dark Hard and 95% background opacity, including OpenCode's painted cells"
+    "${name}: Ghostty must use the shared icon font, Ayu Mirage and 95% background opacity, including OpenCode's painted cells"
     && lib.assertMsg ((terminal.settings.working-directory or [])
       == ["home"]
       && (terminal.settings.window-inherit-working-directory or []) == [false])

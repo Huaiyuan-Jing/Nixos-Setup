@@ -6,7 +6,7 @@ Zsh is configured by Home Manager ([`modules/zsh/zsh.nix`](../zsh/zsh.nix));
 Ghostty's native shell integration handles Zsh without a separate
 terminal-side shell config.
 
-The font remains JetBrainsMono Nerd Font, the theme is Everforest Dark Hard,
+The font remains JetBrainsMono Nerd Font, the theme is Ayu Mirage,
 and background opacity is 0.95. `background-opacity-cells = true` applies that
 opacity to explicit cell backgrounds too, including OpenCode's panels. Text
 remains opaque; other TUIs' painted backgrounds also inherit this opacity.
