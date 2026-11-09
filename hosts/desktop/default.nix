@@ -24,22 +24,6 @@
       ln -sfn "$(basename "$target")" "$out/lib/libze_intel_gpu.so.1"
     '';
   };
-
-  # AAGL's sleepy-launcher predates nixpkgs' Rust "use system libraries" hook,
-  # which exports AWS_LC_SYS_USE_SYSTEM=1 for every cargo build. aws-lc-sys
-  # (pulled in by rustls/reqwest) then refuses to build its bundled copy and
-  # requires a system AWS-LC, so rebuild the AAGL wrapper with aws-lc added.
-  # checks/38-sleepy-launcher-aws-lc.nix fails once upstream handles this
-  # itself; drop this override and use pkgs.sleepy-launcher again then.
-  sleepyLauncher = let
-    unwrapped = pkgs.sleepy-launcher.unwrapped.overrideAttrs (old: {
-      buildInputs = (old.buildInputs or []) ++ [pkgs.aws-lc];
-    });
-  in
-    pkgs.callPackage "${inputs.aagl}/pkgs/sleepy-launcher" {
-      inherit unwrapped;
-      wrapAAGL = pkgs.callPackage "${inputs.aagl}/pkgs/wrapAAGL" {};
-    };
 in {
   imports = [
     # Include the results of the hardware scan.
@@ -90,7 +74,6 @@ in {
   boot.initrd.luks.devices."luks-788e945c-8e63-44d5-826b-934661d84f6d".device = "/dev/disk/by-uuid/788e945c-8e63-44d5-826b-934661d84f6d";
 
   programs.sleepy-launcher.enable = true;
-  programs.sleepy-launcher.package = sleepyLauncher;
   programs.honkers-railway-launcher.enable = true;
   virtualisation.podman.enable = true;
   # XeStrata runs as a transient user service; allow its API only over Tailscale.
