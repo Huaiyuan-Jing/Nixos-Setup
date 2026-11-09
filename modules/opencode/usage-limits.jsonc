@@ -1,0 +1,51 @@
+{
+  "$schema": "https://raw.githubusercontent.com/mynameistito/opencode-plugins/main/packages/opencode-usage-limits/usage-limits.schema.json",
+  "enabled": true,
+  "refreshIntervalSeconds": 60,
+  "requestTimeoutMs": 10000,
+  "showErrors": true,
+  "providers": {
+    "codex": {
+      "enabled": false
+    },
+    "commandcode": {
+      "enabled": true,
+      "authPath": "~/.config/opencode/usage-limits-auth.json"
+    },
+    "deepseek": {
+      "enabled": true
+    },
+    "minimax": {
+      "enabled": true
+    },
+    "moonshotai": {
+      "enabled": true
+    },
+    "moonshotai-cn": {
+      "enabled": true
+    },
+    "novita-ai": {
+      "enabled": true
+    },
+    "opencode-go": {
+      "enabled": true,
+      "authPath": "~/.config/opencode/usage-limits-auth.json"
+    },
+    "openrouter": {
+      "enabled": true
+    },
+    "synthetic": {
+      "enabled": true
+    },
+    "zai": {
+      "enabled": true,
+      "authorizationScheme": "raw"
+    },
+    "qwen": {
+      "enabled": false
+    },
+    "alibaba-token-plan": {
+      "enabled": false
+    }
+  }
+}

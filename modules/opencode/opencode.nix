@@ -6,7 +6,8 @@
 # ADR 0008). opencode is now a SINGLE default agent: the
 # generated config adds only recoverable output previews, shared workflow
 # instructions, Superpowers, the two pinned sidebar plugins (user-message
-# timeline + project sessions) and the Sol-only context window below (no custom
+# timeline + project sessions), the usage-limits TUI plugin configuration and
+# the Sol-only context window below (no custom
 # provider, agents or pinned model). Native auth decides the model at
 # runtime (`opencode auth login`; ChatGPT/Codex subscription first). No
 # secret-shaped literal or provider key ever belongs in this file.
@@ -124,6 +125,11 @@ in {
   };
 
   xdg.configFile."opencode/token-economy.md".source = ./token-economy.md;
+
+  # Config for the manually installed `@mynameistito/opencode-usage-limits`
+  # TUI plugin (see README.md). The plugin package and its `cli.json` entry are
+  # runtime state per host; only this read-only configuration is declared here.
+  xdg.configFile."opencode/usage-limits.jsonc".source = ./usage-limits.jsonc;
 
   xdg.configFile."opencode/skills/matt".source = inputs.matt-skills;
   xdg.configFile."opencode/skills/uiux".source = "${inputs.uiux-skills}/.claude/skills";
