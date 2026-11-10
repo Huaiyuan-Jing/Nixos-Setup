@@ -89,18 +89,24 @@ sudo() {
 }
 
 test_case() {
-  local scenario=$1 expect_success=$2 expected_events=$3 result actual
+  local scenario=$1 expect_success=$2 expected_events=$3 expected_check=$4 result actual saw_check
   rm -f -- "$work/fetched" "$work/rebased"
   : > "$work/events"
   check_log=caller-value
   update > "$work/output" 2>&1
   result=$?
-  actual="$(tr '\n' ' ' < "$work/events")"
+  # The background check races the foreground rebuild, so its position is not
+  # pinned: compare the ordered foreground stages without it and assert its
+  # presence separately ("maybe" covers a check killed by a failed rebuild).
+  actual="$(grep -v '^check$' "$work/events" | tr '\n' ' ')"
   actual="${actual% }"
+  saw_check=no
+  grep -qx check "$work/events" && saw_check=yes
   if (( (result == 0) != expect_success )) ||
      [[ "$actual" != "$expected_events" || "$PWD" != "$start_pwd" ||
-        "${(j: :)dirstack}" != "$start_stack" || "$check_log" != caller-value ]]; then
-    print -u2 -r -- "FAIL $scenario: status=$result, stages=$actual, cwd=$PWD"
+        "${(j: :)dirstack}" != "$start_stack" || "$check_log" != caller-value ]] ||
+     [[ "$expected_check" != maybe && "$saw_check" != "$expected_check" ]]; then
+    print -u2 -r -- "FAIL $scenario: status=$result, stages=$actual, check=$saw_check, cwd=$PWD"
     cat "$work/output" >&2
     (( failures += 1 ))
     # Restore the fixture after a failing implementation changed the caller.
@@ -111,25 +117,25 @@ test_case() {
   fi
 }
 
-test_case existing-conflict 0 'preflight'
-test_case preflight-failure 0 'preflight'
-test_case remote-before-failure 0 'preflight remote-before'
-test_case fetch-failure 0 'preflight remote-before fetch'
-test_case remote-after-failure 0 'preflight remote-before fetch remote-after'
-test_case rebase-failure 0 'preflight remote-before fetch remote-after rebase'
+test_case existing-conflict 0 'preflight' no
+test_case preflight-failure 0 'preflight' no
+test_case remote-before-failure 0 'preflight remote-before' no
+test_case fetch-failure 0 'preflight remote-before fetch' no
+test_case remote-after-failure 0 'preflight remote-before fetch remote-after' no
+test_case rebase-failure 0 'preflight remote-before fetch remote-after rebase' no
 # jj rebase can return success while introducing a conflict in an ancestor.
-test_case rebase-conflict 0 'preflight remote-before fetch remote-after rebase conflicts'
-test_case conflicts-failure 0 'preflight remote-before fetch remote-after rebase conflicts'
-test_case update-failure 0 'preflight remote-before fetch remote-after rebase conflicts update'
-test_case diff-failure 0 'preflight remote-before fetch remote-after rebase conflicts update diff'
-test_case check-failure 0 'preflight remote-before fetch remote-after rebase conflicts update diff check'
-test_case commit-failure 0 'preflight remote-before fetch remote-after rebase conflicts update diff check commit'
-test_case bookmark-failure 0 'preflight remote-before fetch remote-after rebase conflicts update diff check commit bookmark'
-test_case push-failure 0 'preflight remote-before fetch remote-after rebase conflicts update diff check commit bookmark push'
-test_case rebuild-failure 0 'preflight remote-before fetch remote-after rebase conflicts update diff check commit bookmark push rebuild'
-test_case unchanged 1 'preflight remote-before fetch remote-after rebase conflicts update diff'
-test_case remote-only 1 'preflight remote-before fetch remote-after rebase conflicts update diff rebuild'
-test_case success 1 'preflight remote-before fetch remote-after rebase conflicts update diff check commit bookmark push rebuild'
+test_case rebase-conflict 0 'preflight remote-before fetch remote-after rebase conflicts' no
+test_case conflicts-failure 0 'preflight remote-before fetch remote-after rebase conflicts' no
+test_case update-failure 0 'preflight remote-before fetch remote-after rebase conflicts update' no
+test_case diff-failure 0 'preflight remote-before fetch remote-after rebase conflicts update diff' no
+test_case check-failure 0 'preflight remote-before fetch remote-after rebase conflicts update diff rebuild' yes
+test_case commit-failure 0 'preflight remote-before fetch remote-after rebase conflicts update diff rebuild commit' yes
+test_case bookmark-failure 0 'preflight remote-before fetch remote-after rebase conflicts update diff rebuild commit bookmark' yes
+test_case push-failure 0 'preflight remote-before fetch remote-after rebase conflicts update diff rebuild commit bookmark push' yes
+test_case rebuild-failure 0 'preflight remote-before fetch remote-after rebase conflicts update diff rebuild' maybe
+test_case unchanged 1 'preflight remote-before fetch remote-after rebase conflicts update diff' no
+test_case remote-only 1 'preflight remote-before fetch remote-after rebase conflicts update diff rebuild' no
+test_case success 1 'preflight remote-before fetch remote-after rebase conflicts update diff rebuild commit bookmark push' yes
 
 (( failures == 0 )) || exit 1
 

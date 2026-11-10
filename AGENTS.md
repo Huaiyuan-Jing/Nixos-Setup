@@ -165,7 +165,7 @@ nix flake check --no-build
 nix flake update                   # updates all inputs
 ```
 
-`update` (the zsh function in `modules/zsh/zshrc.zsh`) runs `nix flake check --no-build` after `nix flake update` and **before** committing `flake.lock`, so a failing check blocks a stale pin from being committed or pushed. A failing check leaves `flake.lock` uncommitted and unpushed.
+`update` (the zsh function in `modules/zsh/zshrc.zsh`) starts `nix flake check --no-build` (every host and every assertion) **in the background** after `nix flake update` and rebuilds/switches this host at the same time, so the two expensive evaluations overlap instead of running one after the other. `flake.lock` is committed and pushed only after both the check and the rebuild succeed, so a failing check still blocks the push. A failing check leaves `flake.lock` uncommitted and unpushed; because this host has already switched, roll back with `sudo nixos-rebuild switch --rollback` before fixing the check.
 
 ### Kernel deployment (cached kernels)
 ```bash

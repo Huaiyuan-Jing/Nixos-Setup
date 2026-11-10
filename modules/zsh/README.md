@@ -118,11 +118,17 @@ Keep the package list and `checks/29-zsh.nix` in sync when changing it.
 
 ## Updating dependencies
 
-`update` fetches/rebases with Jujutsu, updates `flake.lock`, checks the flake,
-commits the lockfile, moves `master`, pushes and rebuilds when needed. Every
-failed step stops the sequence with a nonzero status; failed updates or checks
-leave the lockfile available for inspection without committing or pushing it.
-The caller's directory and directory stack are preserved, including on failure.
+`update` fetches/rebases with Jujutsu, updates `flake.lock`, starts
+`nix flake check --no-build` in the background (all hosts and every check),
+rebuilds and switches this host while that check runs, then commits the
+lockfile, moves `master` and pushes **only if both the check and the rebuild
+succeeded**. Every failed step stops the sequence with a nonzero status;
+failed updates or checks leave the lockfile available for inspection without
+committing or pushing it. Because the check runs concurrently, a failing check
+leaves the host already switched to the new lock; roll back with
+`sudo nixos-rebuild switch --rollback` if you want the previous generation
+back before fixing the check. The caller's directory and directory stack are
+preserved, including on failure.
 
 Jujutsu can return success from a rebase that introduces conflicts. `update`
 checks the working copy **and all its ancestors** before fetching and after
