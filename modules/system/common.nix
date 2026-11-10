@@ -106,10 +106,12 @@
     trusted-users = ["root" "hyjing"];
   };
 
+  # Weekly GC: keeps a two-week rollback window, then drops old generations
+  # and any store paths no longer referenced by a root.
   nix.gc = {
     automatic = true;
     dates = "weekly";
-    options = "--delete-older-than 7d";
+    options = "--delete-older-than 14d";
   };
   system.stateVersion = "26.05";
 }
