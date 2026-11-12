@@ -49,7 +49,7 @@
     "x-scheme-handler/http"
     "x-scheme-handler/https"
   ];
-  # Frozen pre-change associations, independent of the final configuration.
+  # Browser/archive policy baseline, independent of the final configuration.
   # Do not add the new text defaults or preservation entries to this baseline.
   legacyArchiveMimes = [
     "application/zip"
@@ -111,17 +111,17 @@
   legacyMimeApps = pkgs.writeText "legacy-text-handler-mimeapps.list" ''
     [Default Applications]
     ${lib.concatMapStringsSep "\n" (mime: "${mime}=org.gnome.FileRoller.desktop") legacyArchiveMimes}
-    ${lib.concatMapStringsSep "\n" (mime: "${mime}=helium.desktop") browserMimes}
+    ${lib.concatMapStringsSep "\n" (mime: "${mime}=librewolf.desktop") browserMimes}
 
     [Added Associations]
-    application/pdf=helium.desktop;
+    application/pdf=librewolf.desktop;
   '';
   # Independently measured old effective fallbacks, not new handler choices.
   legacyFallbackHandlers = {
     "text/richtext" = "calibre-ebook-viewer.desktop";
     "text/enriched" = "calibre-ebook-viewer.desktop";
     "application/vnd.apple.mpegurl" = "calibre-ebook-viewer.desktop";
-    "application/xspf+xml" = "helium.desktop";
+    "application/xspf+xml" = "librewolf.desktop";
   };
   # Include text/XML descendants, not just obvious binary formats: inheritance
   # must not redirect the installed document/image/media handlers to Neovim.
@@ -186,8 +186,8 @@
     && lib.assertMsg (lib.length mimes == lib.length (lib.unique mimes) && lib.all (mime: !(forbidden mime)) mimes)
     "${name}: Neovim must not claim wildcard, document, image, archive, media or binary types"
     && lib.all (mime:
-      lib.assertMsg (lib.elem "${mime}=helium.desktop" entries)
-      "${name}: ${mime} must retain its Helium default")
+      lib.assertMsg (lib.elem "${mime}=librewolf.desktop" entries)
+      "${name}: ${mime} must retain its LibreWolf default")
     browserMimes
     && lib.all (mime: let
       handler = legacyFallbackHandlers.${mime};
@@ -208,7 +208,7 @@
       (throw "${name}: generated Home Manager nvim.desktop package is missing")
       hm.home.packages;
     calibre = lib.findFirst (p: lib.getName p == "calibre") null hm.home.packages;
-    helium = lib.findFirst (p: lib.getName p == "helium") null hm.home.packages;
+    librewolf = lib.findFirst (p: lib.getName p == "librewolf") null hm.home.packages;
     libreoffice = lib.findFirst (p: lib.getName p == "libreoffice") null hm.home.packages;
     fixture = pkgs.writeText "text-handler-${name}.json" (builtins.toJSON {
       inherit name browserMimes protectedMimes representativeMimes legacyMimeApps legacyFallbackHandlers;
@@ -218,10 +218,10 @@
       ghostty = lib.getExe hm.programs.ghostty.package;
       nvim = lib.getExe hm.programs.nixvim.build.package;
       calibre = "${calibre}/share/applications/calibre-ebook-viewer.desktop";
-      helium = "${helium}/share/applications/helium.desktop";
+      librewolf = "${librewolf}/share/applications/librewolf.desktop";
       fileRoller = "${host.pkgs.file-roller}/share/applications/org.gnome.FileRoller.desktop";
       officeEntries = map (app: "${libreoffice}/share/applications/${app}.desktop") ["writer" "calc" "impress" "draw"];
-      path = lib.makeBinPath [calibre helium libreoffice host.pkgs.file-roller];
+      path = lib.makeBinPath [calibre librewolf libreoffice host.pkgs.file-roller];
     });
   in
     assert assertHost host name; ''
@@ -256,11 +256,11 @@
     legacy = configparser.ConfigParser(interpolation=None)
     legacy.read(fixture["legacyMimeApps"])
     assert set(legacy.sections()) == {"Default Applications", "Added Associations"}
-    assert dict(legacy["Added Associations"]) == {"application/pdf": "helium.desktop;"}
+    assert dict(legacy["Added Associations"]) == {"application/pdf": "librewolf.desktop;"}
     assert all(mime not in legacy["Default Applications"] for mime in fixture["legacyFallbackHandlers"])
     assert all(handler != "nvim.desktop" for handler in legacy["Default Applications"].values())
     shutil.copyfile(fixture["legacyMimeApps"], config / "mimeapps.list")
-    for key in ("calibre", "helium", "fileRoller"):
+    for key in ("calibre", "librewolf", "fileRoller"):
         source = Path(fixture[key])
         shutil.copyfile(source, apps / source.name)
     for entry in fixture["officeEntries"]:
@@ -322,7 +322,7 @@
         assert final["Added Associations"][mime] == expected + ";", mime
         assert default_for(mime) == expected, ("preserved fallback", mime)
     for mime in fixture["browserMimes"]:
-        assert default_for(mime) == "helium.desktop", mime
+        assert default_for(mime) == "librewolf.desktop", mime
     assert default_for("application/epub+zip") == "calibre-ebook-viewer.desktop"
     assert default_for("application/x-fictionbook+xml") == "writer.desktop"
     assert default_for("application/zip") == "org.gnome.FileRoller.desktop"

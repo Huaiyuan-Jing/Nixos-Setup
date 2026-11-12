@@ -18,7 +18,7 @@ The Home Manager entry launches the configured Ghostty with
 spaces, Unicode, shell metacharacters and leading-dash basenames; no shell
 command string or external terminal-discovery helper is involved.
 
-HTML/XHTML, HTTP/HTTPS and PDF retain Helium defaults. SVG and other images,
+HTML/XHTML, HTTP/HTTPS and PDF retain LibreWolf defaults. SVG and other images,
 ebooks, Office/rich-text documents, archives and audio/video are not editor
 associations; installed dedicated handlers remain available, and File Roller
 keeps its archive defaults. This is an explicit allowlist, not every descendant
@@ -27,7 +27,7 @@ of `text/plain` or XML: those include rich documents and media playlists.
 Four protected subtypes previously had only inherited text/XML handlers.
 `modules/home/common.nix` preserves their measured old effective defaults:
 `text/richtext`, `text/enriched` and `application/vnd.apple.mpegurl` stay with
-`calibre-ebook-viewer.desktop`; `application/xspf+xml` stays with `helium.desktop`.
+`calibre-ebook-viewer.desktop`; `application/xspf+xml` stays with `librewolf.desktop`.
 Each has both a Default Applications entry and an Added Associations entry,
 because the existing desktop entries did not advertise those exact types.
 This prevents the new Neovim parent defaults from capturing them; it preserves
@@ -180,7 +180,7 @@ tools are dependencies of the check only.
 
 Check 37 verifies both hosts' text defaults and configured launcher, validates
 the generated desktop file, and runs real GIO resolution against competing
-Calibre, Helium and LibreOffice entries plus headless protected-format viewers.
+Calibre, LibreWolf and LibreOffice entries plus headless protected-format viewers.
 It compares protected-type defaults from a frozen old browser/archive policy
 (with only the old PDF added association) against the final associations plus
 the generated Neovim entry, including SVG, FictionBook, RTF, flat-XML Office

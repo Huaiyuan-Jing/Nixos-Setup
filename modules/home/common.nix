@@ -76,12 +76,12 @@
   textMimeTypes = import ../nixvim/mime-types.nix;
   # Preserve these four measured legacy text/XML fallbacks when their parents
   # move to Neovim. Added Associations advertises support that the existing
-  # Calibre/Helium desktop entries previously supplied only through inheritance.
+  # Calibre/LibreWolf desktop entries previously supplied only through inheritance.
   preservedFallbackHandlers = {
     "text/richtext" = "calibre-ebook-viewer.desktop";
     "text/enriched" = "calibre-ebook-viewer.desktop";
     "application/vnd.apple.mpegurl" = "calibre-ebook-viewer.desktop";
-    "application/xspf+xml" = "helium.desktop";
+    "application/xspf+xml" = "librewolf.desktop";
   };
 in {
   imports = [
@@ -153,17 +153,17 @@ in {
     btrfs-assistant
   ];
 
-  home.sessionVariables.BROWSER = "helium";
+  home.sessionVariables.BROWSER = "librewolf";
 
   xdg.configFile."mimeapps.list".text = ''
     [Default Applications]
     ${lib.concatMapStringsSep "\n" (mime: "${mime}=${archiveManager}") archiveMimeTypes}
-    ${lib.concatMapStringsSep "\n" (mime: "${mime}=helium.desktop") browserMimeTypes}
+    ${lib.concatMapStringsSep "\n" (mime: "${mime}=librewolf.desktop") browserMimeTypes}
     ${lib.concatMapStringsSep "\n" (mime: "${mime}=nvim.desktop") textMimeTypes}
     ${lib.concatStringsSep "\n" (lib.mapAttrsToList (mime: handler: "${mime}=${handler}") preservedFallbackHandlers)}
 
     [Added Associations]
-    application/pdf=helium.desktop;
+    application/pdf=librewolf.desktop;
     ${lib.concatStringsSep "\n" (lib.mapAttrsToList (mime: handler: "${mime}=${handler};") preservedFallbackHandlers)}
   '';
   xdg.configFile."mimeapps.list".force = true;
