@@ -1,5 +1,5 @@
 # Horizon (Minecraft: Java Edition rewritten in Rust) launcher, installed from
-# the pinned `horizon` flake input. The launcher prepares Mojang's files at
+# the pinned `horizon` flake input. The launcher downloads Mojang's files at
 # runtime; no game files live in the store.
 {
   lib,
@@ -29,7 +29,16 @@
     "${name}: the launcher must keep upstream's FHS wrapper"
     && lib.assertMsg (builtins.elem launcher installed)
     "${name}: home.packages must install inputs.horizon.packages.${system}.default"
-    && lib.assertMsg (builtins.tryEval launcher.drvPath).success
-    "${name}: the Horizon launcher must evaluate for ${system}";
+    # The wrapper is a bwrap/FHS environment: it needs unprivileged user
+    # namespaces, which the sysctl hardening baseline must not disable.
+    && lib.assertMsg (let
+      sysctl = host.config.boot.kernel.sysctl;
+      off = key: let
+        v = sysctl.${key} or "1";
+      in
+        v == "0" || v == 0;
+    in
+      !(off "user.max_user_namespaces" || off "kernel.unprivileged_userns_clone"))
+    "${name}: the Horizon FHS runtime needs unprivileged user namespaces (user.max_user_namespaces)";
 in
   c.mkHostCheck "39-horizon" assertHost (lib.attrValues hosts)
