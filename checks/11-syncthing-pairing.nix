@@ -11,10 +11,6 @@
       id = "default";
       path = "/home/hyjing/Documents";
     };
-    "Code" = {
-      id = "ajz7t-ucwpu";
-      path = "/home/hyjing/Code";
-    };
     "CalibreLib" = {
       id = "wkcpg-nj4tv";
       path = "/home/hyjing/CalibreLib";

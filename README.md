@@ -13,7 +13,7 @@ On a fresh NixOS install (LUKS + UEFI, user `hyjing`), follow [`docs/runbooks/on
 - **Kernel**: precompiled cachyos-lto from Chaotic's binary cache — Zen 4 for desktop's Ryzen 7 7800X3D, generic x86-64 for Framework's Core Ultra 5 325 and other hosts; see [`modules/kernel/README.md`](modules/kernel/README.md)
 - **Shell**: Zsh managed by Home Manager, with Fish-compatible autosuggestions, syntax highlighting, completion, prefix history search, `zsh-abbr` abbreviations, a Starship prompt and zoxide `z`/`zi` directory jumping. Fish's former shortcuts and the `update` function live in [`modules/zsh/`](modules/zsh/); [ADR 0016](docs/adr/0016-zsh-replaces-fish.md) records the migration.
 - **OpenCode 2**: `opencode2` is the only OpenCode CLI, installed through Home Manager from the locked `numtide/llm-agents.nix` flake (minimal generated config; skills synced from pinned flake inputs). The nixpkgs `opencode` is uninstalled; zsh binds `opencode` and `oc` to `opencode2` with `TERM=xterm-256color`. Models/auth are per-host opencode-native — run `opencode auth login` (ChatGPT/Codex subscription first). The local model-routing proxy was removed (ADR 0008). See [`modules/opencode/README.md`](modules/opencode/README.md) for updates and verification.
-- **Sync**: Documents, Code, CalibreLib synced between every host and the TrueNAS via Syncthing
+- **Sync**: Documents and CalibreLib synced between every host and the TrueNAS via Syncthing (the `Code` folder is intentionally excluded)
 
 ## Temporary GTK2 compatibility
 

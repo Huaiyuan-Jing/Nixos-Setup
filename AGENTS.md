@@ -83,11 +83,10 @@ Hardening targets **network attackers** and **secret leakage** only (ADR `docs/a
 ## Key Features & Configuration
 
 ### Multi-Device Setup (Framework ↔ Desktop via Syncthing)
-**Synching:** Documents, Code, CalibreLib folders  
+**Synching:** Documents, CalibreLib folders  
 **Pairing module:** `modules/syncthing/pairing.nix` owns the shared folder set, GUI loopback binding, and user/group/dataDir plumbing. Peers are derived from the mesh declaration: every other registered host is a peer, plus the external devices (`mesh.externalDevices`, e.g. the TrueNAS) that share the same folder set. A flake check asserts all hosts' folder maps are identical and each device set matches the mesh.
 **Folders synced between devices:**
 - **Documents**: `/home/hyjing/Documents` (syncthing folder "default" on both)
-- **Code**: `/home/hyjing/Code` (folder "ajz7t-ucwpu")
 - **CalibreLib**: `/home/hyjing/CalibreLib`  (library "wkcpg-nj4tv")
 **External devices (share all synced folders):**
 - **TrueNAS**: device `truenas` (syncthing id in `modules/mesh/mesh.json`)

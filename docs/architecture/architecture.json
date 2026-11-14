@@ -53,7 +53,7 @@
       "id": "syncthing",
       "type": "messagebus",
       "label": "Syncthing",
-      "sublabel": "Documents · Code · CalibreLib",
+      "sublabel": "Documents · CalibreLib",
       "pos": [
         500,
         560
@@ -145,7 +145,7 @@
       "dot": "cyan",
       "title": "数据同步",
       "items": [
-        "Documents、Code、CalibreLib 三组文件夹",
+        "Documents、CalibreLib 两组文件夹（Code 不再同步）",
         "两台主机与 TrueNAS 共用同一文件夹集",
         "niri layout.kdl 机器特定，不入 git 管理"
       ]

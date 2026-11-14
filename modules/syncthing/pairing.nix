@@ -36,12 +36,6 @@ in {
           devices = deviceNames;
           ignorePerms = true;
         };
-        "Code" = {
-          id = "ajz7t-ucwpu";
-          path = "/home/hyjing/Code";
-          devices = deviceNames;
-          ignorePerms = true;
-        };
         "CalibreLib" = {
           id = "wkcpg-nj4tv";
           path = "/home/hyjing/CalibreLib";
