@@ -300,6 +300,26 @@
         "type": "github"
       }
     },
+    "horizon": {
+      "inputs": {
+        "nixpkgs": [
+          "nixpkgs"
+        ]
+      },
+      "locked": {
+        "lastModified": 1794694813,
+        "narHash": "sha256-CnnhPJfHDYbhI4doFqxNZjww/0hPTyA1HLYoEw04JaU=",
+        "owner": "horizon-rust",
+        "repo": "horizon",
+        "rev": "5ac4e170adc91f13131da4e0ac7113f9abbfb15a",
+        "type": "github"
+      },
+      "original": {
+        "owner": "horizon-rust",
+        "repo": "horizon",
+        "type": "github"
+      }
+    },
     "lanzaboote": {
       "inputs": {
         "crane": "crane",
@@ -495,6 +515,7 @@
         "chaotic": "chaotic",
         "helium": "helium",
         "home-manager": "home-manager_2",
+        "horizon": "horizon",
         "lanzaboote": "lanzaboote",
         "llm-agents": "llm-agents",
         "matt-skills": "matt-skills",

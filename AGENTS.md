@@ -115,6 +115,9 @@ Bought a new computer? Install NixOS on it the usual way (LUKS + UEFI, user `hyj
 ### Steam (both hosts)
 Steam runs with CachyOS's x86-64-v3-compiled Proton (`proton-cachyos_x86_64_v3`, cached by chaotic-nyx) as its Steam Play compatibility tool, wired via `programs.steam.extraCompatPackages` in `modules/system/apps.nix`. `checks/12-steam-proton.nix` pins it.
 
+### Horizon launcher (both hosts)
+`modules/home/common.nix` installs the Horizon launcher (Minecraft: Java Edition 26.3 rewritten in Rust) from the `horizon` flake input as `inputs.horizon.packages.${system}.default`, with `inputs.horizon.inputs.nixpkgs.follows = "nixpkgs"`. Upstream compiles the launcher from source against our nixpkgs (no binary cache), so the first switch rebuilds it, and its FHS wrapper sets `HORIZON_LAUNCHER_NO_SELF_UPDATE=1`, making `flake.lock` the update path. No Mojang files are bundled: the launcher prepares the game from your own Minecraft copy at runtime, and `services.horizon-server` stays off. `checks/39-horizon.nix` pins both hosts' package identity, `mainProgram`, the FHS wrapper and evaluation for the pinned system.
+
 ### EasyEffects (both hosts)
 `modules/easyeffects/easyeffects.nix` enables the home-manager EasyEffects service, so the PipeWire effects daemon (`--service-mode`) starts with the graphical session and the `easyeffects` GUI is on PATH on both hosts. `programs.dconf.enable` is already enabled by the GNOME stack (the daemon's settings backend). Presets/EQ settings are **runtime state** in `~/.config/easyeffects` (not synced, not in the repo) — launch `easyeffects` to build them per host. `checks/18-easyeffects.nix` pins enablement, the dconf dependency, and the graphical-session wiring.
 
@@ -235,8 +238,9 @@ The flake pulls from these sources (check `flake.nix` for URLs):
 - **Helium Browser**  
 - **AAGL GTK Launcher** (An Anime Game Launcher) — anime game launcher with GTK GUI
 - **bypy-nix**: BaiduNetdisk client (`Huaiyuan-Jing/bypy-nix`)  
+- **Horizon**: launcher from `github:horizon-rust/horizon`, with `inputs.nixpkgs.follows = "nixpkgs"` so no second nixpkgs is locked. Built locally; game files stay user-provided.
 
-Noctalia comes from **nixpkgs** (no flake input). `opencode2` comes from **numtide/llm-agents.nix**, retaining upstream's tested nixpkgs revision; the nixpkgs `opencode` is no longer installed. Nixvim uses the official `nix-community/nixvim` input with its own compatible nixpkgs. Helium, the AAGL launchers and bypy remain external because nixpkgs has no equivalent.
+Noctalia comes from **nixpkgs** (no flake input). `opencode2` comes from **numtide/llm-agents.nix**, retaining upstream's tested nixpkgs revision; the nixpkgs `opencode` is no longer installed. Nixvim uses the official `nix-community/nixvim` input with its own compatible nixpkgs. Helium, Horizon, the AAGL launchers and bypy remain external because nixpkgs has no equivalent.
 
 ---
 

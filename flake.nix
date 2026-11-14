@@ -37,6 +37,13 @@
       url = "github:Huaiyuan-Jing/bypy-nix";
       inputs.nixpkgs.follows = "nixpkgs";
     };
+    # Horizon: Minecraft Java Edition rewritten in Rust. Both hosts install
+    # packages.default (the launcher) via modules/home/common.nix; game files
+    # still come from the user's own Minecraft copy at runtime.
+    horizon = {
+      url = "github:horizon-rust/horizon";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
     # Superpowers v7.0.2: OpenCode V2 loads the pinned repo directory as a
     # plugin; it registers skills and injects its workflow bootstrap.
     # Bump the rev here, then re-lock to update both hosts together.
