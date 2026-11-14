@@ -96,6 +96,7 @@ in {
     ../swayidle/swayidle.nix
     ../easyeffects/easyeffects.nix
     ../opencode/opencode.nix
+    ../horizon/horizon.nix
   ];
   home.stateVersion = "24.11";
 
@@ -137,9 +138,6 @@ in {
     obsidian
     prismlauncher
     lutris
-    # Horizon launcher; the pinned flake input compiles it and its FHS
-    # runtime. Updates arrive through flake.lock, not the in-app updater.
-    inputs.horizon.packages.${pkgs.stdenv.hostPlatform.system}.default
     libreoffice
     # opencode2 is the only OpenCode CLI; `opencode`/`oc` are zsh wrappers
     # (modules/zsh/zshrc.zsh). See modules/opencode/opencode.nix.

@@ -1,0 +1,104 @@
+# Horizon launcher: the official Linux release, wrapped in an FHS environment.
+# Microsoft sign-in needs Horizon's Azure client ID, which upstream only
+# compiles into release builds (docs/microsoft-account.md in the `horizon`
+# input), so this installs the official artifact instead of building the
+# launcher from source. The in-app updater stays disabled: update by bumping
+# `version`/`hash` here (and `expectedVersion` in checks/39-horizon.nix).
+{
+  pkgs,
+  inputs,
+  ...
+}: let
+  version = "0.2.65";
+  src = pkgs.fetchurl {
+    url = "https://github.com/horizon-rust/horizon/releases/download/launcher%40${version}/horizon-launcher-linux-x86_64.tar.gz";
+    hash = "sha256-+RWpjnSTnkRwde+x8bLwY1YK6Xu61iaUQmFqJvPF3No=";
+  };
+
+  unwrapped = pkgs.stdenvNoCC.mkDerivation {
+    pname = "horizon-launcher-unwrapped";
+    inherit version src;
+    dontUnpack = true;
+    dontConfigure = true;
+    dontBuild = true;
+    installPhase = ''
+      runHook preInstall
+      tar xzf "$src"
+      install -Dm755 horizon-launcher "$out/bin/horizon-launcher"
+      runHook postInstall
+    '';
+    meta = {
+      description = "Launcher for Horizon, Minecraft: Java Edition rewritten in Rust";
+      homepage = "https://playhorizon.dev";
+      license = pkgs.lib.licenses.mit;
+      platforms = ["x86_64-linux"];
+      mainProgram = "horizon-launcher";
+    };
+  };
+
+  desktopItem = pkgs.makeDesktopItem {
+    name = "horizon-launcher";
+    desktopName = "Horizon";
+    genericName = "Game launcher";
+    comment = "Install, prepare and play Horizon, Minecraft: Java Edition rewritten in Rust";
+    exec = "horizon-launcher";
+    icon = "horizon";
+    categories = ["Game"];
+    startupWMClass = "horizon-launcher";
+  };
+
+  launcher = pkgs.buildFHSEnv {
+    pname = "horizon-launcher";
+    inherit version;
+
+    # Windowing, graphics, audio, keyring and desktop integration the release
+    # binary expects from a generic Linux distribution.
+    targetPkgs = pkgs: with pkgs; [
+      vulkan-loader
+      libglvnd
+      wayland
+      libxkbcommon
+      libx11
+      libxcb
+      libxcursor
+      libxext
+      libxi
+      libxrandr
+      libxrender
+      libxxf86vm
+      udev
+      alsa-lib
+      fontconfig
+      freetype
+      dbus
+      xdg-utils
+      procps
+      zlib
+      libxtst
+      gamemode
+    ];
+
+    runScript = "${unwrapped}/bin/horizon-launcher";
+    profile = ''
+      export HORIZON_LAUNCHER_NO_SELF_UPDATE=1
+    '';
+
+    extraInstallCommands = ''
+      install -Dm444 ${desktopItem}/share/applications/horizon-launcher.desktop -t $out/share/applications
+      mkdir -p $out/share/icons/hicolor
+      cp -r ${inputs.horizon.outPath}/packaging/icons/hicolor/. $out/share/icons/hicolor/
+    '';
+
+    passthru = {inherit unwrapped;};
+
+    meta = {
+      description = "Launcher for Horizon, Minecraft: Java Edition rewritten in Rust";
+      homepage = "https://playhorizon.dev";
+      license = pkgs.lib.licenses.mit;
+      platforms = ["x86_64-linux"];
+      mainProgram = "horizon-launcher";
+    };
+  };
+in {
+  home.packages = [launcher];
+}

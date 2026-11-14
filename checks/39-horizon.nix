@@ -1,44 +1,36 @@
 # Horizon (Minecraft: Java Edition rewritten in Rust) launcher, installed from
-# the pinned `horizon` flake input. The launcher downloads Mojang's files at
-# runtime; no game files live in the store.
+# the official Linux release. Sign-in needs Horizon's Azure client ID, which
+# upstream only bakes into release builds (docs/microsoft-account.md), so the
+# official artifact is wrapped here instead of building the launcher from
+# source. The launcher downloads Mojang's files at runtime; no game files live
+# in the store.
 {
   lib,
   pkgs,
   hosts,
-  inputs,
   ...
 }: let
   c = import ./lib.nix {inherit lib pkgs;};
-  system = pkgs.stdenv.hostPlatform.system;
-  launcher = inputs.horizon.packages.${system}.default;
-  # The in-app updater is disabled inside the FHS wrapper's profile; that
-  # export lives in the built rootfs, so pin it at evaluation time by reading
-  # the pinned input's flake (nix flake check --no-build is the repo's gate).
-  noSelfUpdate = "HORIZON_LAUNCHER_NO_SELF_UPDATE=1";
-  upstreamFlake = builtins.readFile (inputs.horizon.outPath + "/flake.nix");
+  # Bump together with modules/horizon/horizon.nix.
+  expectedVersion = "0.2.65";
   assertHost = host: name: let
     installed = host.config.home-manager.users.hyjing.home.packages;
+    launcher = lib.findFirst (p: lib.getName p == "horizon-launcher") {} installed;
+    sysctl = host.config.boot.kernel.sysctl;
+    off = key: let
+      v = sysctl.${key} or "1";
+    in
+      v == "0" || v == 0;
   in
-    lib.assertMsg (lib.hasInfix noSelfUpdate upstreamFlake)
-    "${name}: the pinned horizon flake must keep disabling the launcher's in-app updater (${noSelfUpdate})"
-    && lib.assertMsg (lib.getName launcher == "horizon-launcher")
-    "${name}: the horizon flake must provide the launcher package"
+    lib.assertMsg ((launcher.version or null) == expectedVersion)
+    "${name}: the launcher must be the official ${expectedVersion} release (sign-in needs its Azure client ID)"
     && lib.assertMsg ((launcher.meta.mainProgram or null) == "horizon-launcher")
     "${name}: the launcher package must expose the horizon-launcher program"
     && lib.assertMsg (launcher.passthru ? unwrapped)
-    "${name}: the launcher must keep upstream's FHS wrapper"
-    && lib.assertMsg (builtins.elem launcher installed)
-    "${name}: home.packages must install inputs.horizon.packages.${system}.default"
+    "${name}: the launcher must keep the FHS wrapper"
     # The wrapper is a bwrap/FHS environment: it needs unprivileged user
     # namespaces, which the sysctl hardening baseline must not disable.
-    && lib.assertMsg (let
-      sysctl = host.config.boot.kernel.sysctl;
-      off = key: let
-        v = sysctl.${key} or "1";
-      in
-        v == "0" || v == 0;
-    in
-      !(off "user.max_user_namespaces" || off "kernel.unprivileged_userns_clone"))
+    && lib.assertMsg (!(off "user.max_user_namespaces" || off "kernel.unprivileged_userns_clone"))
     "${name}: the Horizon FHS runtime needs unprivileged user namespaces (user.max_user_namespaces)";
 in
   c.mkHostCheck "39-horizon" assertHost (lib.attrValues hosts)
