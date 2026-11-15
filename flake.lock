@@ -232,11 +232,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1794278858,
-        "narHash": "sha256-rkrJwLgLSHBnXfgoSKIDa+2LLGdTqynsV3GAxOTGhUU=",
+        "lastModified": 1794715309,
+        "narHash": "sha256-awkBBs5ctFKgEYjpNGpi3t/VqF589n5EWfdinRb2gNI=",
         "owner": "nix-community",
         "repo": "home-manager",
-        "rev": "82ce401aa350502897c3f2e85f384d61cd3b0b6d",
+        "rev": "a1293da7dd8e497e08d26173f97e2976b36a31ea",
         "type": "github"
       },
       "original": {
@@ -252,11 +252,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1794694813,
-        "narHash": "sha256-CnnhPJfHDYbhI4doFqxNZjww/0hPTyA1HLYoEw04JaU=",
+        "lastModified": 1794714927,
+        "narHash": "sha256-tKPPm/+peqYufLnF5zTRUEbz9GRPVu4w998Z7wcYfhs=",
         "owner": "horizon-rust",
         "repo": "horizon",
-        "rev": "5ac4e170adc91f13131da4e0ac7113f9abbfb15a",
+        "rev": "e2ea9fe72d6563db512bc3e881bf5dc6cfa01d5e",
         "type": "github"
       },
       "original": {
