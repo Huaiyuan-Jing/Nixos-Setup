@@ -1,4 +1,5 @@
 {
+  config,
   inputs,
   lib,
   pkgs,
@@ -66,13 +67,9 @@
     "application/x-stuffit"
     "application/x-xar"
   ];
-  browserMimeTypes = [
-    "x-scheme-handler/http"
-    "x-scheme-handler/https"
-    "text/html"
-    "application/xhtml+xml"
-    "application/pdf"
-  ];
+  # LibreWolf owns these entries (modules/librewolf/librewolf.nix); mimeapps.list
+  # still has exactly one writer here.
+  browserMimeTypes = config.librewolfUi.mimeTypes;
   textMimeTypes = import ../nixvim/mime-types.nix;
   # Preserve these four measured legacy text/XML fallbacks when their parents
   # move to Neovim. Added Associations advertises support that the existing
@@ -87,6 +84,7 @@ in {
   imports = [
     ../calibre/calibre.nix
     ../gpg/gpg.nix
+    ../librewolf/librewolf.nix
     ../niri/niri.nix
     ../zsh/zsh.nix
     ../fastfetch/fastfetch.nix
@@ -150,12 +148,9 @@ in {
     inputs.bypy-nix.packages.${pkgs.stdenv.hostPlatform.system}.default
     aria2
     jujutsu
-    librewolf
     thunderbird-bin
     btrfs-assistant
   ];
-
-  home.sessionVariables.BROWSER = "librewolf";
 
   xdg.configFile."mimeapps.list".text = ''
     [Default Applications]
