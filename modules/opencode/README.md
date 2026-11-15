@@ -6,22 +6,66 @@ OpenCode is installed on both hosts with native model selection and per-host aut
 
 Home Manager installs a single CLI on every host:
 
-- `opencode2`: `inputs.llm-agents.packages.${pkgs.stdenv.hostPlatform.system}.opencode2`, installed by `opencode.nix`. The `llm-agents` input points to [numtide/llm-agents.nix](https://github.com/numtide/llm-agents.nix) and is pinned by `flake.lock`. It retains upstream's own nixpkgs revision, the combination upstream tests. The package exposes `bin/opencode2`.
-- The nixpkgs `opencode` is intentionally **not** installed. Zsh binds the familiar names to the v2 binary in `modules/zsh/zshrc.zsh`:
+- `opencode`: `pkgs.opencode`, the nixpkgs from-source build (v2). nixpkgs'
+  wrapper sets `OPENCODE_DISABLE_AUTOUPDATE`, puts `ripgrep` on `PATH` and
+  provides the `LD_LIBRARY_PATH` (gcc runtime libs, wayland) the bundled native
+  modules need. Update it with `nix flake update` and switch both hosts.
+- The third-party `llm-agents` flake and its `opencode2` package are **gone**.
+  Its v2.3 build embedded a persistent PTY daemon (`@opencode/pty`) built as a
+  dynamically linked glibc binary with interpreter `/lib64/ld-linux-x86-64.so.2`,
+  which NixOS cannot exec. Every shell then fell back to
+  `process daemon unavailable; spawning shell command instead`: a fresh, non-PTY
+  shell per command instead of a persistent terminal.
+- Zsh keeps the familiar entry points in `modules/zsh/zshrc.zsh`:
 
   ```zsh
-  opencode2() {
-    env TERM=xterm-256color opencode2 "$@"
-  }
   opencode() {
-    opencode2 "$@"
+    env TERM=xterm-256color opencode "$@"
   }
   oc() {
-    opencode2 "$@"
+    opencode "$@"
   }
   ```
 
-  `TERM=xterm-256color` remains a TUI compatibility override, including when launched from Ghostty's native `TERM=xterm-ghostty`; `env` execs the binary directly, so the `opencode2` wrapper does not recurse.
+  `TERM=xterm-256color` remains a TUI compatibility override, including when
+  launched from Ghostty's native `TERM=xterm-ghostty`; `env` execs the binary
+  directly, so the `opencode` wrapper does not recurse.
+
+The nixpkgs build allocates real PTYs with no extra configuration (Bun's native
+PTY support). Check 17 pins two things: the runtime probe creates a terminal
+through `/api/pty` and asserts the child owns a fresh `/dev/pts`, is its own
+session leader and has a controlling tty; and it runs a shell command and
+asserts the server log contains neither `process daemon unavailable` nor
+`Starting opencode-pty`. To reproduce by hand:
+
+```sh
+# isolated state, then create a terminal and inspect the child:
+opencode api post /api/pty -d '{}'
+ls -l /proc/<pid>/fd/0              # -> /dev/pts/N
+ps -o pid,sid,tty -p <pid>          # sid == pid, a new controlling terminal
+# and grep the log after running a shell command:
+grep -c 'process daemon unavailable' ~/.local/share/opencode/log/opencode.log   # -> 0
+```
+
+What the removed build got wrong: 2.3.0 started its embedded `@opencode/pty`
+daemon for every shell. That binary is dynamically linked against glibc with
+interpreter `/lib64/ld-linux-x86-64.so.2`, so it could never exec on NixOS; each
+command paid for the failed startup attempts and then ran in a fallback shell.
+The log markers above are exactly what it emitted (3 per shell in a probe), and
+2.2.6 emits none. Note that `/api/pty` itself worked in both builds — the
+regression lives in the persistent-process/shell path, which is why the log
+assertion, not the pty probe, is the regression test.
+
+Two follow-ups when switching a host:
+
+- The executable is now `opencode`. Anything that still calls `opencode2` at
+  runtime (a per-host systemd unit or alias for the TCP 4096 server) must be
+  updated; nothing in this repo references it.
+- nixpkgs ships 2.2.6, one minor version behind the removed 2.3.0. The pinned
+  TUI plugin versions (`opencode-user-timeline` 0.2.4,
+  `opencode-sessions-sidebar` 0.2.0, `@mynameistito/opencode-usage-limits`
+  1.3.9) are config-load-checked, not visually mounted; if a panel fails to
+  mount after the switch, bump that plugin's pin in `opencode.nix`/`cli.json`.
 
 OpenCode's background opacity in Ghostty is 0.95, controlled by the shared
 `background-opacity` and `background-opacity-cells` settings in
@@ -29,7 +73,7 @@ OpenCode's background opacity in Ghostty is 0.95, controlled by the shared
 panel backgrounds without changing OpenCode's theme or CLI preferences; other
 terminal emulators need their own opacity settings.
 
-Update OpenCode 2 with `nix flake update llm-agents`, then run the checks below and switch each target host. Start it with `opencode` or `opencode2`; use `opencode2 --help` for its CLI. The config, plugin and token-economy guidance below describes the shared `~/.config/opencode` setup; check 25 covers the package selection, the absence of the nixpkgs `opencode`, the zsh wrappers and isolated CLI startup.
+Update OpenCode with `nix flake update`, then run the checks below and switch each target host. Start it with `opencode` (or `oc`); use `opencode --help` for its CLI. The config, plugin and token-economy guidance below describes the shared `~/.config/opencode` setup; check 25 covers the package selection, the zsh wrappers and isolated CLI startup.
 
 The manually hosted OpenCode 2 server uses TCP 4096 on both hosts. The firewall allows this port only on `tailscale0`, via `modules/system/security/exposure.nix` and the desktop's host-specific exposure list. `checks/03-firewall-sysctl.nix` pins this tailnet-only access. Server startup and listener configuration remain per-host runtime state.
 
@@ -67,11 +111,11 @@ Check 27 verifies both pinned versions and entry points on disk, then starts an 
 The package is **TUI-only** (it exports only `./tui`), so it belongs in the runtime `~/.config/opencode/cli.json` rather than the generated `opencode.jsonc` `plugins` array. `cli.json` remains per-host runtime state, so install the package manually on each host, pinned to the exact version:
 
 ```sh
-opencode2 plugin add @mynameistito/opencode-usage-limits@1.3.9
-opencode2 plugin list
+opencode plugin add @mynameistito/opencode-usage-limits@1.3.9
+opencode plugin list
 ```
 
-`plugin add` installs the package and its `effect`/Solid dependencies into OpenCode's package cache and records the pinned entry in `cli.json`. This CLI version installs into the global configuration by default; to change the pin, remove the entry (`opencode2 plugin remove <package>`) and add the new exact version.
+`plugin add` installs the package and its `effect`/Solid dependencies into OpenCode's package cache and records the pinned entry in `cli.json`. This CLI version installs into the global configuration by default; to change the pin, remove the entry (`opencode plugin remove <package>`) and add the new exact version.
 
 The provider configuration is declared in [`modules/opencode/usage-limits.jsonc`](usage-limits.jsonc) for both hosts. The panels show **DeepSeek, OpenCode GO and Command Code**; the other non-CLI adapters stay enabled but are hidden while unauthenticated, and `codex` / `qwen` / `alibaba-token-plan` are off (`codex` reports an auth-read error where no OpenAI login exists, and neither host installs the Qwen/Bailian CLIs). Credentials are discovered per host; no secret belongs in the repo.
 
@@ -79,13 +123,13 @@ OpenCode 2 keeps integrations in its own credential store, which is not always m
 
 ```sh
 umask 077
-opencode2 auth export | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{const j=JSON.parse(s);const cc=j.find(x=>x.integrationID==="commandcode"&&x.active).value.key;const co=j.find(x=>x.integrationID==="opencode"&&x.active).value;const go=co.access&&co.expires>Date.now()?co.access:j.find(x=>x.integrationID==="opencode-go"&&x.active).value.key;process.stdout.write(JSON.stringify({commandcode:{key:cc},"opencode-go":{key:go}},null,2))})' \
+opencode auth export | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{const j=JSON.parse(s);const cc=j.find(x=>x.integrationID==="commandcode"&&x.active).value.key;const co=j.find(x=>x.integrationID==="opencode"&&x.active).value;const go=co.access&&co.expires>Date.now()?co.access:j.find(x=>x.integrationID==="opencode-go"&&x.active).value.key;process.stdout.write(JSON.stringify({commandcode:{key:cc},"opencode-go":{key:go}},null,2))})' \
   > ~/.config/opencode/usage-limits-auth.json
 ```
 
-The file is a snapshot: a Console OAuth access token currently lasts about two weeks, so rerun the command when GO stops refreshing. A long-lived GO API key from OpenCode Console, stored with `opencode2 auth login` and exported the same way, avoids that cadence. Restart OpenCode after changing the file.
+The file is a snapshot: a Console OAuth access token currently lasts about two weeks, so rerun the command when GO stops refreshing. A long-lived GO API key from OpenCode Console, stored with `opencode auth login` and exported the same way, avoids that cadence. Restart OpenCode after changing the file.
 
-Check 27 pins the generated configuration, the enabled provider set and the `authPath` values on both hosts; the key files themselves are runtime state. The `cli.json` entry is runtime state too, so `opencode2 plugin list` is the runtime confirmation.
+Check 27 pins the generated configuration, the enabled provider set and the `authPath` values on both hosts; the key files themselves are runtime state. The `cli.json` entry is runtime state too, so `opencode plugin list` is the runtime confirmation.
 
 ## Auth & models
 
@@ -116,19 +160,19 @@ nix flake check --no-build
 # Config, Superpowers skill registration and shell API (sandboxed, no auth/model requests):
 nix build '.#checks.x86_64-linux.17-opencode-token-economy' --no-link -L
 # OpenCode 2: both hosts' package selection and isolated CLI startup:
-nix build '.#checks.x86_64-linux.25-opencode2' --no-link -L
+nix build '.#checks.x86_64-linux.25-opencode' --no-link -L
 # Superpowers plugin and three skill links use pinned sources on both hosts:
 nix build '.#checks.x86_64-linux.27-opencode-skills' --no-link -L
 # After switching, confirm the installed OpenCode 2 version:
-opencode2 --version
+opencode --version
 # Superpowers should be active (server only); its bundled skills should be
 # registered. Both sidebar plugins should be active with the tui feature:
-opencode2 api get /api/plugin
-opencode2 api get /api/skill
+opencode api get /api/plugin
+opencode api get /api/skill
 # The usage-limits TUI package is installed in the runtime cli.json:
-opencode2 plugin list
+opencode plugin list
 # Confirm the GPT-6.1 Sol window is 1050000 / 922000 / 128000:
-opencode2 api get /api/model
+opencode api get /api/model
 # Inspect the resolved config sources; projects can override global instructions/limits:
 opencode debug config
 ```

@@ -89,10 +89,18 @@
     hash = "sha256-huxW10qX7TKowIM9U2xFiLYx7FwYWfNFBlI238kmpAg=";
   };
 in {
-  # The only OpenCode CLI. Upstream names the v2 executable `opencode2`; the
-  # nixpkgs `opencode` was removed, and `modules/zsh/zshrc.zsh` binds
-  # `opencode`/`oc` to this binary (TERM=xterm-256color for TUI compatibility).
-  home.packages = [inputs.llm-agents.packages.${pkgs.stdenv.hostPlatform.system}.opencode2];
+  # The only OpenCode CLI: nixpkgs' from-source build (v2). The third-party
+  # llm-agents `opencode2` was dropped because its persistent PTY daemon
+  # (`@opencode/pty`) is a dynamically linked glibc binary whose interpreter
+  # is `/lib64/ld-linux-x86-64.so.2`, which cannot exec on NixOS: every shell
+  # fell back to `process daemon unavailable; spawning shell command instead`,
+  # i.e. a fresh non-PTY shell per command. nixpkgs' wrapper disables
+  # auto-update, puts ripgrep on PATH and supplies the LD_LIBRARY_PATH its
+  # bundled native modules need; PTY allocation is verified by the `/api/pty`
+  # probe in checks/opencode-runtime.py (see README.md).
+  # `modules/zsh/zshrc.zsh` keeps `opencode`/`oc` bound to it
+  # (TERM=xterm-256color for TUI compatibility).
+  home.packages = [pkgs.opencode];
 
   # Normal startup retains locally installed plugins such as plugins/rtk.ts.
   xdg.configFile."opencode/opencode.jsonc" = {

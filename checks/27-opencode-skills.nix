@@ -38,7 +38,7 @@
   firstHome = (lib.head (lib.attrValues hosts)).config.home-manager.users.hyjing;
   # Keeps the plugin store paths as dependencies for the runtime probe.
   generated = pkgs.writeText "opencode-plugins-check.json" firstHome.xdg.configFile."opencode/opencode.jsonc".text;
-  opencode = inputs.llm-agents.packages.${pkgs.stdenv.hostPlatform.system}.opencode2;
+  opencode = pkgs.opencode;
   assertHost = host: name: let
     files = host.config.home-manager.users.hyjing.xdg.configFile;
     oc = builtins.fromJSON (builtins.unsafeDiscardStringContext files."opencode/opencode.jsonc".text);
@@ -73,7 +73,7 @@
     )
     "${name}: the pinned Superpowers source must support OpenCode V2 directory loading"
     && lib.assertMsg (
-      lib.versionAtLeast inputs.llm-agents.packages.${pkgs.stdenv.hostPlatform.system}.opencode2.version "2.0.4"
+      lib.versionAtLeast pkgs.opencode.version "2.0.4"
     )
     "${name}: Superpowers requires OpenCode V2 >= 2.0.4"
     && lib.assertMsg (
@@ -97,7 +97,7 @@ in
   (c.mkHostCheck "27-opencode-skills" assertHost (lib.attrValues hosts)).overrideAttrs {
     buildCommand = ''
       ${pkgs.python3}/bin/python3 ${./opencode-plugins.py} ${generated} \
-        ${opencode}/bin/opencode2
+        ${opencode}/bin/opencode
       touch "$out"
     '';
   }

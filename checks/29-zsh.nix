@@ -98,8 +98,8 @@
   structure =
     lib.assertMsg (!(builtins.pathExists ../modules/fish))
     "modules/fish must stay deleted after the Zsh migration"
-    && lib.assertMsg (lib.hasInfix "opencode2()" zshrc)
-    "zshrc must define the opencode2 wrapper"
+    && lib.assertMsg (lib.hasInfix "opencode()" zshrc)
+    "zshrc must define the opencode wrapper"
     && lib.assertMsg (lib.hasInfix "update()" zshrc)
     "zshrc must define the update function"
     && lib.assertMsg (lib.hasInfix "export GPG_TTY" zshrc)
@@ -206,7 +206,7 @@
     "${name}: the generated .zshrc must initialize Starship"
     && lib.assertMsg (lib.hasInfix "zoxide init zsh" zsh.initContent)
     "${name}: the generated .zshrc must initialize zoxide"
-    && lib.assertMsg (lib.hasInfix "opencode2()" zsh.initContent && lib.hasInfix "update()" zsh.initContent)
+    && lib.assertMsg (lib.hasInfix "opencode()" zsh.initContent && lib.hasInfix "update()" zsh.initContent)
     "${name}: the generated .zshrc must contain the former Fish functions";
 in
   (c.mkHostCheck "29-zsh" assertHost (lib.attrValues hosts)).overrideAttrs (old: {
@@ -221,7 +221,7 @@ in
       done
       ${pkgs.zsh}/bin/zsh -n ${../modules/zsh/zshrc.zsh}
       ${pkgs.zsh}/bin/zsh -f ${rebuildProbe}
-      ${pkgs.zsh}/bin/zsh -f -c 'source ${../modules/zsh/zshrc.zsh}; (( $+functions[update] && $+functions[opencode2] && $+functions[opencode] && $+functions[oc] ))'
+      ${pkgs.zsh}/bin/zsh -f -c 'source ${../modules/zsh/zshrc.zsh}; (( $+functions[update] && $+functions[opencode] && $+functions[oc] && ! $+functions[opencode2] ))'
       ${pkgs.zsh}/bin/zsh -f ${./zsh-update.zsh} ${../modules/zsh/zshrc.zsh}
       ${lib.concatMapStringsSep "\n" (host: let
         home = host.config.home-manager.users.hyjing;

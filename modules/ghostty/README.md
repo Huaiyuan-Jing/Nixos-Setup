@@ -35,7 +35,7 @@ Ghostty itself keeps its native TERM.
 
 ```sh
 nix flake check --no-build
-nix build '.#checks.x86_64-linux.28-ghostty' '.#checks.x86_64-linux.25-opencode2' --no-link -L
+nix build '.#checks.x86_64-linux.28-ghostty' '.#checks.x86_64-linux.25-opencode' --no-link -L
 # Apply on each target host:
 sudo nixos-rebuild switch --flake ".#$(hostname)"
 ```

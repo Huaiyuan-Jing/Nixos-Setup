@@ -72,7 +72,6 @@ nix() {
   case "$1 $2" in
     'flake update')
       event update || return $?
-      print -r -- 'Updated input llm-agents'
       ;;
     'flake check')
       [[ $# == 3 && "$3" == --no-build ]] || return 99

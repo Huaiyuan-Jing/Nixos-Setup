@@ -3,13 +3,12 @@
   lib,
   pkgs,
   hosts,
-  inputs,
   ...
 }: let
   c = import ./lib.nix {inherit lib pkgs;};
   firstHome = (lib.head (lib.attrValues hosts)).config.home-manager.users.hyjing;
   generated = pkgs.writeText "opencode-check.json" firstHome.xdg.configFile."opencode/opencode.jsonc".text;
-  opencode = inputs.llm-agents.packages.${pkgs.stdenv.hostPlatform.system}.opencode2;
+  opencode = pkgs.opencode;
   solWindow = {
     limit = {
       context = 1050000;
@@ -54,7 +53,7 @@ in
   (c.mkHostCheck "17-opencode-token-economy" assertHost (lib.attrValues hosts)).overrideAttrs {
     buildCommand = ''
       ${pkgs.python3}/bin/python3 ${./opencode-runtime.py} ${generated} \
-        ${opencode}/bin/opencode2
+        ${opencode}/bin/opencode
       touch "$out"
     '';
   }

@@ -63,6 +63,22 @@ class OpenCodeRuntime(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stderr)
         return json.loads(result.stdout)
 
+    def run_shell(self, session_id, command):
+        self.api("post", f"/api/session/{session_id}/shell", {"command": command})
+        deadline = time.monotonic() + 30
+        while True:
+            messages = self.api("get", f"/api/session/{session_id}/message?type=shell")["data"]
+            finished = [
+                message
+                for message in messages
+                if message.get("status") in {"exited", "timeout", "killed"}
+            ]
+            if finished:
+                return finished[0]
+            if time.monotonic() > deadline:
+                self.fail("shell command did not finish")
+            time.sleep(0.1)
+
     def api(self, method, path, body=None):
         args = ["api", method, path]
         if body is not None:
@@ -115,27 +131,62 @@ class OpenCodeRuntime(unittest.TestCase):
         script = "import pathlib, sys; sys.stdout.write(pathlib.Path('payload').read_text()); sys.exit(7)"
         (self.root / "payload").write_text(text)
         command = f"{shlex.quote(sys.executable)} -c {shlex.quote(script)}"
-        self.api("post", f"/api/session/{session_id}/shell", {"command": command})
+        message = self.run_shell(session_id, command)
 
-        deadline = time.monotonic() + 30
-        while True:
-            messages = self.api("get", f"/api/session/{session_id}/message?type=shell")["data"]
-            finished = [
-                message
-                for message in messages
-                if message.get("status") in {"exited", "timeout", "killed"}
-            ]
-            if finished:
-                break
-            if time.monotonic() > deadline:
-                self.fail("shell command did not finish")
-            time.sleep(0.1)
-
-        message = finished[0]
         self.assertEqual(message["exit"], 7)
         self.assertEqual(message["status"], "exited")
         self.assertEqual(message["output"]["output"], text)
         self.assertFalse(message["output"]["truncated"])
+
+    def test_shell_does_not_fall_back_from_a_broken_pty_daemon(self):
+        # The removed opencode2 build started its embedded `@opencode/pty`
+        # daemon for every shell. That daemon is a dynamically linked glibc
+        # binary, so on NixOS it could never exec and the build logged
+        # `process daemon unavailable; spawning shell command instead` on each
+        # command (plus `Starting opencode-pty in a fresh runtime directory`
+        # retries). nixpkgs' build never takes that path, so pin its absence:
+        # the log must stay free of both markers while a real command runs.
+        session = self.api("post", "/api/session", {"location": {"directory": str(self.root)}})
+        session_id = session["data"]["id"]
+        message = self.run_shell(session_id, "true")
+        self.assertEqual(message["status"], "exited")
+
+        log = self.root / "data" / "opencode" / "log" / "opencode.log"
+        self.assertTrue(log.exists(), "the isolated server must write its log")
+        text = log.read_text(errors="replace")
+        for marker in ("process daemon unavailable", "Starting opencode-pty"):
+            self.assertNotIn(marker, text)
+
+
+    def test_pty_allocates_a_controlling_terminal(self):
+        # The PTY path backs terminals. The shell tool itself runs through the
+        # piped process manager in 2.2.6 (`test -t 0` is false there), so
+        # /api/pty is the seam that exercises PTY allocation with the packaged
+        # build: a fresh /dev/pts, a new session, a controlling tty. The
+        # removed opencode2 build's regression is pinned separately by
+        # test_shell_does_not_fall_back_from_a_broken_pty_daemon.
+        if not Path("/dev/pts/ptmx").exists():
+            self.skipTest("builder has no devpts mount")
+        pty = self.api("post", "/api/pty", {})["data"]
+        pid = pty["pid"]
+        self.addCleanup(lambda: self.api("delete", f"/api/pty/{pty['id']}"))
+
+        deadline = time.monotonic() + 30
+        while True:
+            try:
+                fd0 = os.readlink(f"/proc/{pid}/fd/0")
+                break
+            except FileNotFoundError:
+                if time.monotonic() > deadline:
+                    self.fail("the pty child never opened its stdin")
+                time.sleep(0.1)
+        self.assertTrue(fd0.startswith("/dev/pts/"), fd0)
+
+        # /proc/<pid>/stat after the last ")": state, ppid, pgrp, session,
+        # tty_nr. A real pty session means sid == pid and a controlling tty.
+        fields = Path(f"/proc/{pid}/stat").read_text().rsplit(")", 1)[1].split()
+        self.assertEqual(int(fields[3]), pid, "the pty child must be the session leader")
+        self.assertNotEqual(int(fields[4]), 0, "the pty child must have a controlling terminal")
 
 
 if __name__ == "__main__":

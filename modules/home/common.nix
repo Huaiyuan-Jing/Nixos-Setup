@@ -139,8 +139,9 @@ in {
     prismlauncher
     lutris
     libreoffice
-    # opencode2 is the only OpenCode CLI; `opencode`/`oc` are zsh wrappers
-    # (modules/zsh/zshrc.zsh). See modules/opencode/opencode.nix.
+    # opencode is the only OpenCode CLI, installed from nixpkgs; the
+    # `opencode`/`oc` zsh wrappers live in modules/zsh/zshrc.zsh.
+    # See modules/opencode/opencode.nix.
     # Node.js for the archify opencode skill CLI (modules/opencode/opencode.nix)
     nodejs
     # Python for ad-hoc scripts.
