@@ -10,8 +10,7 @@
   # vertical-tabs sidebar, bookmarks and toolbars) is sized by these preferences.
   # `pref()` instead of `defaultPref()` because it is enforced on every start, so
   # a stale `user_pref` in the runtime profile's prefs.js cannot win. The path is
-  # LibreWolf's XDG overrides location; see modules/librewolf/README.md and
-  # checks/40-librewolf-ui-scale.nix.
+  # LibreWolf's XDG overrides location; see modules/librewolf/README.md.
   overrides = ''
     // managed by NixOS-Setup: edit modules/librewolf/librewolf.nix, not this file
     pref("layout.css.devPixelsPerPx", "${cfg.devPixelsPerPx}");

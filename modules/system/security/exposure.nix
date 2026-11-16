@@ -1,9 +1,9 @@
 # modules/system/security/exposure.nix
-# The threat-model surface, declared once: firewall allowlist and sysctl
-# baseline are consumed from this table by the configuration, and verified
-# against it by the firewall/sysctl flake check. The avahi 5353 exception is
-# deliberately absent from this table: an upstream module opens it, and the
-# check's pinned allowlist keeps it as an explicit, watchable exception.
+# The threat-model surface, declared once: the firewall allowlist and sysctl
+# baseline are consumed from this table, so the table is the only place an
+# exposure decision is edited. The avahi 5353 exception is deliberately absent
+# from this table: an upstream module opens it, so it stays an explicit,
+# watchable exception rather than a declared decision.
 {
   config,
   lib,

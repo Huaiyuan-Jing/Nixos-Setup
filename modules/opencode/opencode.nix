@@ -96,8 +96,9 @@ in {
   # fell back to `process daemon unavailable; spawning shell command instead`,
   # i.e. a fresh non-PTY shell per command. nixpkgs' wrapper disables
   # auto-update, puts ripgrep on PATH and supplies the LD_LIBRARY_PATH its
-  # bundled native modules need; PTY allocation is verified by the `/api/pty`
-  # probe in checks/opencode-runtime.py (see README.md).
+  # bundled native modules need; `/api/pty` yields a child with a fresh
+  # `/dev/pts`, its own session and a controlling tty (see README.md for the
+  # manual probe).
   # `modules/zsh/zshrc.zsh` keeps `opencode`/`oc` bound to it
   # (TERM=xterm-256color for TUI compatibility).
   home.packages = [pkgs.opencode];

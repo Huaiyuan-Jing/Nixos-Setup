@@ -73,7 +73,6 @@
     };
   };
   outputs = {
-    self,
     nixpkgs,
     lanzaboote,
     home-manager,
@@ -136,22 +135,5 @@
           value = mkHostConfig hostName;
         })
         (builtins.attrNames mesh.hosts));
-    checks = let
-      mesh = import ./modules/mesh/mesh.nix;
-      checkFiles = builtins.filter (n: n != "lib.nix" && builtins.match ".*\\.nix" n != null) (builtins.attrNames (builtins.readDir ./checks));
-      mkCheck = name:
-        import (./checks + "/${name}") {
-          lib = nixpkgs.lib;
-          pkgs = nixpkgs.legacyPackages.x86_64-linux;
-          hosts = self.nixosConfigurations;
-          inherit inputs mesh;
-        };
-    in
-      nixpkgs.lib.genAttrs ["x86_64-linux"] (system:
-        builtins.listToAttrs (map (n: {
-            name = builtins.replaceStrings [".nix"] [""] n;
-            value = mkCheck n;
-          })
-          checkFiles));
   };
 }

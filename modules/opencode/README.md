@@ -32,11 +32,10 @@ Home Manager installs a single CLI on every host:
   directly, so the `opencode` wrapper does not recurse.
 
 The nixpkgs build allocates real PTYs with no extra configuration (Bun's native
-PTY support). Check 17 pins two things: the runtime probe creates a terminal
-through `/api/pty` and asserts the child owns a fresh `/dev/pts`, is its own
-session leader and has a controlling tty; and it runs a shell command and
-asserts the server log contains neither `process daemon unavailable` nor
-`Starting opencode-pty`. To reproduce by hand:
+PTY support). The two properties that matter: a terminal created through
+`/api/pty` owns a fresh `/dev/pts`, is its own session leader and has a
+controlling tty; and a shell command leaves neither `process daemon unavailable`
+nor `Starting opencode-pty` in the server log. To verify by hand:
 
 ```sh
 # isolated state, then create a terminal and inspect the child:
@@ -53,8 +52,8 @@ interpreter `/lib64/ld-linux-x86-64.so.2`, so it could never exec on NixOS; each
 command paid for the failed startup attempts and then ran in a fallback shell.
 The log markers above are exactly what it emitted (3 per shell in a probe), and
 2.2.6 emits none. Note that `/api/pty` itself worked in both builds — the
-regression lives in the persistent-process/shell path, which is why the log
-assertion, not the pty probe, is the regression test.
+regression lives in the persistent-process/shell path, so the log lines, not
+PTY allocation, are what to watch after an OpenCode update.
 
 Two follow-ups when switching a host:
 
@@ -73,9 +72,9 @@ OpenCode's background opacity in Ghostty is 0.95, controlled by the shared
 panel backgrounds without changing OpenCode's theme or CLI preferences; other
 terminal emulators need their own opacity settings.
 
-Update OpenCode with `nix flake update`, then run the checks below and switch each target host. Start it with `opencode` (or `oc`); use `opencode --help` for its CLI. The config, plugin and token-economy guidance below describes the shared `~/.config/opencode` setup; check 25 covers the package selection, the zsh wrappers and isolated CLI startup.
+Update OpenCode with `nix flake update`, then switch each target host. Start it with `opencode` (or `oc`); use `opencode --help` for its CLI. The config, plugin and token-economy guidance below describes the shared `~/.config/opencode` setup.
 
-The manually hosted OpenCode 2 server uses TCP 4096 on both hosts. The firewall allows this port only on `tailscale0`, via `modules/system/security/exposure.nix` and the desktop's host-specific exposure list. `checks/03-firewall-sysctl.nix` pins this tailnet-only access. Server startup and listener configuration remain per-host runtime state.
+The manually hosted OpenCode 2 server uses TCP 4096 on both hosts. The firewall allows this port only on `tailscale0`, via `modules/system/security/exposure.nix` and the desktop's host-specific exposure list. Server startup and listener configuration remain per-host runtime state.
 
 ## Config & skills
 
@@ -83,7 +82,7 @@ The manually hosted OpenCode 2 server uses TCP 4096 on both hosts. The firewall 
 
 [Superpowers](https://github.com/obra/superpowers) replaces Addy's pack. The `superpowers` flake input pins v7.0.2 (`22f0b463`); the generated V2 `plugins` array points to its Nix store **repository directory**, which contains `index.js`. This follows the local-install option in the [upstream installation guide](https://github.com/obra/superpowers/blob/v7.0.2/.opencode/INSTALL.md) and [OpenCode V2 plugin loading](https://opencode.ai/v2/docs/plugins). Nix provides an immutable, dependency-free source shared by both hosts, so plugin loading needs no runtime package download. Superpowers requires OpenCode >= 2.0.4 and registers its skills plus the `using-superpowers` bootstrap itself. Home Manager removes the former managed `skills/agent-skills` link on activation; no Superpowers skill symlink or `skills.paths` entry is needed.
 
-The other packs remain pinned flake sources under `~/.config/opencode/skills`: `skills/matt` ([`github:mattpocock/skills`](https://github.com/mattpocock/skills), the whole repo), `skills/uiux` (`github:nextlevelbuilder/ui-ux-pro-max-skill`, its `.claude/skills` subtree), and `skills/archify` (`github:tt-a1i/archify`, its `archify/` subdir). Bump a source's pinned rev in `flake.nix` and run `nix flake lock` to update it, then check and switch both hosts. `opencode plugin update` does not update the Nix-managed local Superpowers source. Archify's CLI runs with `node bin/archify.mjs` (Node.js >= 18, provided by `modules/home/common.nix`); the skill package itself is dependency-free. `node_modules/` and `package*.json` stay per-host — do not sync them. Check 27 verifies the Superpowers registration, removal of Addy's input/link, and the three remaining skill links on both hosts; check 17 exercises actual plugin activation and registration of every bundled Superpowers skill.
+The other packs remain pinned flake sources under `~/.config/opencode/skills`: `skills/matt` ([`github:mattpocock/skills`](https://github.com/mattpocock/skills), the whole repo), `skills/uiux` (`github:nextlevelbuilder/ui-ux-pro-max-skill`, its `.claude/skills` subtree), and `skills/archify` (`github:tt-a1i/archify`, its `archify/` subdir). Bump a source's pinned rev in `flake.nix` and run `nix flake lock` to update it, then check and switch both hosts. `opencode plugin update` does not update the Nix-managed local Superpowers source. Archify's CLI runs with `node bin/archify.mjs` (Node.js >= 18, provided by `modules/home/common.nix`); the skill package itself is dependency-free. `node_modules/` and `package*.json` stay per-host — do not sync them. The generated config registers the pinned Superpowers source, keeps Addy's input/link out, and links the three remaining skill packs on both hosts; `opencode api get /api/skill` lists every bundled Superpowers skill once the server is running.
 
 ## Sidebar plugins
 
@@ -102,7 +101,9 @@ Both packages ship built parts: a server entry (`dist/index.js` or `dist/server.
 nix store prefetch-file https://registry.npmjs.org/opencode-user-timeline/-/opencode-user-timeline-<version>.tgz --json
 ```
 
-Check 27 verifies both pinned versions and entry points on disk, then starts an isolated service and requires both plugins active with the TUI feature in `/api/plugin`.
+Both plugins are unpacked from these pinned tarballs at build time, so the local
+copies always match the prefetched versions; `opencode api get /api/plugin` on a
+running server lists them as active with the TUI feature.
 
 ## Usage limits (TUI plugin)
 
@@ -129,7 +130,7 @@ opencode auth export | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("en
 
 The file is a snapshot: a Console OAuth access token currently lasts about two weeks, so rerun the command when GO stops refreshing. A long-lived GO API key from OpenCode Console, stored with `opencode auth login` and exported the same way, avoids that cadence. Restart OpenCode after changing the file.
 
-Check 27 pins the generated configuration, the enabled provider set and the `authPath` values on both hosts; the key files themselves are runtime state. The `cli.json` entry is runtime state too, so `opencode plugin list` is the runtime confirmation.
+The generated configuration fixes the enabled provider set and the `authPath` values on both hosts; the key files themselves are runtime state. The `cli.json` entry is runtime state too, so `opencode plugin list` is the runtime confirmation.
 
 ## Auth & models
 
@@ -155,14 +156,8 @@ sudo nixos-rebuild switch --flake ".#$(hostname)"
 OpenCode V2 watches configuration changes and reloads plugins automatically; use `/reload` to force a reload after switching. If a prior system switch installed the old pure-mode session variable, log out and back in after switching to clear the inherited value.
 
 ```sh
-# Public Nix option/type and architecture checks on both hosts:
+# Evaluate both hosts' Nix option/type surface and architecture:
 nix flake check --no-build
-# Config, Superpowers skill registration and shell API (sandboxed, no auth/model requests):
-nix build '.#checks.x86_64-linux.17-opencode-token-economy' --no-link -L
-# OpenCode 2: both hosts' package selection and isolated CLI startup:
-nix build '.#checks.x86_64-linux.25-opencode' --no-link -L
-# Superpowers plugin and three skill links use pinned sources on both hosts:
-nix build '.#checks.x86_64-linux.27-opencode-skills' --no-link -L
 # After switching, confirm the installed OpenCode 2 version:
 opencode --version
 # Superpowers should be active (server only); its bundled skills should be
@@ -179,4 +174,4 @@ opencode debug config
 
 You can also ask OpenCode "Tell me about your superpowers" as suggested upstream. Invoke bundled skills by bare ID, for example `brainstorming` or `systematic-debugging`.
 
-`debug config` lists the resolved configuration sources; in 2.1.x it returns a source list rather than a merged config object. The integration check validates the generated document, waits for asynchronous Superpowers activation, verifies its complete native skill catalog, and exercises the session shell endpoint (exit status and complete output) without model requests or user auth. It captures CLI stdout in a regular file because OpenCode 2.2.5 can truncate large API responses when exiting with stdout connected to a pipe. Tool-preview truncation remains upstream behavior; the check pins its configuration. RTK itself remains per-host runtime state. `checks/16-no-litellm.nix` continues to pin the removed proxy/model-routing architecture.
+`debug config` lists the resolved configuration sources; in 2.1.x it returns a source list rather than a merged config object. When capturing `opencode api` output in a script, redirect to a regular file: OpenCode 2.2.5 can truncate large responses when exiting with stdout connected to a pipe. Tool-preview truncation is upstream behavior that this configuration tunes but cannot remove. RTK itself remains per-host runtime state, and the removed proxy/model-routing architecture stays removed (ADR 0008).

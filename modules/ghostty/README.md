@@ -35,15 +35,13 @@ Ghostty itself keeps its native TERM.
 
 ```sh
 nix flake check --no-build
-nix build '.#checks.x86_64-linux.28-ghostty' '.#checks.x86_64-linux.25-opencode' --no-link -L
 # Apply on each target host:
 sudo nixos-rebuild switch --flake ".#$(hostname)"
 ```
 
-Check 28 evaluates both hosts' package/configuration migration and Niri bindings,
-then validates both generated files with the actual Ghostty CLI in an isolated
-home and checks the parsed home-directory policy. Check 25 probes all OpenCode
-entry points with inherited `xterm-ghostty`.
+Both hosts share this configuration and the Niri bindings below. A change is
+visible only after the switch installs the new executable; `ghostty +show-config`
+prints what the running binary actually parsed.
 
 Niri reads the repository through an out-of-store symlink, so the shortcut
 changes immediately, **before Ghostty is installed by the switch**. Keep an

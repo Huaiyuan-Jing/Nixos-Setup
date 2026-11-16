@@ -19,7 +19,6 @@
 #
 # No firewall change: VPN traffic is outbound-only, and the allowlist in
 # modules/system/security/exposure.nix only governs inbound.
-# checks/13-school-vpn.nix pins these decisions.
 {
   pkgs,
   ...

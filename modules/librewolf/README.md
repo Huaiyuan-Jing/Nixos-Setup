@@ -5,7 +5,7 @@ Both hosts get LibreWolf from `modules/librewolf/librewolf.nix`, imported by
 
 - the `librewolf` package and `BROWSER=librewolf` session variable,
 - the LibreWolf MIME list (`librewolfUi.mimeTypes`) that `common.nix` consumes
-  when it writes the single `mimeapps.list` (checks 26/37),
+  when it writes the single `mimeapps.list`,
 - the declared UI scale (`librewolfUi.devPixelsPerPx`, `textScaleFactor`,
   `osZoomBehavior`, `uidensity`),
 - `~/.config/librewolf/librewolf/librewolf.overrides.cfg`, the LibreWolf
@@ -73,9 +73,9 @@ default and loses against a `user_pref` already stored in the profile's
 `prefs.js` (the desktop profile still had a stale
 `layout.css.devPixelsPerPx = "1.15"`); `pref()` is applied on every start and
 wins. A value equal to the built-in default (such as `-1.0`) is dropped from
-`prefs.js` rather than stored, which is expected. `checks/40-librewolf-ui-scale.nix`
-pins that all four prefs are present, use `pref()`, and match the declared
-options.
+`prefs.js` rather than stored, which is expected. All four prefs are written
+from the declared options, so the override file — and `about:config` at
+runtime — shows exactly what `librewolfUi` says.
 
 Caveat: this path follows the XDG layout. A LibreWolf build using the legacy
 `~/.librewolf` layout reads `~/.librewolf/librewolf.overrides.cfg` instead, and
@@ -101,6 +101,7 @@ update that changes the profile layout.
    application on the same screen now that both are on the same window ratio.
    The 110 default is a starting point, not a law.
 
-To verify without switching a host:
-`nix build '.#checks.x86_64-linux.40-librewolf-ui-scale'` and
+To inspect the generated file without switching a host:
 `nix eval --raw '.#nixosConfigurations.desktop.config.home-manager.users.hyjing.xdg.configFile."librewolf/librewolf/librewolf.overrides.cfg".text'`.
+It is also `cat`-able at `~/.config/librewolf/librewolf/librewolf.overrides.cfg`
+on a switched host.

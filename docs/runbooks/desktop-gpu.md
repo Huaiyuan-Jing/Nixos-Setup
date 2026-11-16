@@ -176,16 +176,10 @@ compute jobs. Both kernel drivers remain available across both stages.
 
 ## Checks and references
 
-`checks/24-desktop-gpu.nix` checks the evaluated desktop configuration for the
-driver/runtime dependencies, headless render access, and absence of global
-GPU overrides. Run it in isolation with:
-
-```sh
-nix build --no-link '.#checks.x86_64-linux.24-desktop-gpu'
-```
-
-Physical OCuLink enumeration, display routing and application acceleration
-must be verified on the connected hardware.
+The desktop configuration is the place to inspect: driver/runtime dependencies,
+headless render access and the absence of global GPU overrides are all visible
+there. Physical OCuLink enumeration, display routing and application
+acceleration must be verified on the connected hardware.
 
 - [Mesa GPU selection (`DRI_PRIME`)](https://docs.mesa3d.org/envvars.html#envvar-DRI_PRIME)
 - [niri `render-drm-device`](https://niri-wm.github.io/niri/Configuration%3A-Debug-Options.html#render-drm-device)

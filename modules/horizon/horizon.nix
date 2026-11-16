@@ -3,7 +3,7 @@
 # compiles into release builds (docs/microsoft-account.md in the `horizon`
 # input), so this installs the official artifact instead of building the
 # launcher from source. The in-app updater stays disabled: update by bumping
-# `version`/`hash` here (and `expectedVersion` in checks/39-horizon.nix).
+# `version` and `hash` here.
 {
   pkgs,
   inputs,

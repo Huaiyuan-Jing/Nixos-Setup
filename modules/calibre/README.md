@@ -6,8 +6,8 @@ retired: the locked nixpkgs now carries the upstream pyopenjtalk-plus Cython
 fix ([nixpkgs #576063](https://github.com/NixOS/nixpkgs/pull/576063)) and the
 speechd native-build-input fix
 ([nixpkgs #576062](https://github.com/NixOS/nixpkgs/pull/576062)). Piper uses
-its upstream Python packages again, and the retirement assertions and
-`checks/31-calibre-backports.nix` were removed with the backports.
+its upstream Python packages again, and the retirement assertions were removed
+with the backports.
 
 One local runtime fix remains. Calibre's launch wrappers do not expose
 `speechd` from the Python environment, so `calibre.nix`:

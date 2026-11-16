@@ -139,21 +139,17 @@ updated independently with `ya pkg upgrade`.
 
 ```zsh
 nix flake check --no-build
-nix build '.#checks.x86_64-linux.33-yazi' --no-link
 # Run on EACH target host to install/activate its configuration:
 sudo nixos-rebuild switch --flake ".#$(hostname)"
 exec zsh
 ```
 
-Check 33 verifies both hosts' package/configuration contracts, Zsh directory
-following and cleanup (including spaces/newlines, invalid paths and remote URLs),
-generated TOML/Lua, the pinned smart-filter/smart-paste/system-clipboard plugins and
-their keymaps, `wl-clipboard` availability, actual document/data/media reader
-fixtures, SVG/archive/video/PDF backends, and real Yazi/Piper/Glow plus
-Starship-header rendering in an isolated pseudo-terminal.
-It uses no network or personal SSH credentials. Live TrueNAS access is a separate
-read-only manual probe; success on desktop does not prove framework's agent/key
-has been set up.
+Both hosts share this configuration; verify a change by hand after switching:
+open each preview class (text, Markdown, Office/data, image, SVG, archive,
+video, PDF), press `F`/`p` to exercise the smart plugins, and check the Starship
+header renders. The TrueNAS shortcuts (`g s` / `t s`) use the SSH agent and key
+of the host you are on, so working on desktop does not prove framework's is set
+up; that live access is a separate read-only manual probe.
 
 Sources: [quick start](https://yazi-rs.github.io/docs/quick-start/#shell-wrapper),
 [installation](https://yazi-rs.github.io/docs/installation/#nix),

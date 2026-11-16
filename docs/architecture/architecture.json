@@ -155,7 +155,7 @@
       "title": "配置与内核",
       "items": [
         "Chaotic 预编译内核：desktop 用 znver4，其余用通用版",
-        "checks/ 安全断言由 flake 自动注册",
+        "配置即声明：单表暴露面，无重复断言层",
         "密钥不入库：pass 凭据库 + PGP 身份密钥"
       ]
     }

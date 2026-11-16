@@ -10,7 +10,8 @@ File-manager/XDG opens of editable text use `nvim.desktop` on both hosts, rather
 than Calibre. `mime-types.nix` is the shared allowlist for the desktop entry and
 the existing managed `mimeapps.list`: plain text, Markdown (including aliases),
 source/scripts, build/config files, JSON/JSON5, YAML, TOML, XML, CSV, logs and
-patches. Add supported formats there, with representative coverage in check 37.
+patches. Add supported formats there: the desktop entry and the managed
+`mimeapps.list` are both generated from that one allowlist.
 
 The Home Manager entry launches the configured Ghostty with
 `<ghostty> -e <configured-nvim> -- %F`, with absolute executable paths and
@@ -163,33 +164,23 @@ Leader is Space.
 
 ```sh
 nix flake check --no-build
-nix build '.#checks.x86_64-linux.37-text-file-handler' '.#checks.x86_64-linux.26-default-browser' '.#checks.x86_64-linux.34-archive-handler' --no-link -L
-nix build '.#checks.x86_64-linux.23-nixvim-runtime' --no-link -L
 nix build '.#nixosConfigurations.framework.config.home-manager.users.hyjing.programs.nixvim.build.package' --no-link
 ```
 
-Check 22 evaluates every host's editor/default/toolchain boundary. Check 23
-ensures all hosts share the package and runs headless integration tests both
-without language tools and with real project-provided nixd/Alejandra. It covers
-filetypes/parsers, missing-tool behavior, EditorConfig precedence, LSP attachment
-and save/manual/`gq` formatting. It also tests actual insert-mode bracket/quote
-pairing, closing-delimiter skipping and paired deletion, autosave on insert
-leave, buffer leave and focus loss (with unnamed buffers left untouched), and
-checks the file tree's resolved sources and missing-LSP action messages. Test
-tools are dependencies of the check only.
+The editor/default/toolchain boundary is a rule about the configuration, not
+something a build can prove. Check it by hand after switching:
 
-Check 37 verifies both hosts' text defaults and configured launcher, validates
-the generated desktop file, and runs real GIO resolution against competing
-Calibre, LibreWolf and LibreOffice entries plus headless protected-format viewers.
-It compares protected-type defaults from a frozen old browser/archive policy
-(with only the old PDF added association) against the final associations plus
-the generated Neovim entry, including SVG, FictionBook, RTF, flat-XML Office
-formats and playlists. The old fixture contains none of the new preservation
-entries; the four legacy fallback handlers are independently asserted before
-and after. A terminal capture double replaces only Ghostty for a bounded,
-headless multi-file `gio launch` argument test; it does not start a graphical
-terminal or edit files. Checks 26 and 34 retain browser/archive regression
-coverage.
+- `gio mime text/plain` → `nvim.desktop`, `gio mime application/pdf` →
+  `librewolf.desktop`, `gio mime application/zip` →
+  `org.gnome.FileRoller.desktop`.
+- Opening a text file from the file manager launches Ghostty with the configured
+  Neovim and passes multiple filenames as separate arguments.
+- Inside Neovim, `:Format` with no formatter in the project reports the missing
+  tool instead of failing silently, `:ProjectTools` lists only what the devShell
+  provides, and LSP features appear only when the project supplies a server.
+
+Test tools stay out of the runtime: they belong to project devShells, never to
+`home.packages`.
 
 Deploy on each target host with `sudo nixos-rebuild switch --flake '.#<host>'`.
 That activation installs the desktop entry and text associations; repository
@@ -198,8 +189,8 @@ are needed.
 After switching, reopen the login session for editor environment variables and
 restart Ghostty for its font setting.
 
-Helix and its custom Flex parser have been removed. Check 15 verifies that
-neither host installs the editor or deploys its configuration/runtime files.
+Helix and its custom Flex parser have been removed; no host installs the editor
+or deploys its configuration/runtime files.
 After switching each host, remove any remaining Helix-only runtime state:
 
 ```sh

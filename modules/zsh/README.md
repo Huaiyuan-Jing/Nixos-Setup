@@ -97,7 +97,8 @@ Backends are installed by `modules/home/common.nix`: `7za`, `unrar`, `unzip`,
 `ar` (binutils), plus `tar`, gzip/bzip2/xz/zstd, cpio and the parallel
 `pigz`/`pbzip2`/`pixz` variants. This covers the plugin's tar.*, zip-family,
 rar, 7z, rpm, deb, cab/exe, cpio, gz/bz2/xz/zst/lz4/lzma/Z/zpaq/zlib branches.
-Keep the package list and `checks/29-zsh.nix` in sync when changing it.
+Changing one list without the other leaves a format the `extract` plugin
+cannot unpack.
 
 ## Home Manager and NixOS split
 
@@ -108,8 +109,8 @@ Keep the package list and `checks/29-zsh.nix` in sync when changing it.
   `PROMPT`/`RPROMPT`;
   `zshrc.zsh` deliberately sets neither. Zoxide adds `z`/`zi` without replacing
   `cd`; fzf provides the `zi` picker plus Ctrl-R/Ctrl-T/Alt-C.
-- `zshrc.zsh` is guarded by `[[ -o interactive ]]`, so checks can source it in a
-  non-interactive shell to inspect functions without starting fastfetch or the
+- `zshrc.zsh` is guarded by `[[ -o interactive ]]`, so sourcing it in a
+  non-interactive shell exposes the functions without starting fastfetch or the
   GPG agent.
 - NixOS enables Zsh, adds it to `/etc/shells`, disables the default SUSE prompt
   and leaves `compinit` to Home Manager (`enableGlobalCompInit = false`).
@@ -118,17 +119,15 @@ Keep the package list and `checks/29-zsh.nix` in sync when changing it.
 
 ## Updating dependencies
 
-`update` fetches/rebases with Jujutsu, updates `flake.lock`, starts
-`nix flake check --no-build` in the background (all hosts and every check),
-rebuilds and switches this host while that check runs, then commits the
-lockfile, moves `master` and pushes **only if both the check and the rebuild
-succeeded**. Every failed step stops the sequence with a nonzero status;
-failed updates or checks leave the lockfile available for inspection without
-committing or pushing it. Because the check runs concurrently, a failing check
-leaves the host already switched to the new lock; roll back with
-`sudo nixos-rebuild switch --rollback` if you want the previous generation
-back before fixing the check. The caller's directory and directory stack are
-preserved, including on failure.
+`update` fetches/rebases with Jujutsu, updates `flake.lock`, rebuilds and
+switches this host, then commits the lockfile, moves `master` and pushes **only
+if the rebuild succeeded**. Every failed step stops the sequence with a nonzero
+status; a failed update leaves the lockfile available for inspection without
+committing or pushing it. Only the current host is evaluated, so after a
+nixpkgs bump run `nix flake check --no-build` (or switch the other host) to
+confirm it still evaluates; a switch that already happened can be reverted with
+`sudo nixos-rebuild switch --rollback`. The caller's directory and directory
+stack are preserved, including on failure.
 
 Jujutsu can return success from a rebase that introduces conflicts. `update`
 checks the working copy **and all its ancestors** before fetching and after
@@ -156,8 +155,6 @@ source ~/Nixos-Setup/modules/zsh/zshrc.zsh
 
 ```sh
 nix flake check --no-build
-nix build '.#checks.x86_64-linux.29-zsh' --no-link -L
-nix build '.#checks.x86_64-linux.25-opencode' --no-link -L
 # Apply on each target host:
 sudo nixos-rebuild switch --flake ".#$(hostname)"
 ```
@@ -166,18 +163,13 @@ Quote the entire flake argument, including `.#`. With `EXTENDED_GLOB` enabled,
 an unquoted `#` is a pattern operator; quoting only `"$(hostname)"` still causes
 `zsh: no matches found` before Nix runs.
 
-Check 29 pins the shell, plugins, abbreviations, functions, case-insensitive
-completion, substring history search and fzf integration; check 25 probes the
-OpenCode wrappers. Check 29 also exercises the configured suggestion
-strategies for both hosts: unseen commands/paths with empty history, and
-history taking priority when an entry matches.
-It also runs the deployment example with stubbed commands under `EXTENDED_GLOB`
-to catch quoting regressions without invoking sudo or rebuilding.
-The standalone sudo plugin is tested in a real ZLE session for Esc Esc
-prefix/removal, history recall and `sudo -e`, without executing the edited line.
-Check 29 also tests `update`'s failure boundaries and success paths with stubbed
-external commands, plus ancestor-conflict detection after a real, isolated
-Jujutsu rebase. These probes never fetch, push or rebuild the system.
+Verify by hand after switching on each host: completion is case-insensitive for
+paths and options, an unseen command shows a grey ghost suggestion that history
+takes priority over once it matches, Ctrl-R/T/Alt-C are fzf, `z <dir>` jumps,
+and the abbreviations in `zsh-abbr` expand. Esc Esc inserts `sudo ` and Esc Esc
+on a recalled history line removes it, and `x <archive>` extracts. `/bin/zsh -f`
+sourcing `modules/zsh/zshrc.zsh` is a safe way to inspect the functions without
+starting fastfetch or the GPG agent.
 
 ## Caveats
 

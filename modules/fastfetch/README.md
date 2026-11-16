@@ -21,14 +21,13 @@ fastfetch --config ~/Nixos-Setup/modules/fastfetch/config.jsonc
 Validate and deploy on the target host:
 
 ```bash
-nix build .#checks.x86_64-linux.35-fastfetch --no-link
 nix flake check --no-build
 sudo nixos-rebuild switch --flake ".#$(hostname)"
 ```
 
-Check 35 verifies both hosts' configuration/package wiring, the logo, grouped
-keys and usage bars, and renders sandbox-safe modules with the locked Fastfetch.
-Native options and format variables follow the
+Modules stay sandbox-safe (no `command`, `custom` or `publicip` entries) and
+the locked Fastfetch renders this configuration on both hosts. Native options
+and format variables follow the
 [Fastfetch 2.70.0 schema](https://github.com/fastfetch-cli/fastfetch/blob/2.70.0/doc/json_schema.json)
 and the upstream
 [tree-style key example](https://github.com/fastfetch-cli/fastfetch/blob/2.70.0/presets/examples/6.jsonc).

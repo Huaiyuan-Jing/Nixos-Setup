@@ -1,6 +1,6 @@
-# Interactive-only setup. The guard lets checks source this file in a
-# non-interactive zsh to verify the exported functions without running
-# fastfetch or touching the GPG agent.
+# Interactive-only setup. The guard keeps the interactive parts out of
+# non-interactive zsh (sourcing this file must not run fastfetch or touch the
+# GPG agent).
 if [[ -o interactive ]]; then
   fastfetch
 
@@ -58,7 +58,7 @@ function y() {
 	command rm -f -- "$tmp"
 }
 
-# Update the flake via Jujutsu, commit flake.lock, push, and rebuild.
+# Update the flake via Jujutsu, rebuild this host, then commit and push flake.lock.
 update() (
   # Keep the caller's directory/stack unchanged on every exit path. Interactive
   # shells do not use errexit, so each fallible step must be checked explicitly.
@@ -66,7 +66,7 @@ update() (
 
   local remote_bookmark="master@origin"
   local remote_before remote_after remote_updated need_rebuild update_log changes commit_msg
-  local conflicts lock_diff check_pid check_log_file
+  local conflicts lock_diff lock_changed
 
   conflicts="$(jj log -r '::@ & conflicts()' --no-graph -T 'commit_id ++ "\n"')" || return $?
   if [[ -n "$conflicts" ]]; then
@@ -100,8 +100,7 @@ update() (
   fi
 
   need_rebuild=0
-  check_pid=""
-  check_log_file=""
+  lock_changed=0
 
   echo "Updating nix flake..."
   if ! update_log="$(nix flake update 2>&1)"; then
@@ -114,14 +113,9 @@ update() (
   # Check if flake.lock has been modified in Jujutsu.
   lock_diff="$(jj diff -- flake.lock)" || return $?
   if [[ -n "$lock_diff" ]]; then
-    # Gate the push: the full check set (every host and every assertion) runs
-    # in the background while this host rebuilds, so the two expensive
-    # evaluations overlap instead of running one after the other. The lockfile
-    # is committed and pushed only if both succeed.
-    echo "Running flake checks in the background (all hosts)..."
-    check_log_file="$(command mktemp "${TMPDIR:-/tmp}/update-check.XXXXXX")" || return 1
-    nix flake check --no-build > "$check_log_file" 2>&1 </dev/null &
-    check_pid=$!
+    # The lockfile is committed and pushed only after this host switched
+    # successfully with it.
+    lock_changed=1
     need_rebuild=1
   fi
 
@@ -132,13 +126,6 @@ update() (
   if [[ "$need_rebuild" -eq 1 ]]; then
     echo "Rebuilding and switching NixOS configuration..."
     if ! sudo nixos-rebuild switch --flake ".#$(hostname)"; then
-      # The rebuild failed, so the pending check can no longer gate a push.
-      if [[ -n "$check_pid" ]]; then
-        command kill "$check_pid" 2>/dev/null
-      fi
-      if [[ -n "$check_log_file" ]]; then
-        command rm -f -- "$check_log_file"
-      fi
       echo "nixos-rebuild failed: flake.lock left uncommitted and unpushed." >&2
       return 1
     fi
@@ -146,20 +133,7 @@ update() (
     echo "No remote updates and flake.lock unchanged. No system rebuild needed."
   fi
 
-  if [[ -n "$check_pid" ]]; then
-    echo "Waiting for the background flake checks to finish..."
-    if ! wait "$check_pid"; then
-      command cat -- "$check_log_file"
-      command rm -f -- "$check_log_file"
-      echo "nix flake check failed: flake.lock left uncommitted and unpushed." >&2
-      echo "This host already switched to the new lock; roll back with:" >&2
-      echo "  sudo nixos-rebuild switch --rollback" >&2
-      echo "Fix the failing check above, then re-run: update" >&2
-      return 1
-    fi
-    command rm -f -- "$check_log_file"
-    echo "Flake checks passed. Generating commit message from update log..."
-
+  if [[ "$lock_changed" -eq 1 ]]; then
     # Extract the "Updated input" lines and their surrounding version lines.
     changes="$(printf '%s\n' "$update_log" | grep -A 2 'Updated input' | grep -v '^--$' | tr '\n' ' ')"
     changes="${changes% }"

@@ -35,10 +35,11 @@ sudo nixos-rebuild switch --flake ".#$(hostname)"
 sudo reboot
 ```
 
-Check 30 verifies each host's exact upstream derivation and target (Zen 4 only
+Each host must keep Chaotic's exact upstream derivation and target (Zen 4 only
 on desktop, generic elsewhere), the Linux 6.17 minimum and Chaotic cache
-enablement. It cannot prove that a remote cache is currently reachable;
-the cache-only build above checks that separately. If it fails, inspect the
+enablement. `nix flake check --no-build` evaluates both hosts; it cannot prove
+that a remote cache is currently reachable, so the cache-only build above
+checks that separately. If it fails, inspect the
 [upstream cache troubleshooting guide](https://github.com/chaotic-cx/nyx#why-am-i-building-a-kernel-basic-cache-troubleshooting)
 before rebuilding. Local initrd generation, module aggregation and SecureBoot
 signing are expected even with a cached kernel.
