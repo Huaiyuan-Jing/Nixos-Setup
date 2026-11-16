@@ -73,6 +73,8 @@ Add the Host to `modules/mesh/mesh.json` under `hosts`:
 
 Every other Host gains this Syncthing peer on its next switch.
 
+Neither host needs a manual `.stignore`: the rules live in `modules/syncthing/ignores.nix` and the `syncthing-ignores` activation script seeds them before the service starts. `Code` is shared only with the other Hosts and the TrueNAS; the external TrueNAS Code folder needs the same patterns pasted once (see `modules/syncthing/README.md`).
+
 ## 8 · Host files
 
 `hosts/<host>/default.nix`:
