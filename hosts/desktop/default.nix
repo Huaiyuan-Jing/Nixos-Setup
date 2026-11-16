@@ -62,7 +62,9 @@ in {
     extraPackages32 = [pkgs.pkgsi686Linux.intel-media-driver];
   };
   # Keep GPU compute accessible through SSH/headless sessions as well.
-  users.users.hyjing.extraGroups = ["render"];
+  # `libvirtd` grants qemu:///system access to the desktop user (socket group
+  # plus the module's polkit rule); no `kvm` group is needed.
+  users.users.hyjing.extraGroups = ["render" "libvirtd"];
   environment.systemPackages = with pkgs; [
     pciutils
     vulkan-tools
@@ -76,6 +78,10 @@ in {
   programs.sleepy-launcher.enable = true;
   programs.honkers-railway-launcher.enable = true;
   virtualisation.podman.enable = true;
+  # Host virtualisation baseline: KVM-accelerated QEMU reachable as the normal
+  # user via qemu:///system. Guests, networks and GPU passthrough stay out of
+  # scope for now.
+  virtualisation.libvirtd.enable = true;
   # XeStrata runs as a transient user service; allow its API only over Tailscale.
   securityExposure.tailnetTCPPorts = [mesh.ports.ssh 4096 8095];
 }
