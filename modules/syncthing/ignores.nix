@@ -22,6 +22,7 @@
     # Build and dependency output at any depth.
     "target"
     ".targets"
+    ".shared-target"
     ".direnv"
     "node_modules"
     ".pnpm-store"

@@ -31,7 +31,7 @@ Syncthing ignore matching is first-match-wins, so whitelists must appear before 
 - `!/intgral/open-source/mastra/**/src/**/build` equivalents: mastra has source directories literally named `build`.
 - ece438 experiment logs and the mastra logger fixture log are tracked documentation, not build output.
 
-Re-check these with `git ls-files` before adding a broad `build`, `dist` or `*.log` rule. The generic `build` pattern is safe today only because the mastra source directories are whitelisted.
+Re-check these with `git ls-files` before adding a broad `build`, `dist` or `*.log` rule. The generic `build` pattern is safe today only because the mastra source directories are whitelisted. `.shared-target` is intcad's custom CARGO_TARGET_DIR on framework and is excluded next to `target`/`.targets`.
 
 ## Deployment order
 
