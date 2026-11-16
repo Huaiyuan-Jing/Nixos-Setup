@@ -28,10 +28,22 @@ The second path exists because `syncthing-init` adds a folder through the REST A
 Syncthing ignore matching is first-match-wins, so whitelists must appear before the pattern they except:
 
 - `!/intgral/intcad/packages/assistant-web/dist` and the matching worktree path: this `dist` is git-tracked release output.
-- `!/intgral/open-source/mastra/**/src/**/build` equivalents: mastra has source directories literally named `build`.
-- ece438 experiment logs and the mastra logger fixture log are tracked documentation, not build output.
+- The explicit mastra whitelists: `packages/cli/src/commands/build`, `mastracode/factory/src/build` and `packages/deployer/src/build` are tracked source, not generated output; the `find-workspaces` fixtures whitelist rescues a tracked `node_modules` fixture.
+- `!/ece438_network/docs/experiments/**`: the whole subtree is tracked experiment evidence, including deep `netem/**` logs.
+- `!/intgral/open-source/mastra/packages/loggers/src/file/fixtures/test.log`: a tracked fixture, not a build log.
 
-Re-check these with `git ls-files` before adding a broad `build`, `dist` or `*.log` rule. The generic `build` pattern is safe today only because the mastra source directories are whitelisted. `.shared-target` is intcad's custom CARGO_TARGET_DIR on framework and is excluded next to `target`/`.targets`.
+`.shared-target` is intcad's custom CARGO_TARGET_DIR on framework and is excluded next to `target`/`.targets`.
+
+**Audit before adding a broad rule.** A file count cannot detect silent exclusions. For every repo under `~/Code`, compare tracked paths with the generic rules:
+
+```bash
+for repo in ~/Code/* ~/Code/intgral/*; do
+  [ -d "$repo/.git" ] || continue
+  (cd "$repo" && git ls-files | grep -E '(^|/)(target|\.targets|\.shared-target|build|dist|node_modules|\.direnv|__pycache__)/|\.log$')
+done
+```
+
+Every hit must either be an intended generated path or be added to `ignores.nix` as a `!` whitelist. Do not add a rule without running this audit.
 
 ## Deployment order
 
@@ -60,14 +72,15 @@ curl -s -H "X-API-Key: $KEY" "http://127.0.0.1:8384/rest/db/status?folder=ajz7t-
   | python3 -c 'import json,sys; d=json.load(sys.stdin); print({k:d.get(k) for k in ("state","localFiles","localBytes","needBytes","ignorePatterns")})'
 ```
 
-Expected for Code: a non-empty `ignore` list, `ignorePatterns: true`, and a local state near **272k files / 8.3 GiB**. A count near 440k means the ignores are not active. On TrueNAS, also check that no build directories arrived:
+Expected for Code: a non-empty `ignore` list, `ignorePatterns: true`, and a local state roughly **260k–275k files / 8–9 GiB**. A count near 440k means the ignores are not active; a count alone cannot prove that no tracked file is silently excluded, so run the audit above as well. On TrueNAS, also check that no build directories arrived:
 
 ```bash
-find /mnt/<pool>/Code -type d \( -name target -o -name .targets -o -name .direnv \) | head
+find /mnt/<pool>/Code -type d \( -name target -o -name .targets -o -name .shared-target -o -name .direnv \) | head
 ```
 
 ## Caveats
 
 - Documents ignores Obsidian's device-local state (`workspace*.json`, appearance/plugin enablement, `.trash`) to stop conflict copies. The vault remains a git/jj repo behind a Codeberg remote.
 - CalibreLib keeps `metadata.db`; SQLite journals are ignored. Never run Calibre on two hosts at once.
-- Folder scope and ignore rules are only as good as the last verification: run the REST checks above on every device after a change. There is no eval-time assertion layer (ADR 0019).
+- Folder scope and ignore rules are only as good as the last verification: run the REST checks and the tracked-file audit above on every device after a change. There is no eval-time assertion layer (ADR 0019).
+- The old synced `~/Code/.stglobalignore` (from the previous `#include` scheme) is obsolete; remove it if it is still present so nobody resurrects contradicting rules. `.stignore` is fully generated from `ignores.nix`.

@@ -15,8 +15,9 @@
     "!/intgral/intcad/worktrees/*/packages/assistant-web/dist"
     "!/intgral/open-source/mastra/packages/cli/src/commands/build"
     "!/intgral/open-source/mastra/mastracode/factory/src/build"
-    "!/ece438_network/docs/experiments/*.log"
-    "!/ece438_network/docs/experiments/*/*.log"
+    "!/intgral/open-source/mastra/packages/deployer/src/build"
+    "!/intgral/open-source/mastra/packages/_internals/find-workspaces/src/__fixtures__/**"
+    "!/ece438_network/docs/experiments/**"
     "!/intgral/open-source/mastra/packages/loggers/src/file/fixtures/test.log"
 
     # Build and dependency output at any depth.
@@ -55,8 +56,6 @@
     "test-results"
     "playwright-report"
     ".mastra"
-    "result"
-    "result-*"
 
     # Course artifacts that live outside build directories.
     "/cs426_compiler/mp*_handout/src/*.o"
@@ -77,6 +76,8 @@
     "/ece438_network/mp*/reliable_sender"
     "/ece438_network/mp*/reliable_receiver"
     "/ece438_network/mp*/output"
+    "/ece438_network/mp*/distvec"
+    "/ece438_network/mp*/linkstate"
 
     # Local-only editor state, temporary files and logs.
     ".DS_Store"

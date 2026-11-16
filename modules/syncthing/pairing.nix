@@ -7,10 +7,19 @@
 }: let
   mesh = import ../mesh/mesh.nix;
   ignores = import ./ignores.nix;
+  folderPaths = {
+    Documents = "/home/hyjing/Documents";
+    CalibreLib = "/home/hyjing/CalibreLib";
+    Code = "/home/hyjing/Code";
+  };
   hostName = config.networking.hostName;
   ids = mesh.syncthingDeviceIds;
   hostPeers = builtins.filter (n: n != hostName) (builtins.attrNames mesh.hosts);
   deviceNames = hostPeers ++ builtins.attrNames mesh.externalDevices;
+  # Code is deliberately limited to the NAS; a new external device does not opt
+  # in automatically. Renaming the NAS must update this list and mesh.json.
+  codeExternalPeers = ["truenas"];
+  codeDevices = hostPeers ++ codeExternalPeers;
   devices = builtins.listToAttrs (map (name: {
       inherit name;
       value = {
@@ -22,9 +31,11 @@
     pkgs.writeText "stignore-${folder}"
     (builtins.concatStringsSep "\n" ignores.${folder} + "\n");
   seedScript = lib.concatStringsSep "\n" (lib.mapAttrsToList (folder: _: ''
-    ${pkgs.coreutils}/bin/install -d -m0755 -o hyjing -g users /home/hyjing/${folder}
+    if [ ! -d ${folderPaths.${folder}} ]; then
+      ${pkgs.coreutils}/bin/install -d -m0755 -o hyjing -g users ${folderPaths.${folder}}
+    fi
     ${pkgs.coreutils}/bin/install -m0644 -o hyjing -g users \
-      ${seedFile folder} /home/hyjing/${folder}/.stignore
+      ${seedFile folder} ${folderPaths.${folder}}/.stignore
   '') ignores);
 in {
   # Seed every .stignore before Syncthing starts: syncthing-init adds a folder
@@ -47,21 +58,21 @@ in {
       folders = {
         "Documents" = {
           id = "default";
-          path = "/home/hyjing/Documents";
+          path = folderPaths.Documents;
           devices = deviceNames;
           ignorePerms = true;
           ignorePatterns = ignores.Documents;
         };
         "Code" = {
           id = "ajz7t-ucwpu";
-          path = "/home/hyjing/Code";
-          devices = hostPeers ++ ["truenas"];
+          path = folderPaths.Code;
+          devices = codeDevices;
           ignorePerms = true;
           ignorePatterns = ignores.Code;
         };
         "CalibreLib" = {
           id = "wkcpg-nj4tv";
-          path = "/home/hyjing/CalibreLib";
+          path = folderPaths.CalibreLib;
           devices = deviceNames;
           ignorePerms = true;
           ignorePatterns = ignores.CalibreLib;
