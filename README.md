@@ -25,6 +25,8 @@ needs GTK2; do not enable global `allowBroken`.
 
 ## Architecture
 
-![NixOS 双机架构总览](docs/architecture/architecture.png)
-
-Generated with [archify](https://github.com/tt-a1i/archify) from [`docs/architecture/architecture.json`](docs/architecture/architecture.json); the interactive and vector exports can be regenerated from that JSON on demand. The graph shows the always-on mesh; the on-demand school VPN (outbound OpenConnect on both hosts) appears in the exposure card.
+The diagram is rendered on demand with [archify](https://github.com/tt-a1i/archify) from
+[`docs/architecture/architecture.json`](docs/architecture/architecture.json). No rendered
+export is committed: the JSON is the single source, so the picture cannot drift from it.
+The graph shows the always-on mesh; the on-demand school VPN (outbound OpenConnect on both
+hosts) appears in the exposure card.
