@@ -76,8 +76,8 @@
     "/ece438_network/mp*/reliable_sender"
     "/ece438_network/mp*/reliable_receiver"
     "/ece438_network/mp*/output"
-    "/ece438_network/mp*/distvec"
-    "/ece438_network/mp*/linkstate"
+    "distvec"
+    "linkstate"
 
     # Local-only editor state, temporary files and logs.
     ".DS_Store"
