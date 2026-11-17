@@ -77,6 +77,18 @@
       zlib
       libxtst
       gamemode
+
+      # Building native mods (the launcher's Build button) compiles the game with Cargo in
+      # this same sandbox: ring and hidapi compile C, alsa-sys and libudev-sys find their
+      # libraries with pkg-config. The runtime library alone is not enough, the dev outputs
+      # carry the headers and .pc files, and NixOS's compiler wrappers must find them on
+      # the FHS paths below. Upstream's own buildFHSEnv lists the same set
+      # (flake.nix, packages.horizon-launcher).
+      gcc
+      glibc.dev
+      pkg-config
+      udev.dev
+      alsa-lib.dev
     ];
 
     runScript = "${unwrapped}/bin/horizon-launcher";
@@ -89,6 +101,9 @@
       # (XDG_DATA_HOME wins), so clicking it did nothing. Its documented distributor hook
       # (launcher/src/desktop.rs) lets us pin the entry to the wrapper installed here instead.
       export HORIZON_LAUNCHER_DESKTOP_EXEC="${config.home.profileDirectory}/bin/horizon-launcher"
+      # Inside the sandbox the dev outputs' .pc files are linked into /usr, which is not on
+      # pkg-config's default search path here (upstream's wrapper exports the same two).
+      export PKG_CONFIG_PATH="/usr/lib/pkgconfig:/usr/share/pkgconfig:''${PKG_CONFIG_PATH:-}"
     '';
 
     extraInstallCommands = ''
