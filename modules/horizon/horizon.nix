@@ -7,6 +7,7 @@
 {
   pkgs,
   inputs,
+  config,
   ...
 }: let
   version = "0.2.65";
@@ -81,6 +82,13 @@
     runScript = "${unwrapped}/bin/horizon-launcher";
     profile = ''
       export HORIZON_LAUNCHER_NO_SELF_UPDATE=1
+      # Horizon writes its own menu entry
+      # (~/.local/share/applications/horizon-launcher.desktop) on startup, pointing at whatever
+      # binary it runs from. Inside this FHS sandbox that is the unwrapped generic-glibc binary,
+      # which NixOS cannot execute, and the user entry shadows the Home Manager one in launchers
+      # (XDG_DATA_HOME wins), so clicking it did nothing. Its documented distributor hook
+      # (launcher/src/desktop.rs) lets us pin the entry to the wrapper installed here instead.
+      export HORIZON_LAUNCHER_DESKTOP_EXEC="${config.home.profileDirectory}/bin/horizon-launcher"
     '';
 
     extraInstallCommands = ''
