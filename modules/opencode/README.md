@@ -78,7 +78,7 @@ The manually hosted OpenCode 2 server uses TCP 4096 on both hosts. The firewall 
 
 ## Config & skills
 
-`opencode.nix` generates `~/.config/opencode/opencode.jsonc` and the short `token-economy.md` instruction file. The schema-only baseline from ADR 0008 was extended on 2026-09-10 with native output previews and workflow instructions. Model, provider, reasoning effort, agent steps, tools, compaction and model-window settings all remain at their native/runtime defaults. OpenCode's built-in `opencode.provider.openai-context-caps` plugin therefore keeps its upstream ChatGPT OAuth caps (GPT-6.1 Sol: 500,000 input / 628,000 context; GPT-6 Astra: 272,000 input). An earlier per-model `providers.openai.models` override restored Sol's 1,050,000-token catalog window (922,000 input + 128,000 output); it was removed so the CLI matches upstream limits on both hosts.
+`opencode.nix` generates `~/.config/opencode/opencode.jsonc` and the short `token-economy.md` instruction file. The schema-only baseline from ADR 0008 was extended with native output previews, workflow instructions, and the OpenDesign GO Plus provider. Default model selection and other provider settings remain native. OpenCode's built-in `opencode.provider.openai-context-caps` plugin therefore keeps its upstream ChatGPT OAuth caps (GPT-6.1 Sol: 500,000 input / 628,000 context; GPT-6 Astra: 272,000 input). An earlier per-model `providers.openai.models` override restored Sol's 1,050,000-token catalog window (922,000 input + 128,000 output); it was removed so the CLI matches upstream limits on both hosts.
 
 [Superpowers](https://github.com/obra/superpowers) replaces Addy's pack. The `superpowers` flake input pins v7.0.2 (`22f0b463`); the generated V2 `plugins` array points to its Nix store **repository directory**, which contains `index.js`. This follows the local-install option in the [upstream installation guide](https://github.com/obra/superpowers/blob/v7.0.2/.opencode/INSTALL.md) and [OpenCode V2 plugin loading](https://opencode.ai/v2/docs/plugins). Nix provides an immutable, dependency-free source shared by both hosts, so plugin loading needs no runtime package download. Superpowers requires OpenCode >= 2.0.4 and registers its skills plus the `using-superpowers` bootstrap itself. Home Manager removes the former managed `skills/agent-skills` link on activation; no Superpowers skill symlink or `skills.paths` entry is needed.
 
@@ -118,15 +118,32 @@ opencode plugin list
 
 `plugin add` installs the package and its `effect`/Solid dependencies into OpenCode's package cache and records the pinned entry in `cli.json`. This CLI version installs into the global configuration by default; to change the pin, remove the entry (`opencode plugin remove <package>`) and add the new exact version.
 
-The provider configuration is declared in [`modules/opencode/usage-limits.jsonc`](usage-limits.jsonc) for both hosts. The panels show **DeepSeek, OpenCode GO and Command Code**; the other non-CLI adapters stay enabled but are hidden while unauthenticated, and `codex` / `qwen` / `alibaba-token-plan` are off (`codex` reports an auth-read error where no OpenAI login exists, and neither host installs the Qwen/Bailian CLIs). Credentials are discovered per host; no secret belongs in the repo.
+The provider configuration is declared in [`modules/opencode/usage-limits.jsonc`](usage-limits.jsonc) for both hosts. **Codex, DeepSeek, OpenCode GO and Command Code** are enabled; the other non-CLI adapters stay enabled but are hidden while unauthenticated, and `qwen` / `alibaba-token-plan` are off (neither host installs the Qwen/Bailian CLIs). Credentials are discovered per host; no secret belongs in the repo.
 
-OpenCode 2 keeps integrations in its own credential store, which is not always mirrored to `~/.local/share/opencode/auth.json` (the file the plugin reads). `commandcode` and `opencode-go` therefore point at a per-host key file, `~/.config/opencode/usage-limits-auth.json` (mode 600), through `authPath`. Populate it from the stored integrations — this prefers a live OpenCode Console OAuth token for GO, because the older GO API keys can expire (`api_key_expired`, shown as "provider credentials were rejected"):
+OpenCode 2 keeps integrations in its own credential store, which is not always mirrored to `~/.local/share/opencode/auth.json` (the file the plugin reads). `deepseek`, `commandcode` and `opencode-go` therefore point at a per-host key file, `~/.config/opencode/usage-limits-auth.json` (mode 600), through `authPath`. Populate it from the stored integrations — this prefers a live OpenCode Console OAuth token for GO, because the older GO API keys can expire (`api_key_expired`, shown as "provider credentials were rejected"):
 
 ```sh
 umask 077
 opencode auth export | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{const j=JSON.parse(s);const cc=j.find(x=>x.integrationID==="commandcode"&&x.active).value.key;const co=j.find(x=>x.integrationID==="opencode"&&x.active).value;const go=co.access&&co.expires>Date.now()?co.access:j.find(x=>x.integrationID==="opencode-go"&&x.active).value.key;process.stdout.write(JSON.stringify({commandcode:{key:cc},"opencode-go":{key:go}},null,2))})' \
   > ~/.config/opencode/usage-limits-auth.json
 ```
+
+The command above populates GO and Command Code only. Preserve those entries
+when adding `deepseek: { "key": "<active DeepSeek key>" }` from the active
+`deepseek` integration; never paste keys into the repository or chat. Re-export
+the DeepSeek entry when its key changes: an old legacy `auth.json` key can
+return HTTP 401 even while OpenCode's active integration works.
+
+Codex in plugin 1.3.9 requires a ChatGPT browser OAuth access token **and**
+`accountId` in the legacy OpenCode auth file, or a Codex-style `tokens` file via
+`authPath`. The newer `chatgpt-token-sharing` login is not equivalent: the
+observed token lacks a readable ChatGPT account ID and the usage endpoint
+rejects it with HTTP 401. Use ChatGPT browser authorization for usage access;
+do not switch the active model credential just to repair the panel. If the
+browser credential lives only in the native integration store, export it to a
+private Codex-style file and set `codex.authPath` locally (or explicitly mirror
+the browser OAuth entry to the legacy auth file). OAuth snapshots expire and
+must be refreshed; the plugin does not refresh them itself.
 
 The file is a snapshot: a Console OAuth access token currently lasts about two weeks, so rerun the command when GO stops refreshing. A long-lived GO API key from OpenCode Console, stored with `opencode auth login` and exported the same way, avoids that cadence. Restart OpenCode after changing the file.
 
@@ -135,6 +152,10 @@ The generated configuration fixes the enabled provider set and the `authPath` va
 ## Auth & models
 
 Model/provider are opencode-native **runtime state per host**: run `opencode auth login` on each machine (ChatGPT/Codex subscription first). Tokens live in opencode's own auth state on the host — never in the repo and never in pass.
+
+Both hosts get the OpenDesign GO Plus provider from `opencode.nix`, without changing their default model. After switching, connect the workspace key locally on each host (`opencode auth login opendesign --method key`). Existing OpenDesign credentials are reused. The model IDs are `opendesign/deepseek-v4.1-flash` (Standard) and `opendesign/deepseek-v4.1-flash-eco` (Eco). Both use OpenDesign Cloud's Chat Completions endpoint, not DeepSeek directly.
+
+If migrating from the earlier desktop-only setup, confirm the generated `~/.config/opencode/opencode.jsonc` contains `providers.opendesign` after switching. Then move the old `~/.config/opencode/opencode.json` to a backup **only if it contains nothing but the old OpenDesign definition and schema**; otherwise retain its unrelated settings. Use `/reload` and verify both models are still listed.
 
 ## Token economy with RTK
 

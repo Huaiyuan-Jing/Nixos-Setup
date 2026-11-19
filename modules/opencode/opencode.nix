@@ -7,7 +7,7 @@
 # generated config adds only recoverable output previews, shared workflow
 # instructions, Superpowers, the two pinned sidebar plugins (user-message
 # timeline + project sessions) and the usage-limits TUI plugin configuration
-# (no custom provider, agents, pinned model or model-window overrides). Native
+# plus the OpenDesign GO Plus provider (no custom agents or pinned model). Native
 # auth decides the model at runtime (`opencode auth login`; ChatGPT/Codex
 # subscription first). No secret-shaped literal or provider key ever belongs in
 # this file.
@@ -108,6 +108,30 @@ in {
         max_bytes = 32768;
       };
       instructions = ["${config.xdg.configHome}/opencode/token-economy.md"];
+      providers.opendesign = {
+        name = "OpenDesign GO Plus";
+        env = ["OPENDESIGN_API_KEY"];
+        package = "@opencode/ai/providers/openai-compatible";
+        settings.baseURL = "https://amr-link.open-design.ai/v1";
+        compatibility = {
+          maxTokensField = "max_tokens";
+          reasoningField = "reasoning_content";
+        };
+        models = let
+          flash = name: {
+            inherit name;
+            capabilities = {
+              tools = true;
+              input = ["text"];
+              output = ["text"];
+            };
+            limit.context = 1000000;
+          };
+        in {
+          "deepseek-v4.1-flash" = flash "DeepSeek V4.1 Flash Standard";
+          "deepseek-v4.1-flash-eco" = flash "DeepSeek V4.1 Flash Eco";
+        };
+      };
     };
     force = true;
   };
