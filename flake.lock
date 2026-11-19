@@ -252,11 +252,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1795120048,
-        "narHash": "sha256-qGMa6gLe2RjV4N/4X9saia1jc4BZnk1FDYxGumhPbwQ=",
+        "lastModified": 1795124424,
+        "narHash": "sha256-Q6OsU0BuKhOrTUsDV9DBrhyOD5tifSDbP33F/JZB6bI=",
         "owner": "horizon-rust",
         "repo": "horizon",
-        "rev": "893574c390f1b8c53a7a9873635ff1d06c0c5028",
+        "rev": "086ec841fe3b58738d19e9050a0927a7b3c7572f",
         "type": "github"
       },
       "original": {
