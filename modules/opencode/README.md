@@ -78,7 +78,7 @@ The manually hosted OpenCode 2 server uses TCP 4096 on both hosts. The firewall 
 
 ## Config & skills
 
-`opencode.nix` generates `~/.config/opencode/opencode.jsonc` and the short `token-economy.md` instruction file. The schema-only baseline from ADR 0008 was extended on 2026-09-10 with native output previews and workflow instructions. Model, provider, reasoning effort, agent steps, tools and compaction settings remain at their native/runtime defaults, with one exception: `providers.openai.models` restores the catalog 1,050,000-token window (922,000 input + 128,000 output) for GPT-6.1 Sol (standard, fast and ultrafast). OpenCode's built-in `opencode.provider.openai-context-caps` plugin otherwise caps ChatGPT OAuth sign-ins at 500,000 input (628,000 context) for Sol. GPT-6 Astra keeps the upstream 272,000-input cap because its long-context price is 5–10× Sol's.
+`opencode.nix` generates `~/.config/opencode/opencode.jsonc` and the short `token-economy.md` instruction file. The schema-only baseline from ADR 0008 was extended on 2026-09-10 with native output previews and workflow instructions. Model, provider, reasoning effort, agent steps, tools, compaction and model-window settings all remain at their native/runtime defaults. OpenCode's built-in `opencode.provider.openai-context-caps` plugin therefore keeps its upstream ChatGPT OAuth caps (GPT-6.1 Sol: 500,000 input / 628,000 context; GPT-6 Astra: 272,000 input). An earlier per-model `providers.openai.models` override restored Sol's 1,050,000-token catalog window (922,000 input + 128,000 output); it was removed so the CLI matches upstream limits on both hosts.
 
 [Superpowers](https://github.com/obra/superpowers) replaces Addy's pack. The `superpowers` flake input pins v7.0.2 (`22f0b463`); the generated V2 `plugins` array points to its Nix store **repository directory**, which contains `index.js`. This follows the local-install option in the [upstream installation guide](https://github.com/obra/superpowers/blob/v7.0.2/.opencode/INSTALL.md) and [OpenCode V2 plugin loading](https://opencode.ai/v2/docs/plugins). Nix provides an immutable, dependency-free source shared by both hosts, so plugin loading needs no runtime package download. Superpowers requires OpenCode >= 2.0.4 and registers its skills plus the `using-superpowers` bootstrap itself. Home Manager removes the former managed `skills/agent-skills` link on activation; no Superpowers skill symlink or `skills.paths` entry is needed.
 
@@ -166,9 +166,9 @@ opencode api get /api/plugin
 opencode api get /api/skill
 # The usage-limits TUI package is installed in the runtime cli.json:
 opencode plugin list
-# Confirm the GPT-6.1 Sol window is 1050000 / 922000 / 128000:
+# The resolved model windows should follow upstream defaults (no Sol override):
 opencode api get /api/model
-# Inspect the resolved config sources; projects can override global instructions/limits:
+# Inspect the resolved config sources; projects can override global instructions:
 opencode debug config
 ```
 

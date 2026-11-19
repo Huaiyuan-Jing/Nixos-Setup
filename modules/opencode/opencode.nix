@@ -6,11 +6,11 @@
 # ADR 0008). opencode is now a SINGLE default agent: the
 # generated config adds only recoverable output previews, shared workflow
 # instructions, Superpowers, the two pinned sidebar plugins (user-message
-# timeline + project sessions), the usage-limits TUI plugin configuration and
-# the Sol-only context window below (no custom
-# provider, agents or pinned model). Native auth decides the model at
-# runtime (`opencode auth login`; ChatGPT/Codex subscription first). No
-# secret-shaped literal or provider key ever belongs in this file.
+# timeline + project sessions) and the usage-limits TUI plugin configuration
+# (no custom provider, agents, pinned model or model-window overrides). Native
+# auth decides the model at runtime (`opencode auth login`; ChatGPT/Codex
+# subscription first). No secret-shaped literal or provider key ever belongs in
+# this file.
 #
 # Skills: Superpowers is loaded as a V2 plugin from its pinned repo directory;
 # the plugin registers its skills and workflow bootstrap. The remaining packs
@@ -23,31 +23,17 @@
 # modules/home/common.nix). node_modules/ and package*.json stay per-host
 # (build artifacts, gitignored by opencode itself).
 #
-# ChatGPT OAuth context caps: OpenCode's built-in
-# `opencode.provider.openai-context-caps` plugin lowers OpenAI model windows
-# for ChatGPT sign-ins (GPT-6.1 Sol: 500k input; GPT-6 Astra: 272k input).
-# The per-model limit override below restores the catalog 1.05M window for
-# GPT-6.1 Sol only. Astra keeps the upstream cap because its long-context
-# price is 5–10x Sol's. Set both `context` and `input` (compaction may prefer
-# either) and keep input at the verified 922k backend ceiling.
+# Model windows: OpenCode's built-in `opencode.provider.openai-context-caps`
+# plugin caps ChatGPT OAuth sign-ins (GPT-6.1 Sol: 500k input; GPT-6 Astra:
+# 272k input). Those upstream caps are left in force for every model; the
+# former per-model `providers.openai.models` override that restored Sol's 1.05M
+# catalog window was removed.
 {
   config,
   inputs,
   pkgs,
   ...
 }: let
-  solWindow = {
-    limit = {
-      context = 1050000;
-      input = 922000;
-      output = 128000;
-    };
-  };
-  solModelIds = [
-    "gpt-6.1-sol"
-    "gpt-6.1-sol-fast"
-    "gpt-6.1-sol-ultrafast"
-  ];
   # Published OpenCode 2 sidebar plugins. The npm tarball already contains the
   # built parts (`dist/index.js` or `dist/server.js` plus `dist/tui.js`), so it
   # is unpacked into a plain store directory and loaded like any local plugin
@@ -122,13 +108,6 @@ in {
         max_bytes = 32768;
       };
       instructions = ["${config.xdg.configHome}/opencode/token-economy.md"];
-      providers.openai.models = builtins.listToAttrs (
-        map (id: {
-          name = id;
-          value = solWindow;
-        })
-        solModelIds
-      );
     };
     force = true;
   };
