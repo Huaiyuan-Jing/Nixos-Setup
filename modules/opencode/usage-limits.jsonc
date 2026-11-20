@@ -6,14 +6,15 @@
   "showErrors": true,
   "providers": {
     "codex": {
-      "enabled": false
+      "enabled": true
     },
     "commandcode": {
       "enabled": true,
       "authPath": "~/.config/opencode/usage-limits-auth.json"
     },
     "deepseek": {
-      "enabled": true
+      "enabled": true,
+      "authPath": "~/.config/opencode/usage-limits-auth.json"
     },
     "minimax": {
       "enabled": true
