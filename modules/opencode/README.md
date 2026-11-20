@@ -118,7 +118,7 @@ opencode plugin list
 
 `plugin add` installs the package and its `effect`/Solid dependencies into OpenCode's package cache and records the pinned entry in `cli.json`. This CLI version installs into the global configuration by default; to change the pin, remove the entry (`opencode plugin remove <package>`) and add the new exact version.
 
-The provider configuration is declared in [`modules/opencode/usage-limits.jsonc`](usage-limits.jsonc) for both hosts. **Codex, DeepSeek, OpenCode GO and Command Code** are enabled; the other non-CLI adapters stay enabled but are hidden while unauthenticated, and `qwen` / `alibaba-token-plan` are off (neither host installs the Qwen/Bailian CLIs). Credentials are discovered per host; no secret belongs in the repo.
+The provider configuration is declared in [`modules/opencode/usage-limits.jsonc`](usage-limits.jsonc) for both hosts. **OpenAI/Codex, DeepSeek, OpenCode GO and Command Code** are enabled; the other non-CLI adapters stay enabled but are hidden while unauthenticated. `qwen` and `alibaba-token-plan` are off because neither host installs the Qwen/Bailian CLIs. Credentials are discovered per host; no secret belongs in the repo.
 
 OpenCode 2 keeps integrations in its own credential store, which is not always mirrored to `~/.local/share/opencode/auth.json` (the file the plugin reads). `deepseek`, `commandcode` and `opencode-go` therefore point at a per-host key file, `~/.config/opencode/usage-limits-auth.json` (mode 600), through `authPath`. Populate it from the stored integrations — this prefers a live OpenCode Console OAuth token for GO, because the older GO API keys can expire (`api_key_expired`, shown as "provider credentials were rejected"):
 
@@ -146,6 +146,16 @@ the browser OAuth entry to the legacy auth file). OAuth snapshots expire and
 must be refreshed; the plugin does not refresh them itself.
 
 The file is a snapshot: a Console OAuth access token currently lasts about two weeks, so rerun the command when GO stops refreshing. A long-lived GO API key from OpenCode Console, stored with `opencode auth login` and exported the same way, avoids that cadence. Restart OpenCode after changing the file.
+
+`codex` reads the ChatGPT plan usage from `https://chatgpt.com/backend-api/wham/usage` (`plan_type` plus the primary/secondary rate-limit windows). Its automatic OpenCode lookup only understands the legacy `~/.local/share/opencode/auth.json`; OpenCode 2 stores OAuth tokens in its SQLite credential store, so use a per-host Codex auth file instead. Generate `~/.codex/auth.json` (mode 600) from the active `chatgpt-browser` credential:
+
+```sh
+umask 077
+mkdir -p ~/.codex
+opencode auth export | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{const j=JSON.parse(s);const c=j.find(x=>x.integrationID==="openai"&&x.active&&x.value.methodID==="chatgpt-browser");const v=c.value;process.stdout.write(JSON.stringify({tokens:{access_token:v.access,account_id:v.metadata.accountID}},null,2))})' > ~/.codex/auth.json
+```
+
+The adapter also falls back to this file when OpenCode auth is rejected. It is a snapshot too: the ChatGPT access token lasts about ten days, so rerun the command when the Codex panel reports credentials rejected. Restart OpenCode after changing the file.
 
 The generated configuration fixes the enabled provider set and the `authPath` values on both hosts; the key files themselves are runtime state. The `cli.json` entry is runtime state too, so `opencode plugin list` is the runtime confirmation.
 
