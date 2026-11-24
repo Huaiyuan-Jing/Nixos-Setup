@@ -171,8 +171,9 @@ After switching to the configuration, run `vela login` as needed on each
 host where you want to track the subscription. This browser sign-in is
 separate from the OpenDesign inference API key and from the temporary probe.
 Put only the OpenDesign Cloud workspace ID on one line in
-`${XDG_CONFIG_HOME:-$HOME/.config}/opencode/opendesign-workspace` and use
-`/reload`. Keep the file and the Vela login state local to the host. Select
+`${XDG_CONFIG_HOME:-$HOME/.config}/opencode/opendesign-workspace`.
+The panel picks up changes to this file without `/reload`. Keep the file
+and the Vela login state local to the host. Select
 the workspace with the Go Plus subscription in the [Cloud console](https://open-design.ai/cloud/dashboard).
 
 If the panel reports `Quota unavailable`, check the workspace selection

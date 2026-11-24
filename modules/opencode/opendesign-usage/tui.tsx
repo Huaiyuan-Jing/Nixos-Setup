@@ -9,6 +9,7 @@ import { formatQuota, isWorkspaceID, readQuota, visibleQuota } from "./quota.mjs
 
 const velaPath = "@vela@";
 const refreshInterval = 60_000;
+const selectionInterval = 1_000;
 const xdgConfig = process.env.XDG_CONFIG_HOME;
 const configPath = join(xdgConfig && isAbsolute(xdgConfig) ? xdgConfig : join(homedir(), ".config"), "opencode", "opendesign-workspace");
 type Quota = NonNullable<Awaited<ReturnType<typeof readQuota>>>;
@@ -42,41 +43,53 @@ export default Plugin.define({
   setup(context) {
     const [state, setState] = createSignal<State>({ workspaceID: "", status: "loading", last: null });
     const [now, setNow] = createSignal(Date.now());
-    const controller = new AbortController();
+    let disposed = false;
     let timer: ReturnType<typeof setTimeout> | undefined;
-    let resetTimer: ReturnType<typeof setTimeout> | undefined;
+    let active: AbortController | undefined;
+    let refreshAt = 0;
 
-    const renderResetAt = (quota: Quota | null) => {
-      clearTimeout(resetTimer);
-      if (quota?.resetsAt && quota.resetsAt > Date.now()) {
-        resetTimer = setTimeout(() => setNow(Date.now()), Math.min(quota.resetsAt - Date.now() + 1, 2_147_483_647));
-      }
+    const selectWorkspace = (id: string) => {
+      if (id === state().workspaceID && state().status !== "loading") return;
+      if (id === state().workspaceID && id) return;
+      if (id !== state().workspaceID) active?.abort();
+      refreshAt = 0;
+      setState({ workspaceID: id, status: id ? "loading" : "setup", last: null });
     };
-    async function refresh() {
-      const id = await workspace();
-      if (controller.signal.aborted) return;
-      if (!id) {
-        renderResetAt(null);
-        setState({ workspaceID: "", status: "setup", last: null });
-      } else {
-        if (state().workspaceID !== id) {
-          renderResetAt(null);
-          setState({ workspaceID: id, status: "loading", last: null });
-        }
+
+    async function refresh(id: string, controller: AbortController) {
+      try {
         const quota = await readQuota(velaPath, id, controller.signal);
-        if (controller.signal.aborted) return;
-        setNow(Date.now());
-        if (quota) {
-          setState({ workspaceID: id, status: "ready", last: { workspaceID: id, quota, cached: false } });
-          renderResetAt(quota);
-        } else {
-          const previous = state().last;
-          const last = previous?.workspaceID === id ? { ...previous, cached: true } : null;
-          setState({ workspaceID: id, status: "unavailable", last });
-          renderResetAt(last?.quota ?? null);
+        if (disposed || controller.signal.aborted) return;
+        // The file can change between scheduled checks while Vela is running.
+        const selected = await workspace();
+        if (disposed || controller.signal.aborted) return;
+        if (selected !== id) {
+          selectWorkspace(selected);
+          return;
         }
+        const time = Date.now();
+        refreshAt = time + refreshInterval;
+        setNow(time);
+        const previous = state().last;
+        const last = quota ? { workspaceID: id, quota, cached: false }
+          : previous?.workspaceID === id ? { ...previous, cached: true } : null;
+        setState({ workspaceID: id, status: quota ? "ready" : "unavailable", last });
+      } finally {
+        active = undefined;
       }
-      timer = setTimeout(() => void refresh(), refreshInterval);
+    }
+
+    async function tick() {
+      const id = await workspace();
+      if (disposed) return;
+      const time = Date.now();
+      setNow(time);
+      selectWorkspace(id);
+      if (id && !active && time >= refreshAt) {
+        active = new AbortController();
+        void refresh(id, active);
+      }
+      timer = setTimeout(() => void tick(), selectionInterval);
     }
 
     const removeSlot = context.ui.slot({
@@ -120,11 +133,11 @@ export default Plugin.define({
         );
       },
     });
-    void refresh();
+    void tick();
     return () => {
-      controller.abort();
+      disposed = true;
+      active?.abort();
       clearTimeout(timer);
-      clearTimeout(resetTimer);
       return removeSlot();
     };
   },
