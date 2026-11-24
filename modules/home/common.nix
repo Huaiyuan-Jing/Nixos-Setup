@@ -148,6 +148,8 @@ in {
     inputs.bypy-nix.packages.${pkgs.stdenv.hostPlatform.system}.default
     aria2
     jujutsu
+    gh
+    railway
     thunderbird-bin
     btrfs-assistant
   ];
