@@ -159,6 +159,28 @@ The adapter also falls back to this file when OpenCode auth is rejected. It is a
 
 The generated configuration fixes the enabled provider set and the `authPath` values on both hosts; the key files themselves are runtime state. The `cli.json` entry is runtime state too, so `opencode plugin list` is the runtime confirmation.
 
+## OpenDesign Go Plus usage
+
+The separate `opendesign-usage` sidebar panel uses the workspace's real 7-day
+Coding Plan allowance and reset from Vela. It does not change `Usage Limits`,
+your default model, or provider authentication. The bar shows the portion
+used, as in `Usage Limits`; the text shows what is left. The wallet and
+flagship allowance are not shown.
+
+After switching to the configuration, run `vela login` as needed on each
+host where you want to track the subscription. This browser sign-in is
+separate from the OpenDesign inference API key and from the temporary probe.
+Put only the OpenDesign Cloud workspace ID on one line in
+`${XDG_CONFIG_HOME:-$HOME/.config}/opencode/opendesign-workspace` and use
+`/reload`. Keep the file and the Vela login state local to the host. Select
+the workspace with the Go Plus subscription in the [Cloud console](https://open-design.ai/cloud/dashboard).
+
+If the panel reports `Quota unavailable`, check the workspace selection
+and `vela auth status`; reauthenticate if necessary. `cached` means a
+refresh failed; the previous value is hidden after its reported reset.
+Removing or renaming the workspace file stops polling; remove the local
+plugin entry from `opencode.nix` and switch to hide the panel completely.
+
 ## Auth & models
 
 Model/provider are opencode-native **runtime state per host**: run `opencode auth login` on each machine (ChatGPT/Codex subscription first). Tokens live in opencode's own auth state on the host — never in the repo and never in pass.

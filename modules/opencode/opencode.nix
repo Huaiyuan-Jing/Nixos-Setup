@@ -74,6 +74,14 @@
     version = "0.2.0";
     hash = "sha256-huxW10qX7TKowIM9U2xFiLYx7FwYWfNFBlI238kmpAg=";
   };
+  vela = pkgs.callPackage ./vela.nix {};
+  openDesignUsage = pkgs.runCommand "opendesign-usage-plugin" {} ''
+    mkdir -p "$out"
+    cp ${./opendesign-usage/index.ts} "$out/index.ts"
+    cp ${./opendesign-usage/quota.mjs} "$out/quota.mjs"
+    substitute ${./opendesign-usage/tui.tsx} "$out/tui.tsx" \
+      --replace-fail '@vela@' '${vela}/bin/vela'
+  '';
 in {
   # The only OpenCode CLI: nixpkgs' from-source build (v2). The third-party
   # llm-agents `opencode2` was dropped because its persistent PTY daemon
@@ -87,7 +95,7 @@ in {
   # manual probe).
   # `modules/zsh/zshrc.zsh` keeps `opencode`/`oc` bound to it
   # (TERM=xterm-256color for TUI compatibility).
-  home.packages = [pkgs.opencode];
+  home.packages = [pkgs.opencode vela];
 
   # Normal startup retains locally installed plugins such as plugins/rtk.ts.
   xdg.configFile."opencode/opencode.jsonc" = {
@@ -101,6 +109,7 @@ in {
         "${inputs.superpowers}"
         "${userTimeline}"
         "${sessionsSidebar}"
+        "${openDesignUsage}"
       ];
       # Full output stays on disk; this limits only the initial context preview.
       tool_output = {
