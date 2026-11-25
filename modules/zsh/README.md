@@ -123,7 +123,12 @@ cannot unpack.
 switches this host, then commits the lockfile, moves `master` and pushes **only
 if the rebuild succeeded**. Every failed step stops the sequence with a nonzero
 status; a failed update leaves the lockfile available for inspection without
-committing or pushing it. Only the current host is evaluated, so after a
+committing or pushing it. After a successful `nix flake update` it also runs
+`scripts/check-upstream-workarounds.sh`, which prints a reminder when an
+upstream fix makes a local workaround unnecessary (currently the chaotic Proton
+`proton-cachyos-bin_x86_64_v3` rename-warning workaround in
+`modules/system/apps.nix`); the reminder is advisory and never changes the
+update's outcome. Only the current host is evaluated, so after a
 nixpkgs bump run `nix flake check --no-build` (or switch the other host) to
 confirm it still evaluates; a switch that already happened can be reverted with
 `sudo nixos-rebuild switch --rollback`. The caller's directory and directory

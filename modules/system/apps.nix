@@ -23,10 +23,9 @@
     # separate nixpkgs instance that our overlays never reach.
     #
     # The arguments below are copied verbatim from that upstream definition, so
-    # the derivation - and therefore the binary-cache hit - is identical. Drop
-    # this block and use `[pkgs.proton-cachyos-bin_x86_64_v3]` once
-    # `nix eval --raw '.#nixosConfigurations.framework.pkgs.proton-cachyos-bin_x86_64_v3.drvPath'`
-    # stops printing the warning (i.e. upstream fixed its definition).
+    # the derivation - and therefore the binary-cache hit - is identical. `update`
+    # runs scripts/check-upstream-workarounds.sh and reminds you to drop this
+    # block once chaotic fixes its definition.
     extraCompatPackages = [
       (pkgs.proton-cachyos-bin_edge.override {
         toolTitle = "Proton-CachyOS x86-64-v3";

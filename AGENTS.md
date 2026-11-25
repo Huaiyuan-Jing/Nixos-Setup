@@ -21,6 +21,7 @@ Nixos-Setup/
 ├── scripts/vpn-up.sh            # School VPN connect: mints the cookie, injects secrets, connects (ADR 0006)
 ├── scripts/vpn-down.sh          # School VPN disconnect + secrets wipe
 ├── scripts/uiuc-wifi.sh         # Rotate the campus password across the IllinoisNet/eduroam WiFi profiles (security-rotation.md)
+├── scripts/check-upstream-workarounds.sh # Prints a reminder when an upstream fix makes a local workaround obsolete; called by `update`
 ├── hosts/                       # Machine-specific configs
 │   ├── framework/               # Laptop configuration
 │   │   ├── default.nix          # Framework laptop NixOS options
@@ -173,7 +174,7 @@ nix flake check --no-build
 nix flake update                   # updates all inputs
 ```
 
-`update` (the zsh function in `modules/zsh/zshrc.zsh`) pulls, rebases, runs `nix flake update`, rebuilds this host, and only then commits and pushes `flake.lock`, so a failed rebuild blocks the push. It evaluates the host you are on, not the other one: after a nixpkgs bump, run `nix flake check --no-build` (or just switch the other host) to confirm it still evaluates. A switch that already happened can be reverted with `sudo nixos-rebuild switch --rollback`.
+`update` (the zsh function in `modules/zsh/zshrc.zsh`) pulls, rebases, runs `nix flake update`, rebuilds this host, and only then commits and pushes `flake.lock`, so a failed rebuild blocks the push. After the flake update it also runs `scripts/check-upstream-workarounds.sh`, which prints an advisory reminder when upstream fixed something this repo works around (today: chaotic's `proton-cachyos-bin_x86_64_v3` rename warning, worked around in `modules/system/apps.nix`). It evaluates the host you are on, not the other one: after a nixpkgs bump, run `nix flake check --no-build` (or just switch the other host) to confirm it still evaluates. A switch that already happened can be reverted with `sudo nixos-rebuild switch --rollback`.
 
 ### Kernel deployment (cached kernels)
 ```bash

@@ -110,6 +110,10 @@ update() (
   fi
   printf '%s\n' "$update_log"
 
+  # Point out upstream fixes that make a local workaround in this repo obsolete
+  # (see scripts/check-upstream-workarounds.sh). Advisory only, never fatal.
+  ./scripts/check-upstream-workarounds.sh || true
+
   # Check if flake.lock has been modified in Jujutsu.
   lock_diff="$(jj diff -- flake.lock)" || return $?
   if [[ -n "$lock_diff" ]]; then
