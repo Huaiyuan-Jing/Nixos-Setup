@@ -13,7 +13,28 @@
   programs.steam = {
     enable = true;
     # CachyOS's x86-64-v3-compiled Proton build, cached by chaotic-nyx.
-    extraCompatPackages = [pkgs.proton-cachyos_x86_64_v3];
+    #
+    # Built from the canonical `proton-cachyos-bin_edge` instead of chaotic's
+    # `proton-cachyos-bin_x86_64_v3`: upstream defines that package as
+    # `final.proton-cachyos.override { ... }`, i.e. through the renamed
+    # `proton-cachyos` attribute, so using it prints a rename warning on every
+    # evaluation. Re-pointing `proton-cachyos` in an overlay does not help:
+    # chaotic's default `onTopOf = "flake-nixpkgs"` computes its packages in a
+    # separate nixpkgs instance that our overlays never reach.
+    #
+    # The arguments below are copied verbatim from that upstream definition, so
+    # the derivation - and therefore the binary-cache hit - is identical. Drop
+    # this block and use `[pkgs.proton-cachyos-bin_x86_64_v3]` once
+    # `nix eval --raw '.#nixosConfigurations.framework.pkgs.proton-cachyos-bin_x86_64_v3.drvPath'`
+    # stops printing the warning (i.e. upstream fixed its definition).
+    extraCompatPackages = [
+      (pkgs.proton-cachyos-bin_edge.override {
+        toolTitle = "Proton-CachyOS x86-64-v3";
+        toolArch = "x86_64_v3";
+        tarballSuffix = "-x86_64_v3.tar.xz";
+        manifestFilename = "cachyos-v3-manifest.json";
+      })
+    ];
   };
   nixpkgs.overlays = [
     (final: prev: {

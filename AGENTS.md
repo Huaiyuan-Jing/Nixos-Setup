@@ -119,7 +119,7 @@ Bought a new computer? Install NixOS on it the usual way (LUKS + UEFI, user `hyj
 `modules/docker/docker.nix` runs Docker **rootless only**: a per-user `dockerd-rootless` systemd service on `$XDG_RUNTIME_DIR/docker.sock`, no `/run/docker.sock`, no docker group. `DOCKER_HOST` is set automatically for login shells; `docker-compose` is installed system-wide.
 
 ### Steam (both hosts)
-Steam runs with CachyOS's x86-64-v3-compiled Proton (`proton-cachyos_x86_64_v3`, cached by chaotic-nyx) as its Steam Play compatibility tool, wired via `programs.steam.extraCompatPackages` in `modules/system/apps.nix`.
+Steam runs with CachyOS's x86-64-v3-compiled Proton (the `proton-cachyos-bin_edge` package overridden with the v3 manifest, cached by chaotic-nyx; the `proton-cachyos-bin_x86_64_v3` alias is avoided because upstream still resolves the renamed `proton-cachyos` attribute inside it and prints a rename warning on every evaluation) as its Steam Play compatibility tool, wired via `programs.steam.extraCompatPackages` in `modules/system/apps.nix`.
 
 ### EasyEffects (both hosts)
 `modules/easyeffects/easyeffects.nix` enables the home-manager EasyEffects service, so the PipeWire effects daemon (`--service-mode`) starts with the graphical session and the `easyeffects` GUI is on PATH on both hosts. `programs.dconf.enable` is already enabled by the GNOME stack (the daemon's settings backend). Presets/EQ settings are **runtime state** in `~/.config/easyeffects` (not synced, not in the repo) — launch `easyeffects` to build them per host.
