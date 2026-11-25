@@ -94,7 +94,6 @@ in {
     ../swayidle/swayidle.nix
     ../easyeffects/easyeffects.nix
     ../opencode/opencode.nix
-    ../horizon/horizon.nix
   ];
   home.stateVersion = "24.11";
 

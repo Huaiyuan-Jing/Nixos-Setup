@@ -121,9 +121,6 @@ Bought a new computer? Install NixOS on it the usual way (LUKS + UEFI, user `hyj
 ### Steam (both hosts)
 Steam runs with CachyOS's x86-64-v3-compiled Proton (`proton-cachyos_x86_64_v3`, cached by chaotic-nyx) as its Steam Play compatibility tool, wired via `programs.steam.extraCompatPackages` in `modules/system/apps.nix`.
 
-### Horizon launcher (both hosts)
-`modules/horizon/horizon.nix` installs the Horizon launcher (Minecraft: Java Edition 26.3 rewritten in Rust) from the **official** Linux release asset (`launcher@0.2.65`, pinned by version and hash), wrapped in `buildFHSEnv` with a desktop entry and the icons from the `horizon` flake input. Sign-in needs Horizon's Azure client ID, which upstream only compiles into release builds (`docs/microsoft-account.md`), so a source build of `launcher/` cannot sign in and the owner gate then blocks play; `docs/forking.md` forbids derived builds from reusing that ID. `HORIZON_LAUNCHER_NO_SELF_UPDATE=1` keeps the store immutable — update by bumping `version` and `hash` in the module. Horizon also writes its own menu entry (`~/.local/share/applications/horizon-launcher.desktop`) on startup, so the wrapper exports `HORIZON_LAUNCHER_DESKTOP_EXEC` to point that entry at the FHS wrapper: inside the sandbox `current_exe` is the unwrapped generic-glibc binary, which NixOS cannot execute, and the user-level entry shadows the Home Manager one in launchers (XDG_DATA_HOME first), so clicking Horizon there silently did nothing. No Mojang files are bundled: at runtime the launcher downloads the game files with your own Minecraft account.
-
 ### EasyEffects (both hosts)
 `modules/easyeffects/easyeffects.nix` enables the home-manager EasyEffects service, so the PipeWire effects daemon (`--service-mode`) starts with the graphical session and the `easyeffects` GUI is on PATH on both hosts. `programs.dconf.enable` is already enabled by the GNOME stack (the daemon's settings backend). Presets/EQ settings are **runtime state** in `~/.config/easyeffects` (not synced, not in the repo) — launch `easyeffects` to build them per host.
 
@@ -249,9 +246,8 @@ The flake pulls from these sources (check `flake.nix` for URLs):
 - **Helium Browser**  
 - **AAGL GTK Launcher** (An Anime Game Launcher) — anime game launcher with GTK GUI
 - **bypy-nix**: BaiduNetdisk client (`Huaiyuan-Jing/bypy-nix`)  
-- **Horizon**: the official Linux launcher asset from the `github:horizon-rust/horizon` releases (`launcher@x.y.z`), pinned by version and hash in `modules/horizon/horizon.nix`; the flake input stays for its icons and docs (Microsoft sign-in needs the client ID compiled into official builds).
 
-Noctalia comes from **nixpkgs** (no flake input). `opencode` is the **nixpkgs** from-source v2 build (`pkgs.opencode`); the former `numtide/llm-agents.nix` input and its `opencode2` package were removed (PTY daemon could not exec on NixOS). Nixvim uses the official `nix-community/nixvim` input with its own compatible nixpkgs. Helium, Horizon, the AAGL launchers and bypy remain external because nixpkgs has no equivalent.
+Noctalia comes from **nixpkgs** (no flake input). `opencode` is the **nixpkgs** from-source v2 build (`pkgs.opencode`); the former `numtide/llm-agents.nix` input and its `opencode2` package were removed (PTY daemon could not exec on NixOS). Nixvim uses the official `nix-community/nixvim` input with its own compatible nixpkgs. Helium, the AAGL launchers and bypy remain external because nixpkgs has no equivalent.
 
 ---
 
