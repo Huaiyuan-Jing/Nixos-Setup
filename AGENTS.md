@@ -21,7 +21,6 @@ Nixos-Setup/
 ├── scripts/vpn-up.sh            # School VPN connect: mints the cookie, injects secrets, connects (ADR 0006)
 ├── scripts/vpn-down.sh          # School VPN disconnect + secrets wipe
 ├── scripts/uiuc-wifi.sh         # Rotate the campus password across the IllinoisNet/eduroam WiFi profiles (security-rotation.md)
-├── scripts/check-upstream-workarounds.sh # Prints a reminder when an upstream fix makes a local workaround obsolete; called by `update`
 ├── hosts/                       # Machine-specific configs
 │   ├── framework/               # Laptop configuration
 │   │   ├── default.nix          # Framework laptop NixOS options
@@ -120,7 +119,7 @@ Bought a new computer? Install NixOS on it the usual way (LUKS + UEFI, user `hyj
 `modules/docker/docker.nix` runs Docker **rootless only**: a per-user `dockerd-rootless` systemd service on `$XDG_RUNTIME_DIR/docker.sock`, no `/run/docker.sock`, no docker group. `DOCKER_HOST` is set automatically for login shells; `docker-compose` is installed system-wide.
 
 ### Steam (both hosts)
-Steam runs with CachyOS's x86-64-v3-compiled Proton (the `proton-cachyos-bin_edge` package overridden with the v3 manifest, cached by chaotic-nyx; the `proton-cachyos-bin_x86_64_v3` alias is avoided because upstream still resolves the renamed `proton-cachyos` attribute inside it and prints a rename warning on every evaluation) as its Steam Play compatibility tool, wired via `programs.steam.extraCompatPackages` in `modules/system/apps.nix`.
+Steam runs with CachyOS's x86-64-v3-compiled Proton (`pkgs.proton-cachyos-bin_x86_64_v3`, cached by chaotic-nyx) as its Steam Play compatibility tool, wired via `programs.steam.extraCompatPackages` in `modules/system/apps.nix`.
 
 ### EasyEffects (both hosts)
 `modules/easyeffects/easyeffects.nix` enables the home-manager EasyEffects service, so the PipeWire effects daemon (`--service-mode`) starts with the graphical session and the `easyeffects` GUI is on PATH on both hosts. `programs.dconf.enable` is already enabled by the GNOME stack (the daemon's settings backend). Presets/EQ settings are **runtime state** in `~/.config/easyeffects` (not synced, not in the repo) — launch `easyeffects` to build them per host.
@@ -174,7 +173,7 @@ nix flake check --no-build
 nix flake update                   # updates all inputs
 ```
 
-`update` (the zsh function in `modules/zsh/zshrc.zsh`) pulls, rebases, runs `nix flake update`, rebuilds this host, and only then commits and pushes `flake.lock`, so a failed rebuild blocks the push. After the flake update it also runs `scripts/check-upstream-workarounds.sh`, which prints an advisory reminder when upstream fixed something this repo works around (today: chaotic's `proton-cachyos-bin_x86_64_v3` rename warning, worked around in `modules/system/apps.nix`). It evaluates the host you are on, not the other one: after a nixpkgs bump, run `nix flake check --no-build` (or just switch the other host) to confirm it still evaluates. A switch that already happened can be reverted with `sudo nixos-rebuild switch --rollback`.
+`update` (the zsh function in `modules/zsh/zshrc.zsh`) pulls, rebases, runs `nix flake update`, rebuilds this host, and only then commits and pushes `flake.lock`, so a failed rebuild blocks the push. It authenticates the GitHub API with `pass show nix/github-token` (no-scope classic PAT) when present, because unauthenticated requests share the campus NAT's 60/hour quota; `docs/runbooks/security-rotation.md` covers creating, copying and rotating the token. It evaluates the host you are on, not the other one: after a nixpkgs bump, run `nix flake check --no-build` (or just switch the other host) to confirm it still evaluates. A switch that already happened can be reverted with `sudo nixos-rebuild switch --rollback`.
 
 ### Kernel deployment (cached kernels)
 ```bash

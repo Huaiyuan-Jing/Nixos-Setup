@@ -123,16 +123,26 @@ cannot unpack.
 switches this host, then commits the lockfile, moves `master` and pushes **only
 if the rebuild succeeded**. Every failed step stops the sequence with a nonzero
 status; a failed update leaves the lockfile available for inspection without
-committing or pushing it. After a successful `nix flake update` it also runs
-`scripts/check-upstream-workarounds.sh`, which prints a reminder when an
-upstream fix makes a local workaround unnecessary (currently the chaotic Proton
-`proton-cachyos-bin_x86_64_v3` rename-warning workaround in
-`modules/system/apps.nix`); the reminder is advisory and never changes the
-update's outcome. Only the current host is evaluated, so after a
+committing or pushing it. Only the current host is evaluated, so after a
 nixpkgs bump run `nix flake check --no-build` (or switch the other host) to
 confirm it still evaluates; a switch that already happened can be reverted with
 `sudo nixos-rebuild switch --rollback`. The caller's directory and directory
 stack are preserved, including on failure.
+
+`nix flake update` resolves branch-tracking `github:` inputs through
+`api.github.com`. `update` passes the per-host token from
+`pass show nix/github-token` through `NIX_CONFIG` for that command only, raising
+the quota from the public IP's shared 60/hour to 5,000/hour. Without the pass
+entry it warns and uses the unauthenticated quota. The token is never written to
+disk; see `docs/runbooks/security-rotation.md` for creation, copying and
+rotation.
+
+The network steps (`jj git fetch` and `jj git push`) retry up to four times,
+five seconds apart, when the failure looks transient (DNS resolution, unreachable
+network, connection timeout or reset). This host's Wi-Fi drops its link
+periodically, and `update` should not abort over a few seconds of downtime.
+Any other failure -- authentication, missing repository, conflicts -- stops
+immediately.
 
 Jujutsu can return success from a rebase that introduces conflicts. `update`
 checks the working copy **and all its ancestors** before fetching and after

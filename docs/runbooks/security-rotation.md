@@ -90,6 +90,32 @@ gpg --armor --export-secret-subkeys <FPR> | ssh hyjing@<other-host> gpg --import
 
 Then lock down the Syncthing GUI on each Host: open `http://127.0.0.1:8384` → Actions → Settings → GUI → set a strong password → save.
 
+## GitHub API token (flake updates)
+
+`nix flake update` resolves every branch-tracking `github:` input through `api.github.com`. Unauthenticated requests share the public IP's 60 requests/hour quota, which the campus NAT exhausts quickly; the update then stops with `HTTP error 403 ... API rate limit exceeded`. Each Host keeps a no-scope token in pass, and the `update` function passes it to Nix through `NIX_CONFIG` for that command only, so it is never written outside the pass store.
+
+Create a classic token with **no scopes** on one Host (Settings → Developer settings → Personal access tokens → Tokens (classic); a fine-grained token with public-repository read-only access also works), then store it:
+
+```bash
+pass insert -m nix/github-token
+```
+
+Copy it to the other Host over the tailnet rather than creating a second token:
+
+```bash
+pass show nix/github-token | ssh hyjing@<other-host> pass insert -m -f nix/github-token
+```
+
+Verify the token authenticates and the quota is 5,000/hour:
+
+```bash
+curl -sS -H "Authorization: Bearer $(pass show nix/github-token)" \
+  https://api.github.com/rate_limit |
+  python3 -c 'import json, sys; print(json.load(sys.stdin)["resources"]["core"]["limit"])'
+```
+
+Rotate by revoking the old token on GitHub, re-running `pass insert -m -f nix/github-token`, and repeating on the other Host. Without the pass entry, `update` warns and falls back to the shared unauthenticated quota, so it still works off campus.
+
 ## Switch every Host and verify
 
 Apply on each Host. Each selected kernel comes from Chaotic's binary cache:

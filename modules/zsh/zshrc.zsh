@@ -58,6 +58,26 @@ function y() {
 	command rm -f -- "$tmp"
 }
 
+# Retry a network-backed step a few times when it fails for a clearly transient
+# reason: a brief Wi-Fi link drop takes DNS and connections down for a moment,
+# and aborting the whole update over that is noise. Anything else returns at once.
+_update_retry() {
+  local attempt=1 max_attempts=4 output rc
+  while true; do
+    output="$("$@" 2>&1)"
+    rc=$?
+    [[ -n "$output" ]] && printf '%s\n' "$output"
+    (( rc == 0 )) && return 0
+    if (( attempt >= max_attempts )) ||
+      ! printf '%s\n' "$output" | grep -qiE 'could not resolve hostname|temporary failure in name resolution|network is unreachable|connection timed out|connection reset by peer|failed to connect'; then
+      return "$rc"
+    fi
+    echo "Transient network error; retrying ($attempt/$max_attempts)..." >&2
+    sleep 5
+    (( attempt++ ))
+  done
+}
+
 # Update the flake via Jujutsu, rebuild this host, then commit and push flake.lock.
 update() (
   # Keep the caller's directory/stack unchanged on every exit path. Interactive
@@ -67,6 +87,7 @@ update() (
   local remote_bookmark="master@origin"
   local remote_before remote_after remote_updated need_rebuild update_log changes commit_msg
   local conflicts lock_diff lock_changed
+  local github_token nix_config_extra update_status
 
   conflicts="$(jj log -r '::@ & conflicts()' --no-graph -T 'commit_id ++ "\n"')" || return $?
   if [[ -n "$conflicts" ]]; then
@@ -77,7 +98,7 @@ update() (
 
   echo "Pulling latest changes via Jujutsu..."
   remote_before="$(jj log -r "$remote_bookmark" --no-graph -T 'commit_id')" || return $?
-  jj git fetch || return $?
+  _update_retry jj git fetch || return 1
   remote_after="$(jj log -r "$remote_bookmark" --no-graph -T 'commit_id')" || return $?
 
   remote_updated=0
@@ -103,16 +124,37 @@ update() (
   lock_changed=0
 
   echo "Updating nix flake..."
-  if ! update_log="$(nix flake update 2>&1)"; then
+  # `nix flake update` resolves every branch-tracking GitHub input through
+  # api.github.com. Unauthenticated requests share this public IP's 60/hour
+  # quota, which the campus NAT exhausts, so use the per-host token from pass
+  # when it exists. NIX_CONFIG applies to this command only: the token is never
+  # written outside the pass store.
+  if github_token="$(pass show nix/github-token 2>/dev/null)"; then
+    github_token="${github_token%%$'\n'*}"
+    github_token="${github_token//$'\r'/}"
+    nix_config_extra="access-tokens = github.com=${github_token}"
+  else
+    echo "No nix/github-token in pass: nix flake update uses the shared unauthenticated GitHub quota (60/hour)." >&2
+  fi
+
+  if [[ -n "$nix_config_extra" ]]; then
+    update_log="$(NIX_CONFIG="${NIX_CONFIG:+$NIX_CONFIG$'\n'}${nix_config_extra}" nix flake update 2>&1)"
+  else
+    update_log="$(nix flake update 2>&1)"
+  fi
+  update_status=$?
+
+  if [[ "$update_status" -ne 0 ]]; then
     printf '%s\n' "$update_log"
+    if printf '%s\n' "$update_log" | grep -q 'API rate limit exceeded'; then
+      echo "GitHub's API quota is exhausted. Store a token once per Host:" >&2
+      echo "  pass insert -m nix/github-token   # classic PAT, no scopes" >&2
+      echo "Then rerun update. See docs/runbooks/security-rotation.md." >&2
+    fi
     echo "nix flake update failed: no commit, push or rebuild performed." >&2
     return 1
   fi
   printf '%s\n' "$update_log"
-
-  # Point out upstream fixes that make a local workaround in this repo obsolete
-  # (see scripts/check-upstream-workarounds.sh). Advisory only, never fatal.
-  ./scripts/check-upstream-workarounds.sh || true
 
   # Check if flake.lock has been modified in Jujutsu.
   lock_diff="$(jj diff -- flake.lock)" || return $?
@@ -154,7 +196,7 @@ update() (
     jj bookmark move master --to @- || return $?
 
     echo "Pushing changes to remote..."
-    jj git push || return $?
+    _update_retry jj git push || return 1
   fi
 
 )
