@@ -11,6 +11,10 @@
       url = "github:nix-community/lanzaboote/master";
       inputs.nixpkgs.follows = "nixpkgs";
     };
+    bootvine = {
+      url = "git+https://codeberg.org/wvhulle/bootvine";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
     helium = {
       url = "github:schembriaiden/helium-browser-nix-flake";
       inputs.nixpkgs.follows = "nixpkgs";
@@ -89,6 +93,7 @@
               nix.registry.chaotic.flake = inputs.chaotic;
             })
             lanzaboote.nixosModules.lanzaboote
+            inputs.bootvine.nixosModules.default
             ./modules/system/common.nix
           ]
           ++ extraModules

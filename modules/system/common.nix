@@ -46,6 +46,7 @@
   zramSwap.enable = true;
   zramSwap.memoryPercent = 20;
   boot.initrd.availableKernelModules = ["zstd" "lz4"];
+  services.bootvine.enable = true;
   boot.kernelParams = [
     "zswap.enabled=1"
     # 如果需要，你还可以添加其他 zswap 参数，例如：
