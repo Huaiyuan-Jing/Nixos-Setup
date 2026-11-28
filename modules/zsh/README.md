@@ -144,11 +144,15 @@ itself. This host's Wi-Fi drops its link periodically, and `update` should not
 abort over a few seconds of downtime. Any other failure -- authentication,
 missing repository, conflicts -- stops immediately.
 
-The rebuild streams its output rather than buffering it, and adds `--fallback`
-on the last attempt only. Without `--fallback` a substituter miss aborts the
-whole switch (`no substituter that can build it`); with it on every attempt an
-unreachable cache would compile the entire system from source instead of
-failing fast and retrying.
+Each attempt runs under `script` (util-linux, already in the system path) so
+the child keeps a pseudo-terminal. Piping output — `tee` or command
+substitution — makes nix, jj and git drop their coloured, live progress output,
+so the log is captured by `script` instead of a pipe, and the transient check
+reads that log only after a failure. The rebuild adds `--fallback` on the last
+attempt only. Without `--fallback` a substituter miss aborts the whole switch
+(`no substituter that can build it`); with it on every attempt an unreachable
+cache would compile the entire system from source instead of failing fast and
+retrying.
 
 Jujutsu can return success from a rebase that introduces conflicts. `update`
 checks the working copy **and all its ancestors** before fetching and after

@@ -66,17 +66,32 @@ _update_is_transient() {
   grep -qiE 'could not resolve hostname|temporary failure in name resolution|network is unreachable|connection timed out|connection reset by peer|failed to connect'
 }
 
-# Retry a short network-backed step a few times, buffering its output so the
-# log can be classified after it fails.
+# Run one attempt with a pseudo-terminal, copying the session into the log for
+# the transient check. A pty matters: nix, jj and git switch to plain
+# non-interactive output (no colour, no live progress) as soon as stdout or
+# stderr is a pipe, which is what `tee` and command substitution both do.
+# `script` also forwards terminal input to the child, so sudo can prompt.
+_update_run() {
+  local log="$1"
+  shift
+  local -a cmd=("$@")
+  script -qec "${(j: :)${(@q)cmd}}" "$log"
+}
+
+# Retry a network-backed step a few times when it fails for a clearly transient
+# reason; the output stays live and the log is only read after a failure.
 _update_retry() {
-  local attempt=1 max_attempts=4 output rc
+  local attempt=1 max_attempts=4 log rc
+  log="$(mktemp "${TMPDIR:-/tmp}/update-retry.XXXXXX")" || return 1
   while true; do
-    output="$("$@" 2>&1)"
+    _update_run "$log" "$@"
     rc=$?
-    [[ -n "$output" ]] && printf '%s\n' "$output"
-    (( rc == 0 )) && return 0
-    if (( attempt >= max_attempts )) ||
-      ! printf '%s\n' "$output" | _update_is_transient; then
+    if (( rc == 0 )); then
+      rm -f -- "$log"
+      return 0
+    fi
+    if (( attempt >= max_attempts )) || ! _update_is_transient <"$log"; then
+      rm -f -- "$log"
       return "$rc"
     fi
     echo "Transient network error; retrying ($attempt/$max_attempts)..." >&2
@@ -85,13 +100,11 @@ _update_retry() {
   done
 }
 
-# Rebuild and switch this host with the same transient-network retry, but
-# streamed instead of buffered: a rebuild runs for minutes and its progress
-# must stay visible. `--fallback` is added on the last attempt only. Without it
-# a substituter miss (a DNS blip that survived the retries) aborts the switch
-# with "no substituter that can build it"; with it on every attempt, an
-# unreachable cache would instead start compiling the whole system from source
-# instead of failing fast and retrying.
+# Rebuild and switch this host with the same transient-network retry. `--fallback`
+# is added on the last attempt only. Without it a substituter miss (a DNS blip
+# that survived the retries) aborts the switch with "no substituter that can
+# build it"; with it on every attempt, an unreachable cache would instead start
+# compiling the whole system from source instead of failing fast and retrying.
 _rebuild_host() {
   local attempt=1 max_attempts=4 log rc
   local -a flags
@@ -100,9 +113,8 @@ _rebuild_host() {
   while true; do
     flags=(switch --flake ".#$(hostname)")
     (( attempt >= max_attempts )) && flags+=(--fallback)
-    # stdin stays the terminal, so sudo can still prompt for a password.
-    sudo nixos-rebuild "${flags[@]}" 2>&1 | tee "$log"
-    rc=$pipestatus[1]
+    _update_run "$log" sudo nixos-rebuild "${flags[@]}"
+    rc=$?
     if (( rc == 0 )); then
       rm -f -- "$log"
       return 0
