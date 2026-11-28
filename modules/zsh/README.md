@@ -137,12 +137,18 @@ entry it warns and uses the unauthenticated quota. The token is never written to
 disk; see `docs/runbooks/security-rotation.md` for creation, copying and
 rotation.
 
-The network steps (`jj git fetch` and `jj git push`) retry up to four times,
-five seconds apart, when the failure looks transient (DNS resolution, unreachable
-network, connection timeout or reset). This host's Wi-Fi drops its link
-periodically, and `update` should not abort over a few seconds of downtime.
-Any other failure -- authentication, missing repository, conflicts -- stops
-immediately.
+Every network step retries up to four times, five seconds apart, when the
+failure looks transient (DNS resolution, unreachable network, connection
+timeout or reset): `jj git fetch`, `jj git push` and the `nixos-rebuild switch`
+itself. This host's Wi-Fi drops its link periodically, and `update` should not
+abort over a few seconds of downtime. Any other failure -- authentication,
+missing repository, conflicts -- stops immediately.
+
+The rebuild streams its output rather than buffering it, and adds `--fallback`
+on the last attempt only. Without `--fallback` a substituter miss aborts the
+whole switch (`no substituter that can build it`); with it on every attempt an
+unreachable cache would compile the entire system from source instead of
+failing fast and retrying.
 
 Jujutsu can return success from a rebase that introduces conflicts. `update`
 checks the working copy **and all its ancestors** before fetching and after
