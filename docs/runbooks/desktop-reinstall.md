@@ -23,11 +23,14 @@ do not run GC or allow the shared weekly GC to age it out.
    hosts passed `flake check --no-build --no-update-lock-file`.
 2. A local stage-1 candidate in `.scratch/desktop-reinstall/stage1/` built
    (`l75da3mv…`): same installation except hostname `desktop` and the enrolled
-   Wi-Fi directory rule. **Not activated**; even `dry-activate` requires root.
-   From the repo run `sudo .scratch/desktop-reinstall/stage1/system/bin/switch-to-configuration dry-activate`.
-   If the preview only affects the expected hostname/mDNS/tmpfiles services,
-   run the same command with `test`. Verify hostname, current-system link,
-   Wi-Fi/HTTPS, mounts, swap and `systemctl --failed`. If unexpected, return
+   Wi-Fi directory rule. **Temporarily activated and verified**: `hostname`
+   and the static hostname are `desktop`, `/run/current-system` is `l75da3mv…`,
+   booted and default generations remain `ygpzyr71…`. No failed system units;
+   IllinoisNet stayed active, both campus priorities and the manual metered
+   hotspot persisted, mounts and 68.1 GiB swap match baseline. Cache.nixos.org
+   and Codeberg returned HTTPS 200 with certificate verification; illinois.edu
+   returned TLS issuer error 20 with the identical generation-1 CA bundle.
+   No trust settings changed. If unexpected, return
    with `sudo /nix/var/nix/profiles/system-1-link/bin/switch-to-configuration test`;
    boot default is unchanged. Never enter a password into agent chat.
 3. Once stage 1 passes, build a Desktop-only kernel/firmware candidate. Keep
@@ -66,9 +69,13 @@ three key/certificate pairs were restored. Old signing records were not
 imported. The locked Desktop configuration selects sbctl 0.18 and points
 Lanzaboote to this runtime bundle. No firmware or ESP writes were made.
 
-Next: complete stage 1 temporary activation (above). Its kernel, modules,
-firmware, NetworkManager, wpa_supplicant and display-manager units match
-generation 1. Before installing a signed generation, rehearse signing the
-actual boot artifacts on a staging ESP, and verify the signed recovery path.
+Stage 1's kernel, modules, firmware, NetworkManager, wpa_supplicant and
+display-manager units match generation 1. Next: before installing a signed
+generation, rehearse the locked Desktop Lanzaboote installer on both real
+bootspecs in a **new directory under `/run`**. The rehearsal calls its image
+installation command rather than `switch-to-configuration`; it does not
+install an EFI entry, write `/boot`, or create a system generation. Check
+both generation-specific stubs and the primary and fallback boot managers
+against the restored db certificate. Final boot acceptance remains separate.
 The successful disposable probe does **not** establish that the current ESP
 or the unsigned installer generation will boot with enforcement enabled.
