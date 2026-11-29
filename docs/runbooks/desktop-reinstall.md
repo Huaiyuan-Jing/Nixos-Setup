@@ -79,3 +79,16 @@ both generation-specific stubs and the primary and fallback boot managers
 against the restored db certificate. Final boot acceptance remains separate.
 The successful disposable probe does **not** establish that the current ESP
 or the unsigned installer generation will boot with enforcement enabled.
+
+**Offline result:** the owner ran the locked installer rehearsal and reported
+`PASS: two generation stubs and both boot manager paths verified offline.`
+The signed-boot baseline then built at `l9m955hw…` (local expression
+`.scratch/desktop-reinstall/signed-baseline.nix`). Kernel, initrd, kernel
+modules and firmware are identical to running stage 1. Its actual install
+hook is lzbt 1.2.0, disallows unsigned installation and uses the restored db
+key at runtime. The candidate is not installed. The live ESP still boots
+generation 1. Before any approved deployment, back up the live ESP on the
+encrypted root and compare the proposed tree to the original. Lanzaboote
+collects unreferenced files under `EFI/nixos`: do not point it directly at
+the live ESP for a first migration. Stop on any unapproved removal or
+overwrite. Keep firmware enforcement off through the first boot test.
