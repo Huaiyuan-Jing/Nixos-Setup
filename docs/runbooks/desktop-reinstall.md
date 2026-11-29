@@ -92,3 +92,15 @@ encrypted root and compare the proposed tree to the original. Lanzaboote
 collects unreferenced files under `EFI/nixos`: do not point it directly at
 the live ESP for a first migration. Stop on any unapproved removal or
 overwrite. Keep firmware enforcement off through the first boot test.
+
+Live-tree preflight passed: all four signatures verified and every original
+ESP file hash stayed unchanged. A verified copy is on encrypted root under
+`/var/backups/desktop-esp.ZeqmPQKY`. A full installation would replace both
+boot managers and `loader.conf`, and remove the installer kernel, initrd and
+`.extra-files` from `EFI/nixos`. This would break the original menu entry.
+Do not deploy that diff. Proposed first hardware test (pending owner approval):
+add the candidate's verified kernel and initrd and a separately named signed
+stub at `EFI/DesktopTrial/DesktopTrial.efi`, outside boot menu autodiscovery.
+Leave the current boot default, original files and firmware alone. Boot this
+file once via a firmware file picker if available; otherwise arrange an
+explicit one-time launch separately. Rebooting normally returns to generation 1.
