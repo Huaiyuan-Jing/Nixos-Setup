@@ -33,6 +33,8 @@ campus_profiles() {
   while IFS=: read -r name type; do
     [[ "$type" == "802-11-wireless" ]] || continue
     ssid=$(nmcli -g 802-11-wireless.ssid connection show "$name" 2>/dev/null) || continue
+    # JoinNow EAP-TLS profiles use a device certificate, not the campus password.
+    [[ $(nmcli -g 802-1x.eap connection show "$name") != tls ]] || continue
     for s in "${SSIDS[@]}"; do
       if [[ "$ssid" == "$s" ]]; then
         printf '%s\n' "$name"
@@ -44,7 +46,7 @@ campus_profiles() {
 
 require_profiles() {
   if [[ ${#profiles[@]} -eq 0 ]]; then
-    echo "no campus WiFi profile on this Host (SSIDs: ${SSIDS[*]})" >&2
+    echo "no password-based campus WiFi profile on this Host (JoinNow EAP-TLS profiles are excluded)" >&2
     exit 1
   fi
 }
