@@ -1,6 +1,20 @@
 # Desktop SSD migration checkpoint — 2026-11-29
 
-**Current checkpoint: generation 2 booted; physical Niri session working.**
+**Current storage: Generation 8, two encrypted Btrfs members.** The T-FORCE
+root and 476.92 GiB Samsung mapper now share FSID
+`757a658d-afd6-4c5e-97ba-55c23d13551d`: 4.12 TiB total, single data,
+DUP metadata/system, zero device errors at addition, no balance. Disk swap
+remains separate. Generation 8 booted without disk prompts with all three
+LUKS mappings **before** adding Samsung; post-addition cold boot and manual
+fallback still need verification. `hosts/desktop/encrypted-pool.nix` orders
+both pool unlocks and Btrfs discovery before mounting `/`. The normal entry
+uses TPM (SHA-256 PCR 0+7), with Niri as default; `8-pool-passphrase` is the
+signed manual recovery entry. **Do not use generations 1–7 as a rollback for
+the expanded root**: they do not declare the second member. Keep both disks
+attached; intentional removal requires enough allocatable space on T-FORCE
+and a successful Btrfs device removal before disconnecting Samsung.
+
+**Historical single-disk checkpoint: generation 2 booted; physical Niri session working.**
 Booted, running and profile paths match the declared Desktop `180pggsa…`;
 kernel `7.3.6-cachyos`, systemd-boot entry `nixos-generation-2-…`,
 Lanzaboote stub 1.2.0. After enabling Secure Boot in firmware, another
