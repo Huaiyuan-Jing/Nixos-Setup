@@ -5,9 +5,6 @@
   system.stateVersion = lib.mkForce "26.11";
   nix.gc.automatic = lib.mkForce false;
 
-  # Keep Syncthing and SSH on hold until their original identities are available.
-  disabledModules = [../../modules/syncthing/pairing.nix];
-  services.openssh.enable = lib.mkForce false;
   boot.lanzaboote = {
     allowUnsigned = false;
     autoGenerateKeys.enable = false;
