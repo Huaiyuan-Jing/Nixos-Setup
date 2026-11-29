@@ -28,6 +28,7 @@ in {
   imports = [
     # Include the results of the hardware scan.
     ./hardware-configuration.nix
+    ./encrypted-pool.nix
     ./migration.nix
     ./boot-preserve.nix
     inputs.aagl.nixosModules.default
