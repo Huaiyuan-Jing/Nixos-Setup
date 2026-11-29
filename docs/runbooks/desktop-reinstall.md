@@ -1,11 +1,17 @@
 # Desktop SSD migration checkpoint — 2026-11-29
 
-**Current checkpoint: ready for owner reboot.** Running system remains the
-installer generation `ygpzyr71…` in GNOME, with IllinoisNet connected.
-The default system profile now points to the declared Desktop `180pggsa…`
-with cached Zen 4 kernel 7.3.6. Generation 1 and its original boot files
-remain available. Niri is installed but **not** accepted yet; use GNOME for
-the first persistent boot. See the failure investigation below.
+**Current checkpoint: generation 2 booted; physical Niri session working.**
+Booted, running and profile paths match the declared Desktop `180pggsa…`;
+kernel `7.3.6-cachyos`, systemd-boot entry `nixos-generation-2-…`,
+Lanzaboote stub 1.2.0. Secure Boot enforcement is still disabled. Generation
+1 is the fallback. The owner logged into Niri; Niri IPC confirmed the H24T27
+on DP-3. Restored the documented host-local layout, then confirmed the live
+mode changed from 59.951 Hz to 2560×1440 at 100.001 Hz, scale 1.25, VRR on.
+Niri, swayidle, Home Manager, NetworkManager, Docker and EasyEffects active;
+no failed system or user units. `virsh -r -c qemu:///system list --all`
+succeeded. Encrypted partition swap and zram are active. On eduroam, HTTPS
+returned 200 with certificate validation. Earlier IllinoisNet checks and
+the failed login under the transient configuration are recorded below.
 
 **Superseding deployment direction:** the owner requested one setup followed
 by a normal reboot, with no more TTY copy/paste or iterative login trials.
