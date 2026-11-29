@@ -108,7 +108,10 @@ select OpenCL or Level Zero devices.
 
 On the B70 migration, the KTC H24T27 moved from `DP-1` to `DP-3`. The old
 connector-bound rule stopped matching, so niri selected the monitor's preferred
-59.951 Hz mode instead of the configured 100.001 Hz. Desktop's local, ignored
+59.951 Hz mode instead of the configured 100.001 Hz. On a fresh Desktop
+checkout, Home Manager seeds `cfg/layout.kdl` under `niriRepoPath` from
+`hosts/desktop/niri-layout.kdl` only when absent. The copy remains editable;
+existing files and symlinks are preserved. Desktop's local, ignored
 `modules/niri/niri/cfg/layout.kdl` now matches the monitor identity:
 
 ```kdl
