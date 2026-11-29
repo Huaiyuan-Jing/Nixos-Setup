@@ -106,7 +106,9 @@ file once via a firmware file picker if available; otherwise arrange an
 explicit one-time launch separately. Rebooting normally returns to generation 1.
 
 Owner approved **only** these three live ESP additions. Local sudo is
-required; no write is confirmed until `stage-one-shot` reports PASS.
+used: `stage-one-shot` reported two signature verifications and PASS.
+The trial stub and both payloads are on the ESP; every original file still
+matched the verified backup. BootOrder and generation 1 are unchanged.
 Pre-reboot userspace candidate: `.scratch/desktop-reinstall/userspace.nix`
 extends the pinned Desktop and Home Manager with the exact running kernel,
 installer stateVersion 26.11 and unchanged home stateVersion 24.11. Only in
@@ -116,3 +118,8 @@ file target paths had no pre-existing exact-path collisions before build.
 Build output: `.scratch/desktop-reinstall/userspace-system`; do not test
 until the build passes and root reviews dry-activation for session/network
 disruption. This is a temporary runtime test, not the signed trial bootspec.
+The candidate's pinned Niri validated the actual repo configuration including
+the local layout. Candidate evaluation confirmed wpa_supplicant, no NM
+ensureProfiles and the existing Wi-Fi certificate directory rule. All three
+physical GPUs enumerated separately through Vulkan on the running baseline
+(see `desktop-gpu.md`); the candidate driver stack still needs runtime tests.

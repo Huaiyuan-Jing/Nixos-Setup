@@ -1,11 +1,17 @@
-# Desktop GPU: Intel B70 now, AMD OCuLink display later
+# Desktop GPU: Intel display and compute, discrete AMD available
 
 ## Intended roles
 
 | Stage | Desktop / games / display cables | Local LLM compute |
 | --- | --- | --- |
-| Now | Intel Arc Pro B70 | Intel Arc Pro B70 |
-| After the OCuLink adapter arrives | RX 9060 XT in the second PCIe slot via OCuLink | Intel Arc Pro B70 |
+| Verified on the 4 TB reinstall | Intel Arc Pro B70, DP-3 | Intel Arc Pro B70 (intended backend) |
+| Optional future cable move | Already installed RX 9060 XT | Intel Arc Pro B70 |
+
+Before the first migration reboot, `vulkaninfo --summary` with per-process
+`DRI_PRIME='<vendor>:<device>!'` enumerated the B70 (`8086:e223`, Intel Mesa),
+RX 9060 XT (`1002:7590`, RADV GFX1200) and Ryzen iGPU (`1002:164e`, RADV).
+This was the installer kernel/userspace; repeat after applying the Desktop
+runtime and after changing kernels. Enumeration does not test games or inference.
 
 The Ryzen 7 7800X3D also has an AMD integrated GPU. Identify each GPU by PCI
 address/device ID, rather than assuming `card0`, `renderD128`, or `DRI_PRIME=1`
