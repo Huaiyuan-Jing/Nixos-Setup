@@ -1,5 +1,11 @@
 # Desktop SSD migration checkpoint — 2026-11-29
 
+**Current checkpoint after unexpected reboot:** booted, running and default
+systems are all the installer generation `ygpzyr71…`, hostname `nixos`;
+GNOME and IllinoisNet recovered. Home Manager files remain. A Niri login
+attempt after temporary activation failed; Niri is **not** accepted yet.
+See the failure investigation at the end before retrying any login.
+
 Generation 1 is the recovery system: GNOME, kernel 6.18.65, systemd-boot,
 Secure Boot disabled, installer stateVersion 26.11. The repo's full host still
 selects Lanzaboote and system.stateVersion 26.05 (Home Manager 24.11).
@@ -143,3 +149,33 @@ the Niri session; GNOME now skips the unit, with no failed user units.
 Next: save work, log out and select Niri in GDM (no reboot); verify outputs,
 lock/idle, new groups and libvirt in that actual session. If Niri isn't in
 the greeter, use GNOME fallback and diagnose the retained GDM process.
+
+## Failed Niri login: retained GDM session catalog
+
+The owner reported a blank/unresponsive login, then rebooted into installer
+GNOME. Persistent journal at 00:41:20 records the attempted login as
+`type 'x11'`, immediately followed by `Session never registered, failing`.
+There are no niri.service or Niri compositor log entries for that attempt.
+The old display-manager process was explicitly not restarted by `test`:
+its immutable startup `XDG_DATA_DIRS` points at a desktop catalog containing
+only GNOME. The candidate catalog contains Niri as Wayland. GDM 51's
+`get_system_session_dirs` uses these startup directories, and
+`update_session_type` chooses X11 if its Wayland lookup fails. This is the
+evidence for fixing session discovery first, not changing GPU selection.
+
+Bounded nested Niri test under current GNOME: exit 0, IPC returned a
+1280x800/60 Hz winit output, then compositor quit cleanly. This proves a
+working nested renderer/IPC, **not KMS session startup or the full desktop**.
+Logs are local in `.scratch/desktop-reinstall/niri-failure/`.
+
+Updated userspace candidate `zx4053gp…` built with the existing swayidle
+session fix, the exact installer kernel and a catalog containing Niri.
+Prepared `.scratch/desktop-reinstall/retry-niri-from-tty`: refuses graphical
+PTYs; from tty3–6 temporarily activates this candidate and explicitly
+restarts GDM. This ends graphical sessions, so save work first. A 10-minute
+system timer restores installer GNOME and restarts GDM if not cancelled.
+From working Niri cancel with
+`sudo systemctl stop desktop-niri-retry-rollback.timer`.
+For immediate recovery, return to the original TTY and run
+`sudo /run/desktop-niri-retry/rollback`. No ESP writes or boot profile
+changes. The actual retry and KMS acceptance are pending owner action.
