@@ -5,8 +5,13 @@ root and 476.92 GiB Samsung mapper now share FSID
 `757a658d-afd6-4c5e-97ba-55c23d13551d`: 4.12 TiB total, single data,
 DUP metadata/system, zero device errors at addition, no balance. Disk swap
 remains separate. Generation 8 booted without disk prompts with all three
-LUKS mappings **before** adding Samsung; post-addition cold boot and manual
-fallback still need verification. `hosts/desktop/encrypted-pool.nix` orders
+LUKS mappings **before** adding Samsung. After addition, another physical
+boot of the default Gen 8 entry reached Niri with Secure Boot enabled.
+The initrd logged registration of both decrypted members before mounting
+root; `/`, `/home` and `/nix` had the original FSID, disk swap was active,
+missing capacity was zero and all ten device error counters were zero.
+Manual fallback is installed and its initrd checked, but it has not been
+booted against the expanded pool. `hosts/desktop/encrypted-pool.nix` orders
 both pool unlocks and Btrfs discovery before mounting `/`. The normal entry
 uses TPM (SHA-256 PCR 0+7), with Niri as default; `8-pool-passphrase` is the
 signed manual recovery entry. **Do not use generations 1–7 as a rollback for
