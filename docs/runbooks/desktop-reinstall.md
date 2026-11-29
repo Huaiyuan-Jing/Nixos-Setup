@@ -1,0 +1,49 @@
+# Desktop SSD migration checkpoint — 2026-11-29
+
+Generation 1 is the recovery system: GNOME, kernel 6.18.65, systemd-boot,
+Secure Boot disabled, installer stateVersion 26.11. The repo's full host still
+selects Lanzaboote and system.stateVersion 26.05 (Home Manager 24.11).
+Do not switch directly to it. The original `/etc/nixos` and both Wi-Fi
+profiles remain in place. Keep generation 1 rooted throughout migration;
+do not run GC or allow the shared weekly GC to age it out.
+
+| Area | Evidence and disposition |
+|---|---|
+| Storage | New 3.7 TiB NVMe: 1 GiB ESP, single-member LUKS/Btrfs (top-level root, `home`, `nix`), separate 68.1 GiB active encrypted swap. Hardware module also includes the installer's separate swap unlock. Other 476.9 GiB NVMe is unmounted; leave it alone. Old pool member and swapfile declarations retired. |
+| Network | IllinoisNet active; both campus profiles report `tls`, CA paths and `wireless.illinois.edu` suffix. Priorities 40/30; hotspot manual and metered. No credential material belongs in a derivation. |
+| Graphics | 7800X3D; 61 GiB visible RAM. Intel `8086:e223` on `xe` drives DP-3 (H24T27); discrete `1002:7590` and integrated `1002:164e` both on `amdgpu`. The second AMD card is already installed. Keep per-app selection. |
+| Direct reuse | GNOME fallback, PipeWire, NetworkManager; subsequently Niri/Xwayland, Home Manager, Zsh, Ghostty, Nixvim, project devShells, rootless Docker/libvirt and GPU userspace. No active local model server or repository-wide Cargo cache requirement. |
+| Adapt before activation | Pinned kernel/cache, signed boot and mesh identities. Confirm new installation's 26.11 system baseline for Desktop only before changing the repository value; retain home version. No shared refactor required. |
+
+## Verified and next actions
+
+1. The installed nixpkgs channel + original installer configuration, substituting
+   the repo hardware module for the generated hardware and separate swap unlock,
+   built **the exact `/run/booted-system` store path** (`ygpzyr71…`). Both flake
+   hosts passed `flake check --no-build --no-update-lock-file`.
+2. A local stage-1 candidate in `.scratch/desktop-reinstall/stage1/` built
+   (`l75da3mv…`): same installation except hostname `desktop` and the enrolled
+   Wi-Fi directory rule. **Not activated**; even `dry-activate` requires root.
+   From the repo run `sudo .scratch/desktop-reinstall/stage1/system/bin/switch-to-configuration dry-activate`.
+   If the preview only affects the expected hostname/mDNS/tmpfiles services,
+   run the same command with `test`. Verify hostname, current-system link,
+   Wi-Fi/HTTPS, mounts, swap and `systemctl --failed`. If unexpected, return
+   with `sudo /nix/var/nix/profiles/system-1-link/bin/switch-to-configuration test`;
+   boot default is unchanged. Never enter a password into agent chat.
+3. Once stage 1 passes, build a Desktop-only kernel/firmware candidate. Keep
+   systemd-boot initially; arrange a local reboot with LUKS unlock and Gen 1
+   available in the menu. Verify mounts, swap, connectivity, GPU drivers and
+   clean shutdown/reboot before progressing. Signed boot is a separate
+   checkpoint requiring the owner's signing material and firmware decisions.
+4. Then build and test desktop/HM: Niri session + outputs, Xwayland, input,
+   sound, Vulkan on both discrete GPUs, Intel VA/OpenCL/Level Zero, terminal,
+   devShell, containers and editor. The ignored Niri layout was missing;
+   an empty host-local override (comment only) now allows compositor defaults.
+   Measure before restoring the old 100 Hz/scale rule. See `desktop-gpu.md`.
+5. Restore identities/data before enabling sync or remote access: verify old
+   Syncthing certificate/key, folder data and GUI password, Tailscale identity,
+   SSH host/user keys and authorized keys, PGP subkeys/pass, Codeberg access,
+   VPN and provider auth, browser profiles, app presets and any VM/container
+   data. Directory presence alone does not establish that a key was restored.
+   Do not create replacement identities silently. Final acceptance includes
+   independent campus connections, service health and generation rollback.
