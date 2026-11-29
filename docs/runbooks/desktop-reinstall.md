@@ -3,7 +3,10 @@
 **Current checkpoint: generation 2 booted; physical Niri session working.**
 Booted, running and profile paths match the declared Desktop `180pggsa…`;
 kernel `7.3.6-cachyos`, systemd-boot entry `nixos-generation-2-…`,
-Lanzaboote stub 1.2.0. Secure Boot enforcement is still disabled. Generation
+Lanzaboote stub 1.2.0. After enabling Secure Boot in firmware, another
+physical boot reached this same generation on `7.3.6-cachyos`: efivars
+reported `SecureBoot=1`, `SetupMode=0` and bootctl reported `enabled (user)`.
+Niri was active and IllinoisNet connected. Secure Boot acceptance passed. Generation
 1 is the fallback. The owner logged into Niri; Niri IPC confirmed the H24T27
 on DP-3. Restored the documented host-local layout, then confirmed the live
 mode changed from 59.951 Hz to 2560×1440 at 100.001 Hz, scale 1.25, VRR on.
