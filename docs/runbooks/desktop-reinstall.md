@@ -16,6 +16,14 @@ succeeded. Encrypted partition swap and zram are active. On eduroam, HTTPS
 returned 200 with certificate validation. Earlier IllinoisNet checks and
 the failed login under the transient configuration are recorded below.
 
+**Identity recovery blocked on source media:** no SSH host keys,
+`authorized_keys`, old Syncthing cert/key pair or Tailscale state found in
+the expected live locations. The mounted KEYBACKUP showed the sbctl archive;
+the old 2 TB system disk is not enumerated. The other internal 476.9 GiB
+encrypted disk was not opened or assumed to contain a backup. sshd,
+syncthing and tailscaled all reported inactive. Next obtain the old SSD or
+an owner-identified backup; inspect it read-only without starting services.
+
 **Superseding deployment direction:** the owner requested one setup followed
 by a normal reboot, with no more TTY copy/paste or iterative login trials.
 `hosts/desktop/migration.nix` now records the Desktop-only stateVersion and
