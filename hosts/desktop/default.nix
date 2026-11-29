@@ -39,18 +39,7 @@ in {
   # Ryzen 7 7800X3D: use Chaotic's published Zen 4 build without local overrides.
   boot.kernelPackages = inputs.chaotic.legacyPackages.${pkgs.stdenv.hostPlatform.system}.linuxPackages_cachyos-lto-znver4;
 
-  # 64 GiB, preallocated and swapon-verified on one device of the Btrfs pool.
-  # Omit size: automatic recreation could place extents on multiple devices.
-  # Provisioning and maintenance: docs/runbooks/desktop-swap.md.
-  swapDevices = [
-    {
-      device = "/swap/swapfile";
-      priority = 0;
-    }
-  ];
-
-  # Intel B70 drives the desktop today; the future OCuLink RX 9060 XT will
-  # take over display/games while Intel stays available for compute.
+  # The monitor is on Intel; the discrete and integrated AMD GPUs also enumerate.
   # Load both KMS drivers without depending on PCI/card enumeration order.
   boot.initrd.kernelModules = ["xe" "amdgpu"];
   hardware.enableRedistributableFirmware = true;
@@ -76,8 +65,6 @@ in {
     clinfo
     nvtopPackages.full # Intel xe today, Intel + AMD after the OCuLink migration.
   ];
-
-  boot.initrd.luks.devices."luks-788e945c-8e63-44d5-826b-934661d84f6d".device = "/dev/disk/by-uuid/788e945c-8e63-44d5-826b-934661d84f6d";
 
   programs.sleepy-launcher.enable = true;
   programs.honkers-railway-launcher.enable = true;

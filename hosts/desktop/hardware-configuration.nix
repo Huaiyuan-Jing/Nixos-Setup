@@ -14,29 +14,35 @@
   boot.extraModulePackages = [ ];
 
   fileSystems."/" =
-    { device = "/dev/mapper/luks-4c48651d-7fe3-47ce-9c2e-4e4433cacdc7";
+    { device = "/dev/mapper/luks-4470f558-edfb-46f3-90fe-4e6de5fd28ea";
       fsType = "btrfs";
     };
 
-  boot.initrd.luks.devices."luks-4c48651d-7fe3-47ce-9c2e-4e4433cacdc7".device = "/dev/disk/by-uuid/4c48651d-7fe3-47ce-9c2e-4e4433cacdc7";
+  boot.initrd.luks.devices."luks-4470f558-edfb-46f3-90fe-4e6de5fd28ea".device = "/dev/disk/by-uuid/4470f558-edfb-46f3-90fe-4e6de5fd28ea";
+  # The installer writes the swap unlock separately in configuration.nix.
+  boot.initrd.luks.devices."luks-661d3ac9-7c48-4d1b-ac8a-37e4d5b65449".device = "/dev/disk/by-uuid/661d3ac9-7c48-4d1b-ac8a-37e4d5b65449";
 
   fileSystems."/home" =
-    { device = "/dev/mapper/luks-4c48651d-7fe3-47ce-9c2e-4e4433cacdc7";
+    { device = "/dev/mapper/luks-4470f558-edfb-46f3-90fe-4e6de5fd28ea";
       fsType = "btrfs";
       options = [ "subvol=home" ];
     };
 
   fileSystems."/nix" =
-    { device = "/dev/mapper/luks-4c48651d-7fe3-47ce-9c2e-4e4433cacdc7";
+    { device = "/dev/mapper/luks-4470f558-edfb-46f3-90fe-4e6de5fd28ea";
       fsType = "btrfs";
       options = [ "subvol=nix" ];
     };
 
   fileSystems."/boot" =
-    { device = "/dev/disk/by-uuid/5876-28FB";
+    { device = "/dev/disk/by-uuid/25A7-A2B2";
       fsType = "vfat";
       options = [ "fmask=0077" "dmask=0077" ];
     };
+
+  swapDevices =
+    [ { device = "/dev/mapper/luks-661d3ac9-7c48-4d1b-ac8a-37e4d5b65449"; }
+    ];
 
   nixpkgs.hostPlatform = lib.mkDefault "x86_64-linux";
   hardware.cpu.amd.updateMicrocode = lib.mkDefault config.hardware.enableRedistributableFirmware;

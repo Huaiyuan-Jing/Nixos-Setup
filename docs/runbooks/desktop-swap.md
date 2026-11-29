@@ -1,5 +1,13 @@
 # Desktop swap
 
+**4 TB installation (2026-11-29):** disk swap is a dedicated LUKS mapping,
+declared alongside the root and ESP in `hosts/desktop/hardware-configuration.nix`.
+Verify with `lsblk -f`, `findmnt -t btrfs,vfat` and `swapon --show`.
+The following notes describe the retired SSD only; do not apply its
+provisioning, partition changes or recovery instructions to this installation.
+
+## Historical 2 TB installation
+
 `hosts/desktop/default.nix` selects `/swap/swapfile`: a **64 GiB** disk-backed
 swap file, priority **0**. Shared zram stays at **20%** of RAM, priority **5**.
 Disk swap is owned by the host configuration; the generated hardware file has
