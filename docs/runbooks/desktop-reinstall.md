@@ -47,3 +47,23 @@ do not run GC or allow the shared weekly GC to age it out.
    data. Directory presence alone does not establish that a key was restored.
    Do not create replacement identities silently. Final acceptance includes
    independent campus connections, service health and generation rollback.
+
+### Secure Boot checkpoint (before changing the bootloader)
+
+The USB labelled `KEYBACKUP` was remounted read-only. It contains a
+passphrase-encrypted `sbctl.tar.gpg`, not an extracted directory. The outer
+GPG packet is AES-256 with integrity protection; archive integrity, contents,
+key pairs and compatibility have **not** yet been verified. VFAT permissions
+on the encrypted file do not describe the archived permissions.
+
+UEFI reports SecureBoot=0 and SetupMode=0. Its signature lists contain one
+PK, four KEK certificates and eight db certificates, including Microsoft and
+Gigabyte trust entries. Compare complete DER SHA-256 fingerprints, not common
+names, and check each private key's public component before restoring. The
+locked Desktop configuration selects sbctl 0.18 and Lanzaboote's runtime
+`/var/lib/sbctl` bundle. Do not import old EFI path databases wholesale.
+No local bundle, ESP file, firmware variable or signature record was changed.
+Next: owner decrypts privately to a root-only staging directory on `/run`,
+then inspect archive members before selective restore. Keep generation 1 and
+the current firmware mode until the signed candidate and rollback boot paths
+are verified.
