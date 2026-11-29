@@ -1,8 +1,8 @@
 {
   "hosts": {
     "desktop": {
-      "tailnetIP": "100.87.13.45",
-      "syncthingId": "FBQMLJC-3TOWQ4Z-NJWZG6P-RKPZ6NY-FFYCHR6-UOJXBYT-GSOVQMX-TGHBWAU"
+      "tailnetIP": "100.105.129.124",
+      "syncthingId": "DEC4H5X-R723LYB-5HROMZE-AQF33SH-WC3WWNM-5OEZZBE-7JEHO3S-VTO2DQ4"
     },
     "framework": {
       "tailnetIP": "100.118.100.72",
