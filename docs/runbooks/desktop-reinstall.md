@@ -21,8 +21,13 @@ the failed login under the transient configuration are recorded below.
 the expected live locations. The mounted KEYBACKUP showed the sbctl archive;
 the old 2 TB system disk is not enumerated. The other internal 476.9 GiB
 encrypted disk was not opened or assumed to contain a backup. sshd,
-syncthing and tailscaled all reported inactive. Next obtain the old SSD or
-an owner-identified backup; inspect it read-only without starting services.
+syncthing and tailscaled initially reported inactive. The owner later approved
+fresh Tailscale enrollment only. Browser login and device approval completed:
+`Running`, online, Desktop IPv4 `100.105.129.124`; mesh declaration updated.
+The active and persistent system profiles both reached `jbq0c8dg…`; signed
+boot installation retained installer recovery assets and firmware settings.
+No peer or old node was removed. SSH and Syncthing remain inactive pending
+the old SSD (no enclosure available) or another owner-identified backup.
 
 **Superseding deployment direction:** the owner requested one setup followed
 by a normal reboot, with no more TTY copy/paste or iterative login trials.
