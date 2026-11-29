@@ -130,3 +130,16 @@ Ghostty 1.4.0 and virsh 12.8.0. Home Manager's system unit is present.
 Not activated. Next run `sudo .scratch/desktop-reinstall/userspace-system/bin/switch-to-configuration dry-activate`
 and review service and session disruption before `test`. Restoring the stage-1
 system does not undo user files already linked by Home Manager.
+
+**Userspace test activated**, boot default still generation 1. Guarded test
+passed campus TLS/HTTPS, firewall, HM and display-manager checks. With the
+new graphics stack all three Vulkan selectors worked, Intel OpenCL named
+the Arc Pro B70, Level Zero `zeInit(1)` returned 0 (one driver), and VA-API
+loaded iHD. Docker's user socket reported `name=rootless`; PipeWire,
+WirePlumber and EasyEffects were active. Current GNOME login predates the
+render/libvirtd groups. GNOME does not implement swayidle's idle protocol:
+the original unit failed five times. Applied Desktop-only HM condition for
+the Niri session; GNOME now skips the unit, with no failed user units.
+Next: save work, log out and select Niri in GDM (no reboot); verify outputs,
+lock/idle, new groups and libvirt in that actual session. If Niri isn't in
+the greeter, use GNOME fallback and diagnose the retained GDM process.
