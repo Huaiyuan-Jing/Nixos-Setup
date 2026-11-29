@@ -123,3 +123,10 @@ the local layout. Candidate evaluation confirmed wpa_supplicant, no NM
 ensureProfiles and the existing Wi-Fi certificate directory rule. All three
 physical GPUs enumerated separately through Vulkan on the running baseline
 (see `desktop-gpu.md`); the candidate driver stack still needs runtime tests.
+
+Userspace system **built**, `6378l4kd…`, with the booted kernel. Smoke tests
+from the candidate: configured Nvim started headless (0.12.6), jj 0.47.1,
+Ghostty 1.4.0 and virsh 12.8.0. Home Manager's system unit is present.
+Not activated. Next run `sudo .scratch/desktop-reinstall/userspace-system/bin/switch-to-configuration dry-activate`
+and review service and session disruption before `test`. Restoring the stage-1
+system does not undo user files already linked by Home Manager.
