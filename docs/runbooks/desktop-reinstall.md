@@ -6,6 +6,28 @@ GNOME and IllinoisNet recovered. Home Manager files remain. A Niri login
 attempt after temporary activation failed; Niri is **not** accepted yet.
 See the failure investigation at the end before retrying any login.
 
+**Superseding deployment direction:** the owner requested one setup followed
+by a normal reboot, with no more TTY copy/paste or iterative login trials.
+`hosts/desktop/migration.nix` now records the Desktop-only stateVersion and
+identity/GC holds in the actual host, rather than relying on an impure scratch
+override. It selects GNOME as the first persistent boot's default session;
+Niri is installed as an option. `boot-preserve.nix` stages every Lanzaboote
+installation off-ESP, verifies signatures, and publishes without deleting
+any existing kernel, initrd, menu entry or trial file. Only signed boot
+managers and loader settings may replace previous content. Backups live on
+encrypted root in `/var/backups/desktop-boot/`. This temporary hook avoids
+breaking generation 1 on subsequent rebuilds during migration.
+
+`.scratch/desktop-reinstall/prepare-restart` performs the authorized cutover
+via one GNOME polkit prompt: scoped cache access, build the declared Desktop,
+create a system profile generation and run the preserving boot hook with
+`boot` (not `switch`). It leaves the current GNOME session running, never
+enrolls keys or changes firmware mode, and does not reboot. Root compares
+firmware variables before/after and retains the old profile on failure.
+The cached kernel is the unchanged locked Desktop Zen 4 package (7.3.6),
+not a dependency update. Two-host evaluation and installer script syntax
+passed; actual deployment result belongs below after the job finishes.
+
 Generation 1 is the recovery system: GNOME, kernel 6.18.65, systemd-boot,
 Secure Boot disabled, installer stateVersion 26.11. The repo's full host still
 selects Lanzaboote and system.stateVersion 26.05 (Home Manager 24.11).
