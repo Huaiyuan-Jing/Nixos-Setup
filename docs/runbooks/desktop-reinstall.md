@@ -104,3 +104,15 @@ stub at `EFI/DesktopTrial/DesktopTrial.efi`, outside boot menu autodiscovery.
 Leave the current boot default, original files and firmware alone. Boot this
 file once via a firmware file picker if available; otherwise arrange an
 explicit one-time launch separately. Rebooting normally returns to generation 1.
+
+Owner approved **only** these three live ESP additions. Local sudo is
+required; no write is confirmed until `stage-one-shot` reports PASS.
+Pre-reboot userspace candidate: `.scratch/desktop-reinstall/userspace.nix`
+extends the pinned Desktop and Home Manager with the exact running kernel,
+installer stateVersion 26.11 and unchanged home stateVersion 24.11. Only in
+this temporary candidate, hold Syncthing pairing/activation, SSH, Tailscale
+and automatic GC until identities and rollback are ready. The 47 enabled HM
+file target paths had no pre-existing exact-path collisions before build.
+Build output: `.scratch/desktop-reinstall/userspace-system`; do not test
+until the build passes and root reviews dry-activation for session/network
+disruption. This is a temporary runtime test, not the signed trial bootspec.
