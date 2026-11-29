@@ -26,8 +26,16 @@ fresh Tailscale enrollment only. Browser login and device approval completed:
 `Running`, online, Desktop IPv4 `100.105.129.124`; mesh declaration updated.
 The active and persistent system profiles both reached `jbq0c8dg…`; signed
 boot installation retained installer recovery assets and firmware settings.
-No peer or old node was removed. SSH and Syncthing remain inactive pending
-the old SSD (no enclosure available) or another owner-identified backup.
+No peer or old node was removed. The owner subsequently authorized fresh
+SSH host keys and a new Syncthing identity. The live and persistent Desktop
+system `hfyln3ia…` runs sshd and Syncthing. Verify the SSH Ed25519 host
+fingerprint locally with `ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub`
+before updating client trust; authorize only intended client public keys.
+The new runtime Syncthing ID matches `mesh.json`, the GUI listens on
+127.0.0.1:8384, and the three existing folder IDs are configured. The new
+GUI password is temporarily in `~/.config/syncthing/gui-password` (0600)
+until pass is restored. External peers must accept the new ID; none were
+connected at first verification. Do not recreate folder IDs or delete data.
 
 **Superseding deployment direction:** the owner requested one setup followed
 by a normal reboot, with no more TTY copy/paste or iterative login trials.
