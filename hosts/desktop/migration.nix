@@ -11,6 +11,6 @@
     autoEnrollKeys.enable = false;
   };
 
-  # First persistent boot must retain an immediately usable fallback.
-  services.displayManager.defaultSession = "gnome";
+  # Use the verified Niri session by default; GNOME remains available in GDM.
+  services.displayManager.defaultSession = "niri";
 }
