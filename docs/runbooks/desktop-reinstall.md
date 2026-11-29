@@ -1,10 +1,11 @@
 # Desktop SSD migration checkpoint — 2026-11-29
 
-**Current checkpoint after unexpected reboot:** booted, running and default
-systems are all the installer generation `ygpzyr71…`, hostname `nixos`;
-GNOME and IllinoisNet recovered. Home Manager files remain. A Niri login
-attempt after temporary activation failed; Niri is **not** accepted yet.
-See the failure investigation at the end before retrying any login.
+**Current checkpoint: ready for owner reboot.** Running system remains the
+installer generation `ygpzyr71…` in GNOME, with IllinoisNet connected.
+The default system profile now points to the declared Desktop `180pggsa…`
+with cached Zen 4 kernel 7.3.6. Generation 1 and its original boot files
+remain available. Niri is installed but **not** accepted yet; use GNOME for
+the first persistent boot. See the failure investigation below.
 
 **Superseding deployment direction:** the owner requested one setup followed
 by a normal reboot, with no more TTY copy/paste or iterative login trials.
@@ -27,6 +28,21 @@ firmware variables before/after and retains the old profile on failure.
 The cached kernel is the unchanged locked Desktop Zen 4 package (7.3.6),
 not a dependency update. Two-host evaluation and installer script syntax
 passed; actual deployment result belongs below after the job finishes.
+
+**Deployment completed:** the GUI-authorized operation built the exact
+declared Desktop and ran its preserving boot installer. Both signed
+generation stubs and both boot managers passed signature verification.
+All installer recovery assets were retained, and firmware-variable hashes
+were unchanged. The root operation reported READY. Independent profile
+checks confirmed default `180pggsa…`, original generation 1 `ygpzyr71…`,
+and unchanged current runtime `ygpzyr71…`; SecureBoot remains 0.
+Backups: `/var/backups/desktop-boot/cutover.Ye3oEwPA` and
+`/var/backups/desktop-boot/deploy.2Zv9Sa2g/original`.
+No reboot was initiated by the agent. Owner can restart normally; if the
+new system fails, select generation 1 from the boot menu (hold Space at
+startup to show systemd-boot). Booting a recovery generation is not the same
+as moving the persistent profile back; do not enable Secure Boot until the
+new signed system has booted and the remaining runtime checks pass.
 
 Generation 1 is the recovery system: GNOME, kernel 6.18.65, systemd-boot,
 Secure Boot disabled, installer stateVersion 26.11. The repo's full host still
