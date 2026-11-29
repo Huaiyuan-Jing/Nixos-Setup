@@ -52,18 +52,23 @@ do not run GC or allow the shared weekly GC to age it out.
 
 The USB labelled `KEYBACKUP` was remounted read-only. It contains a
 passphrase-encrypted `sbctl.tar.gpg`, not an extracted directory. The outer
-GPG packet is AES-256 with integrity protection; archive integrity, contents,
-key pairs and compatibility have **not** yet been verified. VFAT permissions
-on the encrypted file do not describe the archived permissions.
+GPG packet is AES-256 with integrity protection. The owner decrypted the
+archive in root-only tmpfs. VFAT permissions on the encrypted file do not
+describe the archived permissions.
 
 UEFI reports SecureBoot=0 and SetupMode=0. Its signature lists contain one
 PK, four KEK certificates and eight db certificates, including Microsoft and
-Gigabyte trust entries. Compare complete DER SHA-256 fingerprints, not common
-names, and check each private key's public component before restoring. The
-locked Desktop configuration selects sbctl 0.18 and Lanzaboote's runtime
-`/var/lib/sbctl` bundle. Do not import old EFI path databases wholesale.
-No local bundle, ESP file, firmware variable or signature record was changed.
-Next: owner decrypts privately to a root-only staging directory on `/run`,
-then inspect archive members before selective restore. Keep generation 1 and
-the current firmware mode until the signed candidate and rollback boot paths
-are verified.
+Gigabyte trust entries. PK, KEK and db each matched both the private key's
+public component and an entire DER certificate in the corresponding firmware
+list. The owner reported `RESTORED` after the disposable EFI sign/verify
+probe. Confirmed `/var/lib/sbctl` is `root:root` mode 0700; only GUID and the
+three key/certificate pairs were restored. Old signing records were not
+imported. The locked Desktop configuration selects sbctl 0.18 and points
+Lanzaboote to this runtime bundle. No firmware or ESP writes were made.
+
+Next: complete stage 1 temporary activation (above). Its kernel, modules,
+firmware, NetworkManager, wpa_supplicant and display-manager units match
+generation 1. Before installing a signed generation, rehearse signing the
+actual boot artifacts on a staging ESP, and verify the signed recovery path.
+The successful disposable probe does **not** establish that the current ESP
+or the unsigned installer generation will boot with enforcement enabled.
