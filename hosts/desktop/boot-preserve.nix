@@ -17,6 +17,9 @@ in {
     (cd "$work/original"; find . -type f -print0 | LC_ALL=C sort -z | xargs -0 -r sha256sum) > "$work/original.sha256"
     (cd ${esp}; sha256sum --status -c "$work/original.sha256")
     echo "Verified pre-deployment ESP backup: $work/original"
+    # Reuse signed generations instead of re-signing identical stubs with a
+    # new signing timestamp. Cleanup by the installer is confined to staged/.
+    cp -r "$work/original/EFI" "$work/staged/"
     ${cfg.installCommand} \
       --public-key ${cfg.publicKeyFile} --private-key ${cfg.privateKeyFile} \
       --protected-system /run/booted-system \
