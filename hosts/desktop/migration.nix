@@ -5,10 +5,9 @@
   system.stateVersion = lib.mkForce "26.11";
   nix.gc.automatic = lib.mkForce false;
 
-  # No replacement mesh identities or SSH host keys during initial deployment.
+  # Keep Syncthing and SSH on hold until their original identities are available.
   disabledModules = [../../modules/syncthing/pairing.nix];
   services.openssh.enable = lib.mkForce false;
-  services.tailscale.enable = lib.mkForce false;
   boot.lanzaboote = {
     allowUnsigned = false;
     autoGenerateKeys.enable = false;
