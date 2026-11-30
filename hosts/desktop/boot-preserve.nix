@@ -7,7 +7,7 @@ in {
   boot.loader.external.installHook = lib.mkForce (pkgs.writeShellScript "desktop-preserving-lanzaboote" ''
     set -euo pipefail
     umask 077
-    export PATH=${lib.makeBinPath [pkgs.coreutils pkgs.findutils pkgs.util-linux pkgs.sbsigntool]}:$PATH
+    export PATH=${lib.makeBinPath [pkgs.coreutils pkgs.diffutils pkgs.findutils pkgs.util-linux pkgs.sbsigntool]}:$PATH
     [ "$(id -u)" = 0 ]
     [ "$(findmnt -n -o UUID --mountpoint ${lib.escapeShellArg esp})" = 25A7-A2B2 ]
     install -d -m 0700 /var/backups/desktop-boot
