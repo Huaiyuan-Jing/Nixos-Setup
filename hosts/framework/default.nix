@@ -11,12 +11,6 @@
     ../../modules/syncthing/pairing.nix
   ];
 
-  # Protect the fresh install from sending local changes during recovery.
-  services.syncthing.settings.folders = {
-    Documents.type = "receiveonly";
-    Code.type = "receiveonly";
-    CalibreLib.type = "receiveonly";
-  };
   # Keep the installer generation available while validating the migration.
   nix.gc.automatic = lib.mkForce false;
 
