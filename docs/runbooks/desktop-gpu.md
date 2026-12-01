@@ -131,9 +131,10 @@ display cable to the RX 9060 XT.
 
 ## Monitor Intel and AMD GPUs
 
-Desktop includes `nvtopPackages.full`; run `nvtop` for the interactive GPU view
-or `nvtop --snapshot` for JSON metrics. The full variant supports both Intel
-and AMD, including the later OCuLink arrangement. On B70, the ordinary user
+Desktop includes `nvtop` (upstream replaced `nvtopPackages.full` with it); run
+`nvtop` for the interactive GPU view or `nvtop --snapshot` for JSON metrics. It
+supports all GPU families, including Intel and AMD and the later OCuLink
+arrangement. On B70, the ordinary user
 can read utilization, VRAM usage, temperature, power and per-process GPU usage.
 
 The pinned btop 1.4.7 has GPU support enabled, but its Intel collector hard-codes

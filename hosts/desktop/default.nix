@@ -66,7 +66,7 @@ in {
     vulkan-tools
     libva-utils
     clinfo
-    nvtopPackages.full # Intel xe today, Intel + AMD after the OCuLink migration.
+    nvtop # Intel xe today, Intel + AMD after the OCuLink migration.
   ];
 
   programs.sleepy-launcher.enable = true;
