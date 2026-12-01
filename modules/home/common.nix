@@ -166,7 +166,10 @@ in {
   '';
   xdg.configFile."mimeapps.list".force = true;
 
-  programs.noctalia.enable = true;
+  programs.noctalia = {
+    enable = true;
+    settings.hooks.started = "noctalia msg caffeine-enable";
+  };
   programs.home-manager.enable = true;
   programs.password-store = {
     enable = true;
