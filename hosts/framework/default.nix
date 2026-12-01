@@ -6,6 +6,7 @@
 }: {
   imports = [
     ./hardware-configuration.nix
+    ./encrypted-storage.nix
     inputs.nixos-hardware.nixosModules.framework-intel-core-ultra-series3
     ../../modules/syncthing/pairing.nix
   ];
