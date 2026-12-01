@@ -36,7 +36,7 @@ in {
     udpPorts = lib.mkOption {
       type = lib.types.listOf lib.types.int;
       default = [22000 21027];
-      description = "UDP ports allowed through the firewall on all interfaces (the tailscale port is added automatically).";
+      description = "UDP ports allowed through the firewall on all interfaces (the Tailscale port is added when enabled).";
     };
     tailnetTCPPorts = lib.mkOption {
       type = lib.types.listOf lib.types.int;
@@ -55,7 +55,7 @@ in {
       "net.ipv4.tcp_congestion_control" = "bbr";
     } // cfg.sysctl;
     networking.firewall.allowedTCPPorts = cfg.tcpPorts;
-    networking.firewall.allowedUDPPorts = cfg.udpPorts ++ [config.services.tailscale.port];
+    networking.firewall.allowedUDPPorts = cfg.udpPorts ++ lib.optional config.services.tailscale.enable config.services.tailscale.port;
     networking.firewall.interfaces.tailscale0.allowedTCPPorts = cfg.tailnetTCPPorts;
   };
 }
