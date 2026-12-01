@@ -85,6 +85,8 @@
     pulse.enable = true;
   };
 
+  security.sudo.extraConfig = "Defaults pwfeedback";
+
   users.users."hyjing" = {
     isNormalUser = true;
     description = "HuaiYuan Jing";
