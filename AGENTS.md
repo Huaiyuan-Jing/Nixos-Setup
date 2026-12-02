@@ -154,7 +154,7 @@ OpenCode runs with native per-host auth/model selection and one default agent (A
 When changing OpenCode packages, configuration, skills, auth or token economy, read `modules/opencode/README.md` for the source-of-truth paths, deployment steps and runtime caveats. Tokens stay in OpenCode's native auth state, never in the repo or pass.
 
 ### Nix store cleanup (both hosts)
-`modules/system/common.nix` enables automatic Nix GC weekly (`nix.gc`, `dates = "weekly"`, `Persistent=true`) with `--delete-older-than 14d`, so generations older than two weeks are dropped and unreferenced store paths are reclaimed. `boot.lanzaboote.configurationLimit = 10` (in `flake.nix`) only caps boot-menu entries, not disk usage.
+Both hosts use standard Lanzaboote and weekly Nix GC. Change boot retention in `flake.nix` and Nix GC in `modules/system/common.nix`. These are separate: Lanzaboote installs before pruning its ESP files, while Nix GC expires profiles and reclaims unreferenced store paths. For Desktop ESP failures or legacy installer entries, read `docs/runbooks/desktop-reinstall.md` before touching `/boot`.
 
 ### Kernel Policy
 All hosts default to the unmodified `inputs.chaotic.legacyPackages.x86_64-linux.linuxPackages_cachyos-lto` via `lib.mkDefault` in `modules/kernel/kernel.nix`. Only desktop (Ryzen 7 7800X3D) selects `linuxPackages_cachyos-lto-znver4` in `hosts/desktop/default.nix`; Framework (Core Ultra 5 325) and other hosts use the generic build. Both variants are precompiled: keeping Chaotic's own package set preserves binary-cache identity. `flake.lock` selects the versions. For cache verification and deployment, read `modules/kernel/README.md`. ADR `docs/adr/0018-desktop-cached-znver4-kernel.md` records the host-specific selection.

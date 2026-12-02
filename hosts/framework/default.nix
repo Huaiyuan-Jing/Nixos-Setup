@@ -1,7 +1,6 @@
 # hosts/framework/default.nix
 {
   inputs,
-  lib,
   ...
 }: {
   imports = [
@@ -10,9 +9,6 @@
     inputs.nixos-hardware.nixosModules.framework-intel-core-ultra-series3
     ../../modules/syncthing/pairing.nix
   ];
-
-  # Keep the installer generation available while validating the migration.
-  nix.gc.automatic = lib.mkForce false;
 
   services.upower.enable = true;
   services.power-profiles-daemon.enable = true;

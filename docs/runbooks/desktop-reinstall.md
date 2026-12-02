@@ -1,6 +1,53 @@
 # Desktop SSD migration checkpoint — 2026-11-29
 
-**Current storage: Generation 8, two encrypted Btrfs members.** The T-FORCE
+## Standard boot management after migration
+
+Both hosts use the standard Lanzaboote installer with a four-generation
+limit and weekly Nix GC for profiles older than 14 days. The temporary
+Desktop migration installer has been retired from the configuration. The
+signed `pool-passphrase` (Desktop) and `disk-passphrase` (Framework) recovery
+entries remain. They are separate from the original installer.
+
+Deploy one host at a time, starting with Desktop. Begin from a recent normal
+boot with its system profile link intact: upstream Lanzaboote matches the
+booted path to a generation profile, not the parent of a booted specialisation.
+
+1. Run `findmnt --mountpoint /boot -no UUID,FSTYPE,OPTIONS`. Proceed only
+   when it reports the expected `vfat` partition mounted `rw`: Desktop
+   `25A7-A2B2`, Framework `51D3-2448`. Without a mounted ESP, `df -h /boot`
+   may show the root filesystem instead.
+2. Check `df -h /boot` against the candidate's space needs. Lanzaboote
+   installs new files **before** pruning. If the mount or space check fails,
+   stop before switching.
+3. Switch the host with `sudo nixos-rebuild switch --flake '.#desktop'` or
+   `'.#framework'` as appropriate. Run `sudo bootctl --no-pager list` and
+   confirm the new default generation and its signed passphrase entry
+   alongside the previous signed pair. Desktop's immediate fallback is
+   generation 18 and `18-pool-passphrase`, not the old installer.
+4. Reboot into the new default entry. Check `uname -r` and
+   `sudo bootctl --no-pager status` for the expected kernel, current entry
+   and Secure Boot enabled. Finish these checks before moving to the other host.
+
+If switching fails with `ENOSPC`, keep the host running. Compare
+`readlink -f /run/current-system /run/booted-system /nix/var/nix/profiles/system`
+before retrying; a failed switch can already have moved the profile. Preserve
+the error output and ESP backup rather than removing boot files by hand.
+
+The 2026-12-02 Desktop rehearsal verified all staged signatures, kept the
+booted generation 18 and its recovery entry, and needed only about 1.4 MiB
+with 445 MiB free before pruning. The verified pre-cutover ESP backup is in
+`/var/backups/desktop-boot/standard-preflight.ymnGHbi1/original`; older
+migration backups remain separate under `/var/backups/desktop-boot/`.
+Standard Lanzaboote prunes the generation 1 installer and its payloads.
+A legacy Type #1 menu entry or trial stub may remain visible without its
+payload; do not use either to recover the expanded Btrfs pool.
+
+## Historical migration checkpoints
+
+The commands below record what was done during the migration; they are not
+current procedures. Superseded one-off scripts were removed.
+
+**Storage migration checkpoint: Generation 8, two encrypted Btrfs members.** The T-FORCE
 root and 476.92 GiB Samsung mapper now share FSID
 `757a658d-afd6-4c5e-97ba-55c23d13551d`: 4.12 TiB total, single data,
 DUP metadata/system, zero device errors at addition, no balance. Disk swap
@@ -25,8 +72,8 @@ kernel `7.3.6-cachyos`, systemd-boot entry `nixos-generation-2-…`,
 Lanzaboote stub 1.2.0. After enabling Secure Boot in firmware, another
 physical boot reached this same generation on `7.3.6-cachyos`: efivars
 reported `SecureBoot=1`, `SetupMode=0` and bootctl reported `enabled (user)`.
-Niri was active and IllinoisNet connected. Secure Boot acceptance passed. Generation
-1 is the fallback. The owner logged into Niri; Niri IPC confirmed the H24T27
+Niri was active and IllinoisNet connected. Secure Boot acceptance passed.
+Generation 1 was the single-disk fallback, now superseded. The owner logged into Niri; Niri IPC confirmed the H24T27
 on DP-3. Restored the documented host-local layout, then confirmed the live
 mode changed from 59.951 Hz to 2560×1440 at 100.001 Hz, scale 1.25, VRR on.
 Niri, swayidle, Home Manager, NetworkManager, Docker and EasyEffects active;
@@ -56,27 +103,19 @@ GUI password is temporarily in `~/.config/syncthing/gui-password` (0600)
 until pass is restored. External peers must accept the new ID; none were
 connected at first verification. Do not recreate folder IDs or delete data.
 
-**Superseding deployment direction:** the owner requested one setup followed
+**Migration deployment direction:** the owner requested one setup followed
 by a normal reboot, with no more TTY copy/paste or iterative login trials.
-`hosts/desktop/migration.nix` now records the Desktop-only stateVersion and
-identity/GC holds in the actual host, rather than relying on an impure scratch
-override. It selects GNOME as the first persistent boot's default session;
-Niri is installed as an option. `boot-preserve.nix` stages every Lanzaboote
-installation off-ESP, verifies signatures, and publishes without deleting
-any existing kernel, initrd, menu entry or trial file. Only signed boot
-managers and loader settings may replace previous content. Backups live on
-encrypted root in `/var/backups/desktop-boot/`. This temporary hook avoids
-breaking generation 1 on subsequent rebuilds during migration.
+The now-retired migration module initially set the Desktop compatibility
+baseline, held GC, and selected GNOME for the first persistent boot.
+The initial preserving hook staged and verified signed boot files without
+pruning the live ESP to keep the generation 1 installer intact. That allowed
+old files to build up until `/boot` filled; the hook was repaired for the
+cutover to generation 18, then retired in favor of standard Lanzaboote.
 
-`.scratch/desktop-reinstall/prepare-restart` performs the authorized cutover
-via one GNOME polkit prompt: scoped cache access, build the declared Desktop,
-create a system profile generation and run the preserving boot hook with
-`boot` (not `switch`). It leaves the current GNOME session running, never
-enrolls keys or changes firmware mode, and does not reboot. Root compares
-firmware variables before/after and retains the old profile on failure.
-The cached kernel is the unchanged locked Desktop Zen 4 package (7.3.6),
-not a dependency update. Two-host evaluation and installer script syntax
-passed; actual deployment result belongs below after the job finishes.
+The retired `prepare-restart` script performed the initial cutover through a
+GNOME polkit prompt. It built the declared Desktop with the locked Zen 4
+kernel, installed a new profile with `boot` rather than `switch`, and left
+the running GNOME session and firmware state unchanged.
 
 **Deployment completed:** the GUI-authorized operation built the exact
 declared Desktop and ran its preserving boot installer. Both signed
@@ -87,18 +126,10 @@ checks confirmed default `180pggsa…`, original generation 1 `ygpzyr71…`,
 and unchanged current runtime `ygpzyr71…`; SecureBoot remains 0.
 Backups: `/var/backups/desktop-boot/cutover.Ye3oEwPA` and
 `/var/backups/desktop-boot/deploy.2Zv9Sa2g/original`.
-No reboot was initiated by the agent. Owner can restart normally; if the
-new system fails, select generation 1 from the boot menu (hold Space at
-startup to show systemd-boot). Booting a recovery generation is not the same
-as moving the persistent profile back; do not enable Secure Boot until the
-new signed system has booted and the remaining runtime checks pass.
-
-Generation 1 is the recovery system: GNOME, kernel 6.18.65, systemd-boot,
-Secure Boot disabled, installer stateVersion 26.11. The repo's full host still
-selects Lanzaboote and system.stateVersion 26.05 (Home Manager 24.11).
-Do not switch directly to it. The original `/etc/nixos` and both Wi-Fi
-profiles remain in place. Keep generation 1 rooted throughout migration;
-do not run GC or allow the shared weekly GC to age it out.
+No automatic reboot was initiated. Generation 1 was kept as the rollback
+entry for that single-disk cutover (GNOME, kernel 6.18.65, systemd-boot and no
+Secure Boot enforcement). Its migration-time GC hold and recovery role are
+superseded; use the signed entries in the current procedure above.
 
 | Area | Evidence and disposition |
 |---|---|
@@ -253,16 +284,10 @@ evidence for fixing session discovery first, not changing GPU selection.
 Bounded nested Niri test under current GNOME: exit 0, IPC returned a
 1280x800/60 Hz winit output, then compositor quit cleanly. This proves a
 working nested renderer/IPC, **not KMS session startup or the full desktop**.
-Logs are local in `.scratch/desktop-reinstall/niri-failure/`.
+The one-off logs from `.scratch/desktop-reinstall/niri-failure/` were removed.
 
 Updated userspace candidate `zx4053gp…` built with the existing swayidle
 session fix, the exact installer kernel and a catalog containing Niri.
-Prepared `.scratch/desktop-reinstall/retry-niri-from-tty`: refuses graphical
-PTYs; from tty3–6 temporarily activates this candidate and explicitly
-restarts GDM. This ends graphical sessions, so save work first. A 10-minute
-system timer restores installer GNOME and restarts GDM if not cancelled.
-From working Niri cancel with
-`sudo systemctl stop desktop-niri-retry-rollback.timer`.
-For immediate recovery, return to the original TTY and run
-`sudo /run/desktop-niri-retry/rollback`. No ESP writes or boot profile
-changes. The actual retry and KMS acceptance are pending owner action.
+The retired `retry-niri-from-tty` helper prepared a temporary GDM restart
+with rollback to installer GNOME. It did not write the ESP or change the
+boot profile. The later physical Niri acceptance is recorded above.

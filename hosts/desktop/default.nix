@@ -29,11 +29,19 @@ in {
     # Include the results of the hardware scan.
     ./hardware-configuration.nix
     ./encrypted-pool.nix
-    ./migration.nix
-    ./boot-preserve.nix
     inputs.aagl.nixosModules.default
     ../../modules/syncthing/pairing.nix
   ];
+
+  # Keep this installation's compatibility baseline and signing policy.
+  system.stateVersion = lib.mkForce "26.11";
+  boot.lanzaboote = {
+    allowUnsigned = false;
+    autoGenerateKeys.enable = false;
+    autoEnrollKeys.enable = false;
+  };
+  # GNOME remains available in GDM as a fallback.
+  services.displayManager.defaultSession = "niri";
 
   # JoinNow enrolls this Desktop at runtime. The sandboxed supplicant needs
   # group read access to the CA and encrypted PKCS#12 files (root-owned, 0640).

@@ -113,7 +113,8 @@
               boot.lanzaboote = {
                 enable = true;
                 pkiBundle = "/var/lib/sbctl";
-                configurationLimit = 10;
+                # Bound ESP usage; upstream protects the booted system if it matches a profile.
+                configurationLimit = 4;
               };
             })
           ];
