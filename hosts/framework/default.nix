@@ -1,6 +1,7 @@
 # hosts/framework/default.nix
 {
   inputs,
+  pkgs,
   ...
 }: {
   imports = [
@@ -13,6 +14,16 @@
   services.upower.enable = true;
   services.power-profiles-daemon.enable = true;
   powerManagement.powertop.enable = true;
+
+  networking.networkmanager.wifi.powersave = false;
+  # PowerTOP also enables Wi-Fi power save at boot; undo only that tuning.
+  powerManagement.powertop.postStart = ''
+    ${pkgs.iw}/bin/iw dev |
+      ${pkgs.gawk}/bin/gawk '$1 == "Interface" { iface = $2 } $1 == "type" && $2 == "managed" { print iface }' |
+      while IFS= read -r iface; do
+        ${pkgs.iw}/bin/iw dev "$iface" set power_save off
+      done
+  '';
 
   services.fprintd.enable = true;
 

@@ -47,6 +47,9 @@ in {
   # group read access to the CA and encrypted PKCS#12 files (root-owned, 0640).
   systemd.tmpfiles.rules = ["d /etc/uiuc-wifi 0750 root wpa_supplicant -"];
 
+  # RTL8852CE firmware times out when leaving Wi-Fi power save, dropping packets.
+  networking.networkmanager.wifi.powersave = false;
+
   # Ryzen 7 7800X3D: use Chaotic's published Zen 4 build without local overrides.
   boot.kernelPackages = inputs.chaotic.legacyPackages.${pkgs.stdenv.hostPlatform.system}.linuxPackages_cachyos-lto-znver4;
 
