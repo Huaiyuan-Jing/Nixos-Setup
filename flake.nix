@@ -39,6 +39,7 @@
       url = "github:Huaiyuan-Jing/bypy-nix";
       inputs.nixpkgs.follows = "nixpkgs";
     };
+    localllm.url = "tarball+https://codeload.github.com/Huaiyuan-Jing/LocalLLM/tar.gz/54b5bad5ece8226972352f7c7dd966428629f934631ca41ba463b1f71bc4871a";
     # Superpowers v7.0.2: OpenCode V2 loads the pinned repo directory as a
     # plugin; it registers skills and injects its workflow bootstrap.
     # Bump the rev here, then re-lock to update both hosts together.

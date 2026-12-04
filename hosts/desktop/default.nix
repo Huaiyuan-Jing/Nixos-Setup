@@ -30,6 +30,7 @@ in {
     ./hardware-configuration.nix
     ./encrypted-pool.nix
     inputs.aagl.nixosModules.default
+    inputs.localllm.nixosModules.desktop
     ../../modules/syncthing/pairing.nix
   ];
 
