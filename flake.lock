@@ -367,14 +367,14 @@
         "nixpkgs": "nixpkgs_2"
       },
       "locked": {
-        "lastModified": 1796421500,
-        "narHash": "sha256-w47vY5O0gEgz1/nJkJ8sUCg6PtPhJAKlYpRGuJuYjEI=",
+        "lastModified": 1796430922,
+        "narHash": "sha256-p+Opsg86Bf7ASYwOcb9o+3QVV7FqOZBkXV9yZYDzEn4=",
         "type": "tarball",
-        "url": "https://codeload.github.com/Huaiyuan-Jing/LocalLLM/tar.gz/54b5bad5ece8226972352f7c7dd966428629f934631ca41ba463b1f71bc4871a"
+        "url": "https://codeload.github.com/Huaiyuan-Jing/LocalLLM/tar.gz/cf05a806a41b7b7d173ef60fc7820efec287985f3e3be52f0634c45f79cfc968"
       },
       "original": {
         "type": "tarball",
-        "url": "https://codeload.github.com/Huaiyuan-Jing/LocalLLM/tar.gz/54b5bad5ece8226972352f7c7dd966428629f934631ca41ba463b1f71bc4871a"
+        "url": "https://codeload.github.com/Huaiyuan-Jing/LocalLLM/tar.gz/cf05a806a41b7b7d173ef60fc7820efec287985f3e3be52f0634c45f79cfc968"
       }
     },
     "matt-skills": {
