@@ -344,37 +344,19 @@
         "type": "github"
       }
     },
-    "llama-src": {
-      "flake": false,
-      "locked": {
-        "lastModified": 1796368641,
-        "narHash": "sha256-TbaztJwADE4M3BsdAQ/tz44UuzHWDRU6uWZWInzjgLw=",
-        "owner": "ggml-org",
-        "repo": "llama.cpp",
-        "rev": "1579b02545274244eb159d204218d8dfab37baf0",
-        "type": "github"
-      },
-      "original": {
-        "owner": "ggml-org",
-        "repo": "llama.cpp",
-        "rev": "1579b02545274244eb159d204218d8dfab37baf0",
-        "type": "github"
-      }
-    },
     "localllm": {
       "inputs": {
-        "llama-src": "llama-src",
         "nixpkgs": "nixpkgs_2"
       },
       "locked": {
-        "lastModified": 1796686379,
-        "narHash": "sha256-4vw7yXRmCR6j6F6cCLFp3RXtLkhgzuVkWb0U5FWbDco=",
+        "lastModified": 1796686880,
+        "narHash": "sha256-87inYkhKl9BznxFkRKU4SAMvPuEdiM48xEHBvFSEt8w=",
         "type": "tarball",
-        "url": "https://codeload.github.com/Huaiyuan-Jing/LocalLLM/tar.gz/0ee7193316bf8bea333b6b30804d2eeacab5eb7f7eab9928403f524f15597679"
+        "url": "https://codeload.github.com/Huaiyuan-Jing/LocalLLM/tar.gz/3f5625bd38a7e91b9750146f92fa8a8aaba59d13834910ec20c09250d6298358"
       },
       "original": {
         "type": "tarball",
-        "url": "https://codeload.github.com/Huaiyuan-Jing/LocalLLM/tar.gz/0ee7193316bf8bea333b6b30804d2eeacab5eb7f7eab9928403f524f15597679"
+        "url": "https://codeload.github.com/Huaiyuan-Jing/LocalLLM/tar.gz/3f5625bd38a7e91b9750146f92fa8a8aaba59d13834910ec20c09250d6298358"
       }
     },
     "matt-skills": {

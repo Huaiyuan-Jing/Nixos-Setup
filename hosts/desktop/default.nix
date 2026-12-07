@@ -2,7 +2,6 @@
 # your system.  Help is available in the configuration.nix(5) man page
 # and in the NixOS manual (accessible by running ‘nixos-help’).
 {
-  config,
   lib,
   pkgs,
   inputs,
@@ -31,19 +30,11 @@ in {
     ./hardware-configuration.nix
     ./encrypted-pool.nix
     inputs.aagl.nixosModules.default
-    inputs.localllm.nixosModules.default
     inputs.localllm.nixosModules.native
     ../../modules/syncthing/pairing.nix
   ];
 
-  services.localllmNative = {
-    enable = true;
-    speculative = "dflash";
-  };
-  services.localllm = {
-    enable = !config.services.localllmNative.enable;
-    inhibitSleep = true;
-  };
+  services.localllmNative.enable = true;
 
   # Keep this installation's compatibility baseline and signing policy.
   system.stateVersion = lib.mkForce "26.11";
