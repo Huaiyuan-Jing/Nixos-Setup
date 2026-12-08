@@ -1,6 +1,5 @@
 {pkgs, ...}: let
-  media = "sftp://truenas//mnt/Data/jellyfin_media_lib";
-  # Piper supplies the downloaded local path as $1, not the remote VFS URL.
+  # Piper supplies the local path as $1.
   # https://github.com/yazi-rs/plugins/tree/main/piper.yazi
   pipe = selector: command:
     selector // {run = "piper -- timeout 20s ${command}";};
@@ -83,26 +82,7 @@ in {
       ];
     };
 
-    # https://yazi-rs.github.io/docs/configuration/vfs/
-    # Auth uses the per-host SSH_AUTH_SOCK; never put secrets in the Nix store.
-    # Native SFTP in 26.9.1 accepts all server keys (user-approved limitation).
-    vfs.sftp.truenas = {
-      host = "truenas-scale.tailf23c91.ts.net";
-      user = "truenas_admin";
-      port = 22;
-    };
-
     keymap.mgr.prepend_keymap = [
-      {
-        on = ["g" "s"];
-        run = "cd ${media}";
-        desc = "TrueNAS media library";
-      }
-      {
-        on = ["t" "s"];
-        run = "tab_create ${media}";
-        desc = "TrueNAS media library in a new tab";
-      }
       # Native `f` remains the plain filter; `F` adds continuous filtering,
       # automatic entry into a unique directory and open-on-submit.
       {

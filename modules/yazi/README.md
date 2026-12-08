@@ -9,19 +9,15 @@ than editing `~/.config/yazi`.
 ## Start and navigate
 
 ```zsh
-y                                                   # local browser
-y sftp://truenas//mnt/Data/jellyfin_media_lib          # TrueNAS media library
+y  # local browser
 ```
 
-- `g s`: go to the TrueNAS media library in the current tab.
-- `t s`: open the same directory in a new tab.
-- `g Space`: enter a local path or configured VFS URL interactively.
+- `g Space`: enter a path interactively.
 - `q`: quit and let `y()` follow a valid local directory; `Q`: quit without following.
 - `w`: background task manager; `~` / `F1`: keybinding help.
 
 `modules/zsh/zshrc.zsh` contains the exact current upstream `y()` wrapper.
-Home Manager's older wrapper is disabled to avoid defining it twice. A remote
-VFS URL is not a local directory, so quitting there leaves the shell CWD alone.
+Home Manager's older wrapper is disabled to avoid defining it twice.
 
 ## Smart plugins and system clipboard
 
@@ -44,10 +40,10 @@ plugin with that name prints a deprecation popup. The pinned package is still
 `pkgs.yaziPlugins.clipboard` (XYenon's plugin).
 
 The system-clipboard plugin uses `wl-copy`/`wl-paste` from `wl-clipboard`,
-already in `extraPackages`. It handles regular local files only: TrueNAS SFTP
-entries are skipped, and a TTY/SSH session without a display server makes
-copy/paste a silent no-op. `x` writes the same `text/uri-list` as copy, so GUI
-applications receive copied files rather than a true cut.
+already in `extraPackages`. It handles regular local files only, and a
+TTY/SSH session without a display server makes copy/paste a silent no-op.
+`x` writes the same `text/uri-list` as copy, so GUI applications receive copied
+files rather than a true cut.
 
 ## Starship header
 
@@ -61,46 +57,6 @@ The prompt reads the normal `~/.config/starship.toml` (or Starship's defaults).
 Configure it through `programs.starship` rather than editing `~/.config/yazi`.
 A Starship theme with a background colour needs the plugin's documented
 `Tab.build` override, which conflicts with `full-border` (not enabled here).
-
-## TrueNAS authentication and security
-
-The VFS domain `truenas` connects as `truenas_admin` to
-`truenas-scale.tailf23c91.ts.net:22`. Its absolute media path has **two slashes**
-after the domain: `sftp://truenas//mnt/Data/jellyfin_media_lib`. This is Yazi's VFS
-alias syntax, not the original conventional `sftp://user@hostname/path` URL.
-
-Authentication uses each host's runtime `$SSH_AUTH_SOCK`. On each host:
-
-```zsh
-ssh-add -l
-# If an agent is running but the appropriate key is missing:
-ssh-add ~/.ssh/id_ed25519       # substitute your actual key path
-```
-
-If no agent is available in that terminal, start one for the shell session with
-`eval "$(ssh-agent -s)"` before `ssh-add`. The matching public key must already be
-authorized for `truenas_admin` on TrueNAS. This module does not generate keys,
-change SSH identities, enable a second agent or store authentication credentials.
-Never add `password`, `key_passphrase` or private-key contents to Nix configuration:
-generated configuration is readable in the Nix store.
-
-**Accepted limitation:** Yazi 26.9.1's native SFTP handler unconditionally accepts
-the server public key; it does not consult OpenSSH `known_hosts`. The user chose
-native SFTP after this limitation and the SSHFS/OpenSSH alternative were explained.
-Tailscale supplies an authenticated network layer but does not implement SSH
-host-key pinning for Yazi. Do not present `ssh`/`sftp` host-key verification as a
-fix for the native client. Recheck upstream when updating Yazi.
-
-Native SFTP also does not automatically inherit all of `~/.ssh/config` (including
-complex jump-host setups). This connection uses an explicit host/user/port and no
-agent forwarding. The module opens no firewall ports or background mounts.
-
-Remote previews/opening may require downloading files into local cache first;
-large media can consume substantial bandwidth and disk. Uncached files may show
-Yazi's VFS/download placeholder: use its download action rather than expecting
-every remote video to preview immediately. Cache contents are runtime state, not
-Syncthing-managed configuration. Clear preview cache with `yazi --clear-cache`
-when necessary; review separately any downloaded remote files.
 
 ## Preview coverage
 
@@ -127,9 +83,9 @@ The package keeps its built-in helper tools and uses `7zz-rar` for RAR support.
 | PPTX, ODS/ODP, MOBI/AZW/AZW3 | ExifTool metadata, **not full document content** |
 | Other/binary files | File identification and first 4 KiB as a hex dump |
 
-Piper passes local file paths to command-backed readers, including downloaded
-remote files. Arguments are quoted; Pandoc uses `--sandbox` and no filters or PDF
-engine. Extended readers have a 20-second timeout. DRM/encrypted documents,
+Piper passes local file paths to command-backed readers. Arguments are quoted;
+Pandoc uses `--sandbox` and no filters or PDF engine. Extended readers have a
+20-second timeout. DRM/encrypted documents,
 unsupported codecs, malformed files and very large files can still fail to
 preview. Office text extraction intentionally avoids starting LibreOffice and
 its GUI profile merely to hover over a file. Plugins are pinned by nixpkgs, not
@@ -147,16 +103,12 @@ exec zsh
 Both hosts share this configuration; verify a change by hand after switching:
 open each preview class (text, Markdown, Office/data, image, SVG, archive,
 video, PDF), press `F`/`p` to exercise the smart plugins, and check the Starship
-header renders. The TrueNAS shortcuts (`g s` / `t s`) use the SSH agent and key
-of the host you are on, so working on desktop does not prove framework's is set
-up; that live access is a separate read-only manual probe.
+header renders.
 
 Sources: [quick start](https://yazi-rs.github.io/docs/quick-start/#shell-wrapper),
 [installation](https://yazi-rs.github.io/docs/installation/#nix),
-[VFS](https://yazi-rs.github.io/docs/configuration/vfs/),
 [Piper](https://github.com/yazi-rs/plugins/tree/main/piper.yazi),
 [smart-filter](https://github.com/yazi-rs/plugins/tree/main/smart-filter.yazi),
 [smart-paste](https://github.com/yazi-rs/plugins/tree/main/smart-paste.yazi),
-[clipboard plugin](https://github.com/XYenon/clipboard.yazi),
-[Pandoc sandbox](https://pandoc.org/MANUAL.html#option--sandbox), and
-[26.9.1 SFTP handler](https://github.com/sxyazi/yazi/blob/v26.9.1/yazi-vfs/src/engine/sftp/conn.rs).
+[clipboard plugin](https://github.com/XYenon/clipboard.yazi), and
+[Pandoc sandbox](https://pandoc.org/MANUAL.html#option--sandbox).
