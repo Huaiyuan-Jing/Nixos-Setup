@@ -136,6 +136,7 @@ in {
     prismlauncher
     lutris
     libreoffice
+    claude-code
     # opencode is the only OpenCode CLI, installed from nixpkgs; the
     # `opencode`/`oc` zsh wrappers live in modules/zsh/zshrc.zsh.
     # See modules/opencode/opencode.nix.
