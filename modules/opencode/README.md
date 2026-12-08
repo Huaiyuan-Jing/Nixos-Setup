@@ -182,6 +182,33 @@ refresh failed; the previous value is hidden after its reported reset.
 Removing or renaming the workspace file stops polling; remove the local
 plugin entry from `opencode.nix` and switch to hide the panel completely.
 
+## Claude usage
+
+The local `claude-usage` sidebar panel shows the Claude plan usage that Claude
+Code's `/usage` reports: a `5h` row when the API reports one, then one row per
+weekly limit (`weekly`, plus model-scoped rows such as `weekly · Fable`).
+Limit kinds it does not recognise are left out rather than mislabelled. `usage-limits` 1.3.9 has no Claude adapter, so this panel
+lives in [`claude-usage/`](claude-usage/) and is built and enabled on both
+hosts by `opencode.nix`; no `cli.json` entry or key file is needed.
+
+It reads Claude Code's own login, `${CLAUDE_CONFIG_DIR:-~/.claude}/.credentials.json`,
+**read-only** and calls `GET https://api.anthropic.com/api/oauth/usage` every
+60 seconds. It never refreshes the OAuth token: a refresh rotates the refresh
+token and could sign Claude Code out. Claude Code (including OpenCode's Claude
+Agent provider, which runs it) refreshes the roughly 8-hour access token
+whenever it runs. If it has not run for longer, the panel keeps the last
+reading marked `cached` until that window resets, then shows `Login expired`;
+running `claude` once restores it. A host where Claude Code was never logged in
+shows `Login expired`.
+
+The endpoint is undocumented. Any unexpected response shows
+`Usage unavailable` rather than wrong numbers; update `claude-usage/usage.mjs`
+if Anthropic changes it. Run the tests with:
+
+```sh
+node --test modules/opencode/claude-usage/usage.test.mjs
+```
+
 ## Auth & models
 
 Model/provider are opencode-native **runtime state per host**: run `opencode auth login` on each machine (ChatGPT/Codex subscription first). Tokens live in opencode's own auth state on the host — never in the repo and never in pass.

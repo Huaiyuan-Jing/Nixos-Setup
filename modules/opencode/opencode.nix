@@ -6,8 +6,8 @@
 # ADR 0008). opencode is now a SINGLE default agent: the
 # generated config adds only recoverable output previews, shared workflow
 # instructions, Superpowers, the two pinned sidebar plugins (user-message
-# timeline + project sessions) and the usage-limits TUI plugin configuration
-# plus the OpenDesign GO Plus provider (no custom agents or pinned model). Native
+# timeline + project sessions), the local OpenDesign and Claude usage panels,
+# the usage-limits TUI plugin configuration plus the OpenDesign GO Plus provider (no custom agents or pinned model). Native
 # auth decides the model at runtime (`opencode auth login`; ChatGPT/Codex
 # subscription first). No secret-shaped literal or provider key ever belongs in
 # this file.
@@ -82,6 +82,14 @@
     substitute ${./opendesign-usage/tui.tsx} "$out/tui.tsx" \
       --replace-fail '@vela@' '${vela}/bin/vela'
   '';
+  # Claude plan usage panel: reads Claude Code's own OAuth login read-only
+  # (~/.claude/.credentials.json) and never refreshes it (see README.md).
+  claudeUsage = pkgs.runCommand "claude-usage-plugin" {} ''
+    mkdir -p "$out"
+    cp ${./claude-usage/index.ts} "$out/index.ts"
+    cp ${./claude-usage/usage.mjs} "$out/usage.mjs"
+    cp ${./claude-usage/tui.tsx} "$out/tui.tsx"
+  '';
 in {
   # The only OpenCode CLI: nixpkgs' from-source build (v2). The third-party
   # llm-agents `opencode2` was dropped because its persistent PTY daemon
@@ -110,6 +118,7 @@ in {
         "${userTimeline}"
         "${sessionsSidebar}"
         "${openDesignUsage}"
+        "${claudeUsage}"
       ];
       # Full output stays on disk; this limits only the initial context preview.
       tool_output = {
