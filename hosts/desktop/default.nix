@@ -7,7 +7,6 @@
   inputs,
   ...
 }: let
-  mesh = import ../../modules/mesh/mesh.nix;
   # The pinned nixpkgs fixes IGC's dlopen path only for OpenCL. Level Zero
   # otherwise aborts in zeInit on B70 when it cannot load libigc.so.2.
   # Patch the cached driver without recompiling it; drop when upstream fixes it.
@@ -109,5 +108,5 @@ in {
   # scope for now.
   virtualisation.libvirtd.enable = true;
   # XeStrata runs as a transient user service; allow its API only over Tailscale.
-  securityExposure.tailnetTCPPorts = [mesh.ports.ssh 4096 8095];
+  securityExposure.tailnetTCPPorts = [8095];
 }

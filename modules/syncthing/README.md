@@ -10,11 +10,11 @@
 | Code | `ajz7t-ucwpu` | yes | yes | yes | **no** |
 | CalibreLib | `wkcpg-nj4tv` | yes | yes | yes | yes |
 
-Code stays off the phone because it is still roughly 272k files / 8.3 GiB after ignores; Documents and CalibreLib keep every mesh device.
+Code stays off the phone because it is still roughly 272k files / 8.3 GiB after ignores. Documents and CalibreLib are shared with every peer. Code is shared only with the other Hosts and the external peer with the stable Mesh key `truenas`; adding an external peer does not grant Code access. Host and external device keys must be distinct.
 
 ## Ignore rules
 
-Source of truth: `ignores.nix`, one list of Syncthing pattern lines per folder. `pairing.nix` applies each list twice:
+Source of truth for patterns: `ignores.nix`, one list of Syncthing pattern lines per folder. `pairing.nix` derives both outputs from the same folder declaration:
 
 1. `services.syncthing.settings.folders.<name>.ignorePatterns` — the NixOS module posts the list to `/rest/db/ignores`.
 2. `system.activationScripts."syncthing-ignores"` — writes `/home/hyjing/<folder>/.stignore` before the service starts.
@@ -62,6 +62,8 @@ TrueNAS is not Nix-managed. For the Code folder:
 If the folder already existed under id `ajz7t-ucwpu`, update its patterns before reconnecting it; otherwise a stale local pattern set can re-advertise build output.
 
 ## Verification
+
+From the repository root, `bash tests/syncthing/pairing.sh` exercises folder scope, activation seeds and identity collisions without a live sync.
 
 On a Nix host (API key lives in `~/.config/syncthing/config.xml`):
 

@@ -70,6 +70,8 @@
   services.xserver.enable = true;
   services.displayManager.gdm.enable = true;
   services.desktopManager.gnome.enable = true;
+  # Keep GNOME as a fallback session and Nautilus for the Niri file chooser.
+  environment.gnome.excludePackages = with pkgs; [epiphany gnome-console gnome-tour];
   services.xserver.xkb = {
     layout = "us";
     variant = "";

@@ -23,7 +23,6 @@
     })
   ];
   environment.systemPackages = with pkgs; [
-    xwayland
     git
     qt6Packages.fcitx5-configtool
     xwayland-satellite
@@ -44,15 +43,11 @@
   # snapper skips configs with TIMELINE_CREATE=no; cleanup and the retention
   # limits keep pruning the snapshots that already exist.
   services.snapper = {
-    snapshotInterval = "hourly";
-    cleanupInterval = "1d";
-
     configs = {
       home = {
         SUBVOLUME = "/home";
         TIMELINE_CREATE = false;
         TIMELINE_CLEANUP = true;
-        TIMELINE_LIMIT_HOURLY = "10";
         TIMELINE_LIMIT_DAILY = "7";
         TIMELINE_LIMIT_WEEKLY = "4";
         TIMELINE_LIMIT_MONTHLY = "12";

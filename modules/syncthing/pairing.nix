@@ -7,36 +7,41 @@
 }: let
   mesh = import ../mesh/mesh.nix;
   ignores = import ./ignores.nix;
-  folderPaths = {
-    Documents = "/home/hyjing/Documents";
-    CalibreLib = "/home/hyjing/CalibreLib";
-    Code = "/home/hyjing/Code";
-  };
+  dataDir = "/home/hyjing";
   hostName = config.networking.hostName;
-  ids = mesh.syncthingDeviceIds;
+  # Force Mesh name validation even if a colliding peer is the current Host.
+  ids = builtins.removeAttrs mesh.syncthingDeviceIds [hostName];
   hostPeers = builtins.filter (n: n != hostName) (builtins.attrNames mesh.hosts);
   deviceNames = hostPeers ++ builtins.attrNames mesh.externalDevices;
-  # Code is deliberately limited to the NAS; a new external device does not opt
-  # in automatically. Renaming the NAS must update this list and mesh.json.
-  codeExternalPeers = ["truenas"];
-  codeDevices = hostPeers ++ codeExternalPeers;
-  devices = builtins.listToAttrs (map (name: {
-      inherit name;
-      value = {
-        id = ids.${name};
-      };
-    })
-    deviceNames);
-  seedFile = folder:
-    pkgs.writeText "stignore-${folder}"
-    (builtins.concatStringsSep "\n" ignores.${folder} + "\n");
-  seedScript = lib.concatStringsSep "\n" (lib.mapAttrsToList (folder: _: ''
-    if [ ! -d ${folderPaths.${folder}} ]; then
-      ${pkgs.coreutils}/bin/install -d -m0755 -o hyjing -g users ${folderPaths.${folder}}
+  # truenas is a stable external identity key, not an automatically granted role.
+  codePeers =
+    assert builtins.hasAttr "truenas" mesh.externalDevices || throw "Code sharing requires the truenas external Mesh identity";
+    hostPeers ++ ["truenas"];
+  folders = lib.mapAttrs (name: folder: {
+    inherit (folder) id;
+    path = "${dataDir}/${name}";
+    devices = folder.devices or deviceNames;
+    ignorePerms = true;
+    ignorePatterns = ignores.${name};
+  }) {
+    Documents.id = "default";
+    Code = {
+      id = "ajz7t-ucwpu";
+      devices = codePeers;
+    };
+    CalibreLib.id = "wkcpg-nj4tv";
+  };
+  seedScript = lib.concatStringsSep "\n" (lib.mapAttrsToList (name: folder: let
+    path = lib.escapeShellArg folder.path;
+    seed = pkgs.writeText "stignore-${name}"
+      (builtins.concatStringsSep "\n" folder.ignorePatterns + "\n");
+  in ''
+    if [ ! -d ${path} ]; then
+      ${pkgs.coreutils}/bin/install -d -m0755 -o hyjing -g users ${path}
     fi
     ${pkgs.coreutils}/bin/install -m0644 -o hyjing -g users \
-      ${seedFile folder} ${folderPaths.${folder}}/.stignore
-  '') ignores);
+      ${seed} ${lib.escapeShellArg "${folder.path}/.stignore"}
+  '') folders);
 in {
   # Seed every .stignore before Syncthing starts: syncthing-init adds a folder
   # through the REST API before it posts ignorePatterns, and that first scan
@@ -47,37 +52,15 @@ in {
     enable = true;
     user = "hyjing";
     group = "users";
-    dataDir = "/home/hyjing";
-    openDefaultPorts = true;
+    inherit dataDir;
+    # The shared exposure module owns the Syncthing firewall rules.
     settings = {
+      inherit folders;
       gui = {
         user = "hyjing";
         address = "127.0.0.1:8384";
       };
-      devices = devices;
-      folders = {
-        "Documents" = {
-          id = "default";
-          path = folderPaths.Documents;
-          devices = deviceNames;
-          ignorePerms = true;
-          ignorePatterns = ignores.Documents;
-        };
-        "Code" = {
-          id = "ajz7t-ucwpu";
-          path = folderPaths.Code;
-          devices = codeDevices;
-          ignorePerms = true;
-          ignorePatterns = ignores.Code;
-        };
-        "CalibreLib" = {
-          id = "wkcpg-nj4tv";
-          path = folderPaths.CalibreLib;
-          devices = deviceNames;
-          ignorePerms = true;
-          ignorePatterns = ignores.CalibreLib;
-        };
-      };
+      devices = builtins.mapAttrs (_: id: {inherit id;}) ids;
     };
   };
 }

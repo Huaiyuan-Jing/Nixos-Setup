@@ -4,7 +4,7 @@
 
 | Stage | Desktop / games / display cables | Local LLM compute |
 | --- | --- | --- |
-| Verified on the 4 TB reinstall | Intel Arc Pro B70, DP-3 | Intel Arc Pro B70 (intended backend) |
+| Current Desktop configuration | Intel Arc Pro B70, DP-3 | Intel Arc Pro B70 (pinned native DFlash2) |
 | Optional future cable move | Already installed RX 9060 XT | Intel Arc Pro B70 |
 
 Before the first migration reboot, `vulkaninfo --summary` with per-process
@@ -29,6 +29,30 @@ Application packages still need the appropriate backend: Vulkan, or a compatible
 SYCL/Level Zero/OpenCL build. Installing the driver does not turn a CPU-only LLM
 package into a GPU-enabled one. This configuration prepares those runtimes;
 model weights and the inference application are selected separately.
+
+## Desktop LocalLLM
+
+`hosts/desktop/default.nix` enables the native module from the LocalLLM
+input pinned in `flake.nix`. It serves text with Qwen4 and DFlash2 on the
+Arc Pro B70 and listens only on `127.0.0.1:8080`. It is not exposed to the LAN
+or tailnet, is not enabled on Framework, and does not configure OpenCode.
+This replaces the old no-local-inference state on Desktop, not the removal
+of Ollama or llama-prism.
+
+The module expects the pinned model snapshots under `/var/lib/localllm/models`
+and a working B70 render node. It does not download models at startup. Use
+the README from the pinned LocalLLM input for snapshot staging and inference
+verification. While `localllm.service` is active, its sleep inhibitor can
+block suspend even with no requests.
+
+After deployment, verify on Desktop:
+
+```sh
+systemctl is-active localllm.service
+ss -ltn '( sport = :8080 )'              # Expect 127.0.0.1:8080 only.
+curl --fail http://127.0.0.1:8080/health
+systemd-inhibit --list                  # Look for LocalLLM's sleep inhibitor.
+```
 
 ## Deploy and verify Intel
 

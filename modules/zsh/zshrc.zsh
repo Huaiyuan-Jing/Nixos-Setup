@@ -106,12 +106,13 @@ _update_retry() {
 # build it"; with it on every attempt, an unreachable cache would instead start
 # compiling the whole system from source instead of failing fast and retrying.
 _rebuild_host() {
+  local flake="$1"
   local attempt=1 max_attempts=4 log rc
   local -a flags
 
   log="$(mktemp "${TMPDIR:-/tmp}/update-rebuild.XXXXXX")" || return 1
   while true; do
-    flags=(switch --flake ".#$(hostname)")
+    flags=(switch --flake "$flake")
     (( attempt >= max_attempts )) && flags+=(--fallback)
     _update_run "$log" sudo nixos-rebuild "${flags[@]}"
     rc=$?
@@ -136,7 +137,7 @@ update() (
   cd -- "$HOME/Nixos-Setup" || return 1
 
   local remote_bookmark="master@origin"
-  local remote_before remote_after remote_updated need_rebuild update_log changes commit_msg
+  local host host_flake target_system active_system state_dir pending update_log changes commit_msg
   local conflicts lock_diff lock_changed
   local github_token nix_config_extra update_status
 
@@ -148,15 +149,7 @@ update() (
   fi
 
   echo "Pulling latest changes via Jujutsu..."
-  remote_before="$(jj log -r "$remote_bookmark" --no-graph -T 'commit_id')" || return $?
   _update_retry jj git fetch || return 1
-  remote_after="$(jj log -r "$remote_bookmark" --no-graph -T 'commit_id')" || return $?
-
-  remote_updated=0
-  if [[ -n "$remote_after" && "$remote_before" != "$remote_after" ]]; then
-    remote_updated=1
-    echo "Remote $remote_bookmark has new commits."
-  fi
 
   # Rebase the working copy onto the remote main branch to avoid divergence.
   echo "Rebasing onto $remote_bookmark..."
@@ -171,7 +164,6 @@ update() (
     return 1
   fi
 
-  need_rebuild=0
   lock_changed=0
 
   echo "Updating nix flake..."
@@ -213,21 +205,29 @@ update() (
     # The lockfile is committed and pushed only after this host switched
     # successfully with it.
     lock_changed=1
-    need_rebuild=1
   fi
 
-  if [[ "$remote_updated" -eq 1 ]]; then
-    need_rebuild=1
-  fi
-
-  if [[ "$need_rebuild" -eq 1 ]]; then
+  # Fetch and activation are independent. A previous fetch (even one made
+  # outside update) says nothing about which generation is active on this Host.
+  host="$(hostname)" || return $?
+  host_flake=".#${host}"
+  target_system="$(nix eval --raw ".#nixosConfigurations.${host}.config.system.build.toplevel.outPath")" || return $?
+  active_system="$(readlink -f -- /run/current-system)" || return $?
+  state_dir="${XDG_STATE_HOME:-$HOME/.local/state}/nixos-setup"
+  pending="$state_dir/update-${host}.pending"
+  if [[ "$lock_changed" -eq 1 || "$target_system" != "$active_system" || -e "$pending" ]]; then
+    # Activation can move /run/current-system and still exit unsuccessfully.
+    # Record the attempt before invoking sudo; only success clears it.
+    mkdir -p -- "$state_dir" || return $?
+    : >"$pending" || return $?
     echo "Rebuilding and switching NixOS configuration..."
-    if ! _rebuild_host; then
+    if ! _rebuild_host "$host_flake"; then
       echo "nixos-rebuild failed: flake.lock left uncommitted and unpushed." >&2
       return 1
     fi
+    rm -f -- "$pending" || return $?
   else
-    echo "No remote updates and flake.lock unchanged. No system rebuild needed."
+    echo "Target system already active and flake.lock unchanged. No system rebuild needed."
   fi
 
   if [[ "$lock_changed" -eq 1 ]]; then

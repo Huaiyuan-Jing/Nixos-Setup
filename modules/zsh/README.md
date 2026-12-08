@@ -122,8 +122,13 @@ cannot unpack.
 `update` fetches/rebases with Jujutsu, updates `flake.lock`, rebuilds and
 switches this host, then commits the lockfile, moves `master` and pushes **only
 if the rebuild succeeded**. Every failed step stops the sequence with a nonzero
-status; a failed update leaves the lockfile available for inspection without
-committing or pushing it. Only the current host is evaluated, so after a
+status; a failed switch leaves the lockfile available for inspection without
+committing or pushing it. After fetch, rebase and lock update, the command
+compares the target system path with `/run/current-system`. It also records a
+pending switch in `${XDG_STATE_HOME:-$HOME/.local/state}/nixos-setup`, because a
+failed activation can move the link before exiting. Only a successful switch
+clears the marker. If the target is already active, the lockfile is unchanged,
+and no switch is pending, it skips the switch. Only the current host is evaluated, so after a
 nixpkgs bump run `nix flake check --no-build` (or switch the other host) to
 confirm it still evaluates; a switch that already happened can be reverted with
 `sudo nixos-rebuild switch --rollback`. The caller's directory and directory
@@ -179,6 +184,7 @@ source ~/Nixos-Setup/modules/zsh/zshrc.zsh
 ## Verify and apply
 
 ```sh
+zsh -f tests/zsh/update.zsh       # Simulates retry and publication without switching or pushing.
 nix flake check --no-build
 # Apply on each target host:
 sudo nixos-rebuild switch --flake ".#$(hostname)"

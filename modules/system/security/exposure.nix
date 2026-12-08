@@ -40,8 +40,8 @@ in {
     };
     tailnetTCPPorts = lib.mkOption {
       type = lib.types.listOf lib.types.int;
-      default = [22 4096]; # SSH and the manually hosted OpenCode 2 server.
-      description = "TCP ports allowed on the tailscale0 interface only.";
+      default = [];
+      description = "Extra TCP ports allowed on tailscale0 only, in addition to enabled SSH listeners.";
     };
     sysctl = lib.mkOption {
       type = lib.types.attrsOf lib.types.int;
@@ -50,12 +50,15 @@ in {
     };
   };
   config = {
+    securityExposure.tailnetTCPPorts = [4096]; # Manually hosted OpenCode 2 server.
     boot.kernel.sysctl = {
       "net.core.default_qdisc" = "fq";
       "net.ipv4.tcp_congestion_control" = "bbr";
     } // cfg.sysctl;
     networking.firewall.allowedTCPPorts = cfg.tcpPorts;
     networking.firewall.allowedUDPPorts = cfg.udpPorts ++ lib.optional config.services.tailscale.enable config.services.tailscale.port;
-    networking.firewall.interfaces.tailscale0.allowedTCPPorts = cfg.tailnetTCPPorts;
+    networking.firewall.interfaces.tailscale0.allowedTCPPorts =
+      lib.optionals config.services.openssh.enable config.services.openssh.ports
+      ++ cfg.tailnetTCPPorts;
   };
 }

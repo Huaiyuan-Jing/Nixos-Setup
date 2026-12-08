@@ -18,8 +18,6 @@
     }
   },
   "ports": {
-    "ssh": 22,
-    "syncthingGui": 8384,
-    "syncthingData": 22000
+    "ssh": 22
   }
 }
