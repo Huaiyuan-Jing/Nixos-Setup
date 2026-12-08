@@ -46,9 +46,27 @@ in {
   # GNOME remains available in GDM as a fallback.
   services.displayManager.defaultSession = "niri";
 
-  # JoinNow enrolls this Desktop at runtime. The sandboxed supplicant needs
-  # group read access to the CA and encrypted PKCS#12 files (root-owned, 0640).
-  systemd.tmpfiles.rules = ["d /etc/uiuc-wifi 0750 root wpa_supplicant -"];
+  # A registered security key is an alternative to a password for sudo only.
+  security.pam = {
+    services.sudo.u2f = {
+      enable = true;
+      control = "sufficient";
+    };
+    u2f.settings = {
+      # Enrollment is local runtime state; keep the mapping root-owned.
+      authfile = "/var/lib/sudo-u2f/keys";
+      origin = "pam://desktop-sudo";
+      cue = true;
+      userpresence = 1;
+    };
+  };
+
+  systemd.tmpfiles.rules = [
+    "d /var/lib/sudo-u2f 0700 root root -"
+    # JoinNow enrolls this Desktop at runtime. The sandboxed supplicant needs
+    # group read access to the CA and encrypted PKCS#12 files (root-owned, 0640).
+    "d /etc/uiuc-wifi 0750 root wpa_supplicant -"
+  ];
 
   # RTL8852CE firmware times out when leaving Wi-Fi power save, dropping packets.
   networking.networkmanager.wifi.powersave = false;

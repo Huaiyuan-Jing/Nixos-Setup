@@ -116,6 +116,25 @@ curl -sS -H "Authorization: Bearer $(pass show nix/github-token)" \
 
 Rotate by revoking the old token on GitHub, re-running `pass insert -m -f nix/github-token`, and repeating on the other Host. Without the pass entry, `update` warns and falls back to the shared unauthenticated quota, so it still works off campus.
 
+## Desktop sudo security keys
+
+Desktop's `sudo` accepts a touch on either registered YubiKey or the account
+password. This is an alternative, not a second factor; other PAM services and
+Framework are unchanged. NixOS creates `/var/lib/sudo-u2f` (`root:root`, mode
+`0700`); its `keys` file (`root:root`, mode `0600`) is enrollment state outside
+the repo and Nix store. The type of credential is independent of SSH.
+
+To re-enroll, run `pamu2fcfg -u hyjing -o pam://desktop-sudo` as `hyjing` with
+only one key inserted at a time. If `pamu2fcfg` is not installed, use the flake's
+package: `nix shell '.#nixosConfigurations.desktop.pkgs.pam_u2f'`.
+Build a single `hyjing:<USB-A registration>:<USB-C registration>` line from the
+two outputs (keep the username only once). After activating the Desktop
+configuration, install the mapping at the path above.
+Listing USB-A first does not guarantee which key blinks if both are inserted.
+Keep a root shell open while testing each key on its own and then the password
+with both unplugged. In each test use `sudo -k id -u` to ignore any cached
+authentication; the command must print `0`.
+
 ## Switch every Host and verify
 
 Apply on each Host. Each selected kernel comes from Chaotic's binary cache:
