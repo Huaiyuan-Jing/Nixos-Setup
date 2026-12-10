@@ -20,6 +20,7 @@
   fileSystems."/" = {
     device = "/dev/mapper/luks-eea43008-dfd9-42ce-ae2f-d0bf2c2b2aad";
     fsType = "btrfs";
+    options = ["compress=zstd" "noatime"];
   };
 
   boot.initrd.luks.devices."luks-eea43008-dfd9-42ce-ae2f-d0bf2c2b2aad".device = "/dev/disk/by-uuid/eea43008-dfd9-42ce-ae2f-d0bf2c2b2aad";
@@ -29,13 +30,13 @@
   fileSystems."/home" = {
     device = "/dev/mapper/luks-eea43008-dfd9-42ce-ae2f-d0bf2c2b2aad";
     fsType = "btrfs";
-    options = ["subvol=home"];
+    options = ["subvol=home" "compress=zstd" "noatime"];
   };
 
   fileSystems."/nix" = {
     device = "/dev/mapper/luks-eea43008-dfd9-42ce-ae2f-d0bf2c2b2aad";
     fsType = "btrfs";
-    options = ["subvol=nix"];
+    options = ["subvol=nix" "compress=zstd" "noatime"];
   };
 
   fileSystems."/boot" = {
