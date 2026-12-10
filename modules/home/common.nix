@@ -67,23 +67,25 @@
     "application/x-stuffit"
     "application/x-xar"
   ];
-  # LibreWolf owns these entries (modules/librewolf/librewolf.nix); mimeapps.list
-  # still has exactly one writer here.
-  browserMimeTypes = config.librewolfUi.mimeTypes;
+  # Helium, the default browser, owns these entries (modules/helium/helium.nix);
+  # mimeapps.list still has exactly one writer here.
+  browser = "helium.desktop";
+  browserMimeTypes = config.helium.mimeTypes;
   textMimeTypes = import ../nixvim/mime-types.nix;
   # Preserve these four measured legacy text/XML fallbacks when their parents
   # move to Neovim. Added Associations advertises support that the existing
-  # Calibre/LibreWolf desktop entries previously supplied only through inheritance.
+  # Calibre/browser desktop entries previously supplied only through inheritance.
   preservedFallbackHandlers = {
     "text/richtext" = "calibre-ebook-viewer.desktop";
     "text/enriched" = "calibre-ebook-viewer.desktop";
     "application/vnd.apple.mpegurl" = "calibre-ebook-viewer.desktop";
-    "application/xspf+xml" = "librewolf.desktop";
+    "application/xspf+xml" = browser;
   };
 in {
   imports = [
     ../calibre/calibre.nix
     ../gpg/gpg.nix
+    ../helium/helium.nix
     ../librewolf/librewolf.nix
     ../niri/niri.nix
     ../zsh/zsh.nix
@@ -126,7 +128,6 @@ in {
     pigz
     pbzip2
     pixz
-    inputs.helium.packages.${pkgs.stdenv.hostPlatform.system}.default
     signal-desktop
     sshfs
     tree
@@ -157,12 +158,12 @@ in {
   xdg.configFile."mimeapps.list".text = ''
     [Default Applications]
     ${lib.concatMapStringsSep "\n" (mime: "${mime}=${archiveManager}") archiveMimeTypes}
-    ${lib.concatMapStringsSep "\n" (mime: "${mime}=librewolf.desktop") browserMimeTypes}
+    ${lib.concatMapStringsSep "\n" (mime: "${mime}=${browser}") browserMimeTypes}
     ${lib.concatMapStringsSep "\n" (mime: "${mime}=nvim.desktop") textMimeTypes}
     ${lib.concatStringsSep "\n" (lib.mapAttrsToList (mime: handler: "${mime}=${handler}") preservedFallbackHandlers)}
 
     [Added Associations]
-    application/pdf=librewolf.desktop;
+    application/pdf=${browser};
     ${lib.concatStringsSep "\n" (lib.mapAttrsToList (mime: handler: "${mime}=${handler};") preservedFallbackHandlers)}
   '';
   xdg.configFile."mimeapps.list".force = true;

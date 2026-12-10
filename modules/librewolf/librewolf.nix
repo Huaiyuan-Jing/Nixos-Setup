@@ -57,26 +57,12 @@ in {
       default = 0;
       description = "Toolbar density: 0 normal, 1 compact, 2 touch.";
     };
-    mimeTypes = lib.mkOption {
-      type = lib.types.listOf lib.types.str;
-      default = [
-        "x-scheme-handler/http"
-        "x-scheme-handler/https"
-        "text/html"
-        "application/xhtml+xml"
-        "application/pdf"
-      ];
-      description = ''
-        MIME types that resolve to LibreWolf in mimeapps.list. Consumed by
-        modules/home/common.nix, which owns the single mimeapps.list writer.
-      '';
-    };
   };
 
+  # Secondary browser only: BROWSER and the default MIME handlers belong to
+  # Helium (modules/helium/helium.nix).
   config = {
     home.packages = [pkgs.librewolf];
-
-    home.sessionVariables.BROWSER = "librewolf";
 
     xdg.configFile."librewolf/librewolf/librewolf.overrides.cfg" = {
       force = true;

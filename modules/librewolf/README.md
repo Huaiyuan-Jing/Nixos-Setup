@@ -1,11 +1,11 @@
 # LibreWolf
 
 Both hosts get LibreWolf from `modules/librewolf/librewolf.nix`, imported by
-`modules/home/common.nix`. The module owns four things:
+`modules/home/common.nix`. LibreWolf is a secondary browser: `BROWSER` and the
+default browser MIME handlers belong to Helium (`modules/helium/helium.nix`, see
+`modules/helium/README.md`). The module owns three things:
 
-- the `librewolf` package and `BROWSER=librewolf` session variable,
-- the LibreWolf MIME list (`librewolfUi.mimeTypes`) that `common.nix` consumes
-  when it writes the single `mimeapps.list`,
+- the `librewolf` package,
 - the declared UI scale (`librewolfUi.devPixelsPerPx`, `textScaleFactor`,
   `osZoomBehavior`, `uidensity`),
 - `~/.config/librewolf/librewolf/librewolf.overrides.cfg`, the LibreWolf

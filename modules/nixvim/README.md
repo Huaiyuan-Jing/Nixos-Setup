@@ -19,7 +19,7 @@ The Home Manager entry launches the configured Ghostty with
 spaces, Unicode, shell metacharacters and leading-dash basenames; no shell
 command string or external terminal-discovery helper is involved.
 
-HTML/XHTML, HTTP/HTTPS and PDF retain LibreWolf defaults. SVG and other images,
+HTML/XHTML, HTTP/HTTPS and PDF retain Helium (browser) defaults. SVG and other images,
 ebooks, Office/rich-text documents, archives and audio/video are not editor
 associations; installed dedicated handlers remain available, and File Roller
 keeps its archive defaults. This is an explicit allowlist, not every descendant
@@ -28,7 +28,8 @@ of `text/plain` or XML: those include rich documents and media playlists.
 Four protected subtypes previously had only inherited text/XML handlers.
 `modules/home/common.nix` preserves their measured old effective defaults:
 `text/richtext`, `text/enriched` and `application/vnd.apple.mpegurl` stay with
-`calibre-ebook-viewer.desktop`; `application/xspf+xml` stays with `librewolf.desktop`.
+`calibre-ebook-viewer.desktop`; `application/xspf+xml` stays with the default
+browser, `helium.desktop` (formerly `librewolf.desktop`).
 Each has both a Default Applications entry and an Added Associations entry,
 because the existing desktop entries did not advertise those exact types.
 This prevents the new Neovim parent defaults from capturing them; it preserves
@@ -171,7 +172,7 @@ The editor/default/toolchain boundary is a rule about the configuration, not
 something a build can prove. Check it by hand after switching:
 
 - `gio mime text/plain` → `nvim.desktop`, `gio mime application/pdf` →
-  `librewolf.desktop`, `gio mime application/zip` →
+  `helium.desktop`, `gio mime application/zip` →
   `org.gnome.FileRoller.desktop`.
 - Opening a text file from the file manager launches Ghostty with the configured
   Neovim and passes multiple filenames as separate arguments.

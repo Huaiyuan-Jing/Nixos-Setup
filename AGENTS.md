@@ -44,7 +44,8 @@ Nixos-Setup/
 │       ├── ghostty/ghostty.nix  # Shared terminal (font/opacity; both hosts)
 │       ├── niri/niri.nix        # Window manager (KDL configs)
 │       ├── gpg/gpg.nix          # GPG key management
-│       ├── librewolf/librewolf.nix # LibreWolf: package, BROWSER, MIME list, UI-scale overrides
+│       ├── helium/helium.nix    # Helium (default browser): package, BROWSER, browser MIME list
+│       ├── librewolf/librewolf.nix # LibreWolf (secondary browser): package, UI-scale overrides
 │       ├── syncthing/pairing.nix # Pairing: folder set + per-folder device scope + GUI/ports
 │       ├── syncthing/ignores.nix # Declarative .stignore rules for Code/Documents/CalibreLib
 │       ├── syncthing/README.md   # Ignore rules, deployment order, TrueNAS notes
@@ -125,7 +126,7 @@ Steam runs with CachyOS's x86-64-v3-compiled Proton (`pkgs.proton-cachyos-bin_x8
 `modules/easyeffects/easyeffects.nix` enables the home-manager EasyEffects service, so the PipeWire effects daemon (`--service-mode`) starts with the graphical session and the `easyeffects` GUI is on PATH on both hosts. `programs.dconf.enable` is already enabled by the GNOME stack (the daemon's settings backend). Presets/EQ settings are **runtime state** in `~/.config/easyeffects` (not synced, not in the repo) — launch `easyeffects` to build them per host.
 
 ### Default browser (both hosts)
-`modules/librewolf/librewolf.nix` installs LibreWolf, sets it as `BROWSER` and owns the browser MIME list; `modules/home/common.nix` consumes that list when it writes the single `mimeapps.list`, making LibreWolf the default handler for HTTP/HTTPS, HTML/XHTML and PDF. An explicit PDF added association compensates for the package's desktop entry not advertising PDF support. Niri's `Mod+B` launches LibreWolf; Helium and the other browsers remain installed.
+`modules/helium/helium.nix` installs Helium (from the `helium` flake input), sets it as `BROWSER` and owns the browser MIME list (`helium.mimeTypes`); `modules/home/common.nix` consumes that list when it writes the single `mimeapps.list`, making `helium.desktop` the default handler for HTTP/HTTPS, HTML/XHTML and PDF, and the preserved `application/xspf+xml` fallback. An explicit PDF added association compensates for Helium's desktop entry not advertising PDF support (Chromium's built-in viewer opens it). Niri's `Mod+B` launches Helium. LibreWolf stays installed as a secondary browser with its declared UI scale (`modules/librewolf/librewolf.nix`); see `modules/helium/README.md`.
 
 ### LibreWolf UI scale (both hosts)
 `Ctrl+`/`Ctrl-` in LibreWolf is page zoom and never scales the browser chrome (tab strip, vertical-tabs sidebar, bookmarks, toolbars), so a small UI is fixed with preferences, not a shortcut. `modules/librewolf/librewolf.nix` declares `librewolfUi.devPixelsPerPx = "-1.0"` (follow the compositor: niri's `scale`, `1.25` on desktop), `textScaleFactor = 110`, `osZoomBehavior = 1` and `uidensity = 0` (normal, not compact), and writes them with `pref(...)` — not `defaultPref(...)` — into `~/.config/librewolf/librewolf/librewolf.overrides.cfg`, so a stale `prefs.js` value cannot win; profile, bookmarks and extensions stay runtime state. Linux Firefox has one window device pixel ratio, so `textScaleFactor` is proportional zoom: about:support reports `compositor scale x textScaleFactor / 100` (`1.375` on desktop, not `1.25`), and page content grows with the chrome. For the sizing model, the trade-offs and the `about:support` verification step, read `modules/librewolf/README.md`.
