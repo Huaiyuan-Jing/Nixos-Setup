@@ -251,11 +251,11 @@
         "utils": "utils"
       },
       "locked": {
-        "lastModified": 1796469794,
-        "narHash": "sha256-LoAUS+cHY3js9oXsEUY6C105Ky+uSOu+XAWAL8lo+Hc=",
+        "lastModified": 1796894905,
+        "narHash": "sha256-kDQddzlGmYluEMnZWSBOvjBTwKB/V3yZ2vifV20OdhE=",
         "owner": "schembriaiden",
         "repo": "helium-browser-nix-flake",
-        "rev": "77fc1936850b4cf2f10275bbbbe237b445e32d55",
+        "rev": "28e01859bf744ddbd66e80b03be82f78bf15ba15",
         "type": "github"
       },
       "original": {
