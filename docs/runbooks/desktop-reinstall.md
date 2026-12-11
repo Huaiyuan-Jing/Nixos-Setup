@@ -169,7 +169,7 @@ superseded; use the signed entries in the current procedure above.
    Measure before restoring the old 100 Hz/scale rule. See `desktop-gpu.md`.
 5. Restore identities/data before enabling sync or remote access: verify old
    Syncthing certificate/key, folder data and GUI password, Tailscale identity,
-   SSH host/user keys and authorized keys, PGP subkeys/pass, Codeberg access,
+   SSH host/user keys and authorized keys, PGP subkeys/pass, GitHub access (`gh auth login`),
    VPN and provider auth, browser profiles, app presets and any VM/container
    data. Directory presence alone does not establish that a key was restored.
    Do not create replacement identities silently. Final acceptance includes

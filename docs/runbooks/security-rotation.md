@@ -116,6 +116,24 @@ curl -sS -H "Authorization: Bearer $(pass show nix/github-token)" \
 
 Rotate by revoking the old token on GitHub, re-running `pass insert -m -f nix/github-token`, and repeating on the other Host. Without the pass entry, `update` warns and falls back to the shared unauthenticated quota, so it still works off campus.
 
+## GitHub push credential (gh)
+
+The repository lives at `https://github.com/Huaiyuan-Jing/Nixos-Setup.git` (ADR 0021). Fetching is anonymous; pushing — including the one at the end of `update` — authenticates through gh's credential helper, whose OAuth token sits in each Host's keyring. Nothing goes into pass or the repo. Log in once per Host:
+
+```bash
+gh auth login --hostname github.com --git-protocol https --web
+gh auth setup-git
+```
+
+Verify:
+
+```bash
+gh auth status                              # logged in to github.com, git protocol https
+git config --get-regexp '^credential\.'     # expects ... gh auth git-credential
+```
+
+Revoke at https://github.com/settings/applications (Authorized OAuth Apps → GitHub CLI), then log in again on each Host. Optionally drop the scope gh does not need here: `gh auth refresh -h github.com --remove-scopes admin:public_key`. When gh is logged out, `update` warns at the start, and its push then fails at once (`GIT_TERMINAL_PROMPT=0`) instead of prompting; the commit stays local for a later `jj git push`.
+
 ## Desktop sudo security keys
 
 Desktop's `sudo` accepts a touch on either registered YubiKey or the account
@@ -158,8 +176,8 @@ ssh hyjing@$(tailscale ip -4 <other-host>)             # tailnet ssh between Hos
 
 Make sure every change is committed and pushed to the old remote first, then:
 
-1. https://codeberg.org/HYJING/Nixos-Setup/settings → Danger Zone → delete the repository.
-2. https://codeberg.org/repo/create → new public repository `Nixos-Setup` (no README, no .gitignore).
+1. https://github.com/Huaiyuan-Jing/Nixos-Setup/settings → Danger Zone → Delete this repository.
+2. https://github.com/new → new public repository `Nixos-Setup` (no README, no .gitignore, no license).
 3. Rebuild a single-commit history and push:
 
 ```bash

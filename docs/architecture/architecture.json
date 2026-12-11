@@ -10,7 +10,7 @@
     {
       "id": "repo",
       "type": "cloud",
-      "label": "Codeberg 配置仓库",
+      "label": "GitHub 配置仓库",
       "sublabel": "flake.nix · 模块 · ADR · 断言检查",
       "pos": [
         490,

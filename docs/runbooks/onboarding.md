@@ -21,7 +21,7 @@ export NIX_CONFIG="experimental-features = nix-command flakes"
 ## 2 · Clone the repository
 
 ```bash
-nix shell nixpkgs#git -c git clone https://codeberg.org/HYJING/Nixos-Setup.git ~/Nixos-Setup
+nix shell nixpkgs#git -c git clone https://github.com/Huaiyuan-Jing/Nixos-Setup.git ~/Nixos-Setup
 cd ~/Nixos-Setup
 ```
 
@@ -128,9 +128,10 @@ sudo reboot
 
 ## 11 · Commit and push
 
-The mesh entry is local-only until committed and pushed; existing Hosts pick it up on their next switch.
+The mesh entry is local-only until committed and pushed; existing Hosts pick it up on their next switch. Pushing authenticates through gh (installed by Home Manager with the first build; ADR 0021), so log in once first:
 
 ```bash
+gh auth login --hostname github.com --git-protocol https --web && gh auth setup-git
 jj commit -m "feat(mesh): register <host>"
 jj bookmark move master --to @-
 jj git push

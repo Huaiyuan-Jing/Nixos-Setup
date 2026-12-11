@@ -75,6 +75,7 @@ Hardening targets **network attackers** and **secret leakage** only (ADR `docs/a
 
 ### Secrets
 - **pass**: one store per machine, encrypted to the shared PGP identity keypair (`~/.password-store`). Interactive secrets (e.g., Syncthing GUI password) live here.
+- **GitHub push**: gh's OAuth token in each host's keyring (`gh auth login` + `gh auth setup-git`), never in pass or the repo; the public remote is `https://github.com/Huaiyuan-Jing/Nixos-Setup.git` and fetches are anonymous (ADR `docs/adr/0021-github-https-remote.md`).
 - **No secrets in the repo, ever**: the public history already had to be recreated once (ADR `docs/adr/0002-public-repo-recreation.md`). If a system-level secret ever becomes necessary again, re-introduce sops-nix then — it was removed with aerc (the only managed secret) to keep the setup minimal.
 
 ### Boot & disk
@@ -174,7 +175,7 @@ nix flake check --no-build
 nix flake update                   # updates all inputs
 ```
 
-`update` (the zsh function in `modules/zsh/zshrc.zsh`) pulls, rebases, runs `nix flake update`, rebuilds this host, and only then commits and pushes `flake.lock`, so a failed rebuild blocks the push. It authenticates the GitHub API with `pass show nix/github-token` (no-scope classic PAT) when present, because unauthenticated requests share the campus NAT's 60/hour quota; `docs/runbooks/security-rotation.md` covers creating, copying and rotating the token. It evaluates the host you are on, not the other one: after a nixpkgs bump, run `nix flake check --no-build` (or just switch the other host) to confirm it still evaluates. A switch that already happened can be reverted with `sudo nixos-rebuild switch --rollback`.
+`update` (the zsh function in `modules/zsh/zshrc.zsh`) pulls, rebases, runs `nix flake update`, rebuilds this host, and only then commits and pushes `flake.lock`, so a failed rebuild blocks the push. Every interaction happens in its first seconds: it authorizes sudo once (`sudo -v`, kept alive until it exits), reads pass and checks gh before fetching, then fetches anonymously and pushes over HTTPS through gh's credential helper, never prompting afterwards (ADR `docs/adr/0021-github-https-remote.md`). It authenticates the GitHub API with `pass show nix/github-token` (no-scope classic PAT) when present, because unauthenticated requests share the campus NAT's 60/hour quota; `docs/runbooks/security-rotation.md` covers creating, copying and rotating the token. It evaluates the host you are on, not the other one: after a nixpkgs bump, run `nix flake check --no-build` (or just switch the other host) to confirm it still evaluates. A switch that already happened can be reverted with `sudo nixos-rebuild switch --rollback`.
 
 ### Kernel deployment (cached kernels)
 ```bash
@@ -207,7 +208,7 @@ sudo reboot
 **sops age keys:** removed with sops-nix — re-introduce with sops-nix if a system secret appears  
 **pass store:** `~/.password-store` per host  
 
-**Runbooks:** `docs/runbooks/onboarding.md` (register a machine as a Host) and `docs/runbooks/security-rotation.md` (credential rotation, runtime verification probes, GUI password setup, Codeberg repo recreation).
+**Runbooks:** `docs/runbooks/onboarding.md` (register a machine as a Host) and `docs/runbooks/security-rotation.md` (credential rotation, runtime verification probes, GUI password setup, GitHub push credential, GitHub repo recreation).
 
 ---
 
