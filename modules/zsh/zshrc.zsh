@@ -81,6 +81,19 @@ _update_run() {
   script -qec "${(j: :)${(@q)cmd}}" "$log"
 }
 
+# The same, as root. sudo runs in the caller's terminal and `script` inside it:
+# sudo's timestamp is tty-scoped, so update's opening `sudo -v` only covers a
+# sudo started on this terminal, never one inside the fresh pty that `script`
+# opens. The log must not sit directly in a sticky world-writable directory
+# such as /tmp, where fs.protected_regular forbids root from opening a file
+# another user owns; callers pass a path inside a private directory.
+_update_run_root() {
+  local log="$1"
+  shift
+  local -a cmd=("$@")
+  sudo -- script -qec "${(j: :)${(@q)cmd}}" "$log"
+}
+
 # Retry a network-backed step a few times when it fails for a clearly transient
 # reason; the output stays live and the log is only read after a failure.
 _update_retry() {
@@ -125,21 +138,25 @@ _update_sudo_keepalive() {
 # compiling the whole system from source instead of failing fast and retrying.
 _rebuild_host() {
   local flake="$1"
-  local attempt=1 max_attempts=4 log rc
+  local attempt=1 max_attempts=4 logdir log rc
   local -a flags
 
-  log="$(mktemp "${TMPDIR:-/tmp}/update-rebuild.XXXXXX")" || return 1
+  # A private directory (mode 700, owned by the user) for the root-written log;
+  # see _update_run_root.
+  logdir="$(mktemp -d "${TMPDIR:-/tmp}/update-rebuild.XXXXXX")" || return 1
+  log="$logdir/log"
+  : >"$log" || { rm -rf -- "$logdir"; return 1; }
   while true; do
     flags=(switch --flake "$flake")
     (( attempt >= max_attempts )) && flags+=(--fallback)
-    _update_run "$log" sudo nixos-rebuild "${flags[@]}"
+    _update_run_root "$log" nixos-rebuild "${flags[@]}"
     rc=$?
     if (( rc == 0 )); then
-      rm -f -- "$log"
+      rm -rf -- "$logdir"
       return 0
     fi
     if (( attempt >= max_attempts )) || ! _update_is_transient <"$log"; then
-      rm -f -- "$log"
+      rm -rf -- "$logdir"
       return "$rc"
     fi
     echo "Transient network error; retrying ($attempt/$max_attempts)..." >&2

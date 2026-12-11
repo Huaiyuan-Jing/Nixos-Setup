@@ -96,6 +96,79 @@ for line in "${permanent_lines[@]}"; do
   check "not transient: $line" is_not_transient "$line"
 done
 
+# --- _rebuild_host (sudo and script stubbed; no real sudo can run) ------------
+
+# Skip the 5-second retry pauses; the keepalive tests above needed the real one.
+sleep() { :; }
+# The pre-change _rebuild_host ran `script -qec "sudo nixos-rebuild …"`; this
+# stub keeps any direct script call from reaching the real sudo.
+script() { print -r -- "script $*" >>"$scratch/direct-script"; return 1; }
+calls=0
+sudo() {
+  calls=$(( calls + 1 ))
+  print -rl -- "$@" >"$scratch/call.$calls"
+  print -r -- "${argv[-1]:h} $(stat -c %a -- "${argv[-1]:h}")" >>"$scratch/logdirs"
+  print -r -- "$rebuild_output" >"${argv[-1]}"
+  return $rebuild_rc
+}
+reset_rebuild() {
+  calls=0
+  rm -f -- "$scratch"/call.*(N) "$scratch/logdirs"
+}
+call_arg() {
+  local -a args=("${(@f)$(<"$scratch/call.$1")}")
+  print -r -- "${args[$2]}"
+}
+expected=(nixos-rebuild switch --flake .#desktop)
+expected_cmd=${(j: :)${(@q)expected}}
+
+runs_sudo_outside_script() {
+  local dir mode
+  [[ $rc == 0 && $calls == 1 ]] || return 1
+  [[ $(call_arg 1 1) == -- && $(call_arg 1 2) == script && $(call_arg 1 3) == -qec ]] || return 1
+  [[ $(call_arg 1 4) == "$expected_cmd" ]] || return 1
+  read -r dir mode <"$scratch/logdirs"
+  [[ $mode == 700 && $dir != "${TMPDIR:-/tmp}" && ! -e $dir ]]
+}
+reset_rebuild
+rebuild_output='' rebuild_rc=0
+rc=0
+_rebuild_host '.#desktop' >/dev/null 2>&1 || rc=$?
+check 'rebuild runs sudo outside script with the quoted nixos-rebuild command' runs_sudo_outside_script
+
+retries_with_fallback_last() {
+  local i
+  [[ $rc != 0 && $calls == 4 ]] || return 1
+  for i in 1 2 3; do
+    [[ $(call_arg $i 4) != *--fallback* ]] || return 1
+  done
+  [[ $(call_arg 4 4) == *' --fallback' ]]
+}
+reset_rebuild
+rebuild_output='Could not resolve host: cache.nixos.org' rebuild_rc=1
+rc=0
+_rebuild_host '.#desktop' >/dev/null 2>&1 || rc=$?
+check 'rebuild retries transient failures and adds --fallback only on the last attempt' retries_with_fallback_last
+[[ ! -e $scratch/logdirs ]] || cat "$scratch/logdirs" >>"$scratch/failure-logdirs"
+
+stops_at_once() { [[ $rc != 0 && $calls == 1 ]]; }
+reset_rebuild
+rebuild_output='error: attribute missing' rebuild_rc=1
+rc=0
+_rebuild_host '.#desktop' >/dev/null 2>&1 || rc=$?
+check 'rebuild stops at once on a non-transient failure' stops_at_once
+[[ ! -e $scratch/logdirs ]] || cat "$scratch/logdirs" >>"$scratch/failure-logdirs"
+
+removes_failure_logdirs() {
+  local dir mode
+  [[ -s $scratch/failure-logdirs ]] || return 1
+  while read -r dir mode; do
+    [[ ! -e $dir ]] || return 1
+  done <"$scratch/failure-logdirs"
+}
+check 'rebuild removes its private log directory on failure' removes_failure_logdirs
+check 'rebuild never calls script directly' [ ! -e "$scratch/direct-script" ]
+
 if (( failures > 0 )); then
   print -u2 -r -- "$failures check(s) failed"
   exit 1
