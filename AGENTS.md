@@ -52,6 +52,7 @@ Nixos-Setup/
 │       ├── nixvim/nixvim.nix    # Shared default editor; tools inherited from project devShells
 │       ├── swayidle/swayidle.nix # Lock/display idle timeouts
 │       ├── easyeffects/easyeffects.nix # PipeWire audio effects daemon (both hosts)
+│       ├── easyeffects/framework-13-pro.nix # Framework-only speaker presets + per-port autoload
 │       ├── docker/docker.nix    # Rootless Docker daemon (no rootful socket/group)
 │   ├── opencode/opencode.nix # Native token economy + skills symlinks; single default agent, per-host native auth (ADR 0008)
 │   └── ...                  # Other service modules
@@ -124,7 +125,7 @@ Bought a new computer? Install NixOS on it the usual way (LUKS + UEFI, user `hyj
 Steam runs with CachyOS's x86-64-v3-compiled Proton (`pkgs.proton-cachyos-bin_x86_64_v3`, cached by chaotic-nyx) as its Steam Play compatibility tool, wired via `programs.steam.extraCompatPackages` in `modules/system/apps.nix`.
 
 ### EasyEffects (both hosts)
-`modules/easyeffects/easyeffects.nix` enables the home-manager EasyEffects service, so the PipeWire effects daemon (`--service-mode`) starts with the graphical session and the `easyeffects` GUI is on PATH on both hosts. `programs.dconf.enable` is already enabled by the GNOME stack (the daemon's settings backend). Presets/EQ settings are **runtime state** in `~/.config/easyeffects` (not synced, not in the repo) — launch `easyeffects` to build them per host.
+`modules/easyeffects/easyeffects.nix` enables the home-manager EasyEffects service, so the PipeWire effects daemon (`--service-mode`) starts with the graphical session and the `easyeffects` GUI is on PATH on both hosts. `programs.dconf.enable` is already enabled by the GNOME stack (the daemon's settings backend). The Framework host also imports `modules/easyeffects/framework-13-pro.nix`: declared output presets for the 13 Pro's side-firing speakers (`FW13 Pro Speakers`, from a community-measured EQ curve; `Flat`; and `General Clarity`, fetched pinned from kchimbodza's GPL repo). The `Speakers` route autoloads the speaker preset, `Headphones` autoloads `Flat`, and every other output falls back to `Flat`. The presets are read-only store symlinks, so tune under a new name in the GUI and copy the values back. The desktop's presets remain runtime state in `~/.local/share/easyeffects`. For sources, route names and the tuning workflow, read `modules/easyeffects/README.md`.
 
 ### Default browser (both hosts)
 `modules/helium/helium.nix` installs Helium (from the `helium` flake input), sets it as `BROWSER` and owns the browser MIME list (`helium.mimeTypes`); `modules/home/common.nix` consumes that list when it writes the single `mimeapps.list`, making `helium.desktop` the default handler for HTTP/HTTPS, HTML/XHTML and PDF, and the preserved `application/xspf+xml` fallback. An explicit PDF added association compensates for Helium's desktop entry not advertising PDF support (Chromium's built-in viewer opens it). Niri's `Mod+B` launches Helium. LibreWolf stays installed as a secondary browser with its declared UI scale (`modules/librewolf/librewolf.nix`); see `modules/helium/README.md`.

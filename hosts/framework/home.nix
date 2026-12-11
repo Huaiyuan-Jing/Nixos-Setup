@@ -1,6 +1,7 @@
 {...}: {
   imports = [
     ../../modules/home/common.nix
+    ../../modules/easyeffects/framework-13-pro.nix
   ];
 
   # Noctalia's built-in polkit agent, so polkit prompts (e.g. fprintd
