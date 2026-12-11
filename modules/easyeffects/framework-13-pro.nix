@@ -39,11 +39,23 @@
     [15011.8720703125 (-3.81)]
   ];
 
+  # The measured curve cuts the drivers' efficient range (0.5-4 kHz) by up to
+  # 18 dB, leaving vocals ~21 dB down and the speakers too quiet even at full
+  # volume. Cuts above 200 Hz are applied at this fraction of their measured
+  # depth; bass bands keep theirs. Raise towards 1.0 for a flatter, quieter
+  # response, lower for a louder, brighter one.
+  cutDepth = 0.5;
+
+  bandGain = freq: gain:
+    if freq >= 200 && gain < 0
+    then gain * cutDepth
+    else gain;
+
   channel = lib.listToAttrs (lib.imap0 (i: band: {
       name = "band${toString i}";
       value = {
         frequency = builtins.elemAt band 0;
-        gain = builtins.elemAt band 1;
+        gain = bandGain (builtins.elemAt band 0) (builtins.elemAt band 1);
         mode = "APO (DR)";
         mute = false;
         q = 1.5047602653503418;
@@ -142,9 +154,9 @@ in {
           stereo-phase = 0.0;
         };
 
-        # No compressor (it pumped); the limiter only catches peaks. Its input
-        # gain stays low (upstream used +8 dB, which drove bass peaks ~8 dB
-        # into the threshold); raise it here if the speakers are too quiet.
+        # No compressor (it pumped); the limiter only catches peaks. With
+        # cutDepth 0.5 and +4 dB in, bass peaks reach ~2 dB past the threshold
+        # (upstream's +8 dB drove them ~5 dB in). Loudness belongs to cutDepth.
         "limiter#0" = {
           alr = false;
           alr-attack = 5.0;
@@ -155,7 +167,7 @@ in {
           bypass = false;
           dithering = "None";
           gain-boost = false;
-          input-gain = 2.0;
+          input-gain = 4.0;
           lookahead = 5.0;
           mode = "Line Wide";
           output-gain = 0.0;

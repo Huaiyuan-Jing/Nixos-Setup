@@ -12,6 +12,7 @@ let
   autoloadPreset = route: (builtins.fromJSON dataFile.${autoload route}.text)."preset-name";
   autoloadRoute = route: (builtins.fromJSON dataFile.${autoload route}.text)."device-profile";
   desktopData = (home "desktop").xdg.dataFile;
+  eqLeft = ee.extraPresets."FW13 Pro Speakers".output."equalizer#0".left;
 in
   assert builtins.all (p: dataFile ? ${p}) presets || throw "framework is missing an EasyEffects preset";
   assert autoloadPreset "Speakers" == "FW13 Pro Speakers" || throw "Speakers does not autoload the speaker preset";
@@ -24,8 +25,13 @@ in
     || throw "unexpected speaker chain";
   # The limiter is a safety net: bass peaks (+4 dB EQ, loudness volume) must
   # not be driven far past its threshold, or every kick ducks the mix.
-  assert ee.extraPresets."FW13 Pro Speakers".output."limiter#0"."input-gain" <= 2.0
+  assert ee.extraPresets."FW13 Pro Speakers".output."limiter#0"."input-gain" <= 4.0
     || throw "limiter input gain over-drives the limiter";
+  # Loudness comes from shallower mid/treble cuts (half depth above 200 Hz),
+  # not from driving the limiter; bass bands keep their measured gain.
+  assert eqLeft.band6.gain == -8.8 || throw "1.9 kHz cut is not at half depth";
+  assert eqLeft.band2.gain == 4.08 || throw "119 Hz boost changed";
+  assert eqLeft.band0.gain == -15.44 || throw "sub-bass cut changed";
   assert !builtins.any (p: desktopData ? ${p}) (presets ++ [(autoload "Speakers")])
     || throw "desktop must not get the Framework presets";
   true

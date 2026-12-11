@@ -9,7 +9,7 @@ ALC285, side-firing speakers). The desktop has no declared presets.
 
 | Preset | Loaded when | Chain |
 |---|---|---|
-| `FW13 Pro Speakers` | `Speakers` route (autoload) | 60 Hz high-pass x16 → 10-band IIR EQ (measured curve) → loudness ISO226-2023 → stereo base 0.3 → limiter (+2 dB in, −1 dB threshold) |
+| `FW13 Pro Speakers` | `Speakers` route (autoload) | 60 Hz high-pass x16 → 10-band IIR EQ (measured curve, cuts above 200 Hz at half depth) → loudness ISO226-2023 → stereo base 0.3 → limiter (+4 dB in, −1 dB threshold) |
 | `Flat` | `Headphones` route (autoload) and any other output (fallback: HDMI, Bluetooth, USB) | empty |
 | `General Clarity` | manual, for A/B listening | kchimbodza's ear-tuned chain (EQ, bass enhancer, exciter, multiband compressor, width 0.4, limiter) |
 
@@ -38,6 +38,14 @@ speaker correction never follows audio off the speakers.
   response was measured on the older, downward-firing Framework 13 speakers.
 
 ## Tuning
+
+Loudness: the full-depth measured curve cuts the drivers' efficient
+0.5–4 kHz range by up to 18 dB, which left vocals ~21 dB down and the
+speakers too quiet even at maximum volume. `cutDepth` (0.5) scales the cuts
+above 200 Hz; bass bands keep their measured gain. Raise loudness with
+`cutDepth`, not the limiter: a biquad model of the chain puts bass peaks only
+~2 dB past the limiter threshold at +4 dB limiter input, versus ~5 dB at
+upstream's +8 dB, while vocals come out ~12 dB louder than at full depth.
 
 Presets are read-only Nix store symlinks, so the GUI cannot save over them.
 Tune by saving under a new name in the GUI, listen, then copy the values into
