@@ -60,10 +60,13 @@ function y() {
 
 # Network failures worth retrying: a brief Wi-Fi link drop takes DNS and
 # connections down for a moment, and aborting the whole update over that is
-# noise. Anything else (authentication, missing repository, conflicts) returns
-# at once. Reads the captured output on stdin.
+# noise. Git over HTTPS reports these through curl ("Could not resolve host",
+# "Operation timed out", a 50x from the forge, a broken TLS handshake or HTTP/2
+# stream); ssh and Nix use the older wording. Anything else (authentication,
+# 403, missing repository, conflicts) returns at once. Reads the captured output
+# on stdin.
 _update_is_transient() {
-  grep -qiE 'could not resolve hostname|temporary failure in name resolution|network is unreachable|connection timed out|connection reset by peer|failed to connect'
+  grep -qiE 'could not resolve host|temporary failure in name resolution|network is unreachable|connection timed out|operation timed out|connection reset by peer|failed to connect|returned error: 50[234]|gnutls_handshake\(\) failed|ssl_error_syscall|rpc failed; curl (18|56|92)'
 }
 
 # Run one attempt with a pseudo-terminal, copying the session into the log for
@@ -97,6 +100,21 @@ _update_retry() {
     echo "Transient network error; retrying ($attempt/$max_attempts)..." >&2
     sleep 5
     (( attempt++ ))
+  done
+}
+
+# Keep the sudo timestamp from update's opening `sudo -v` fresh, so a slow
+# fetch or a long rebuild never brings back a prompt after the user has walked
+# away. Usage: _update_sudo_keepalive PARENT_PID [INTERVAL_SECONDS]
+# update's EXIT trap stops this loop on a normal return, but zsh does not run
+# that trap when Ctrl-C kills the subshell; the parent check is what guarantees
+# sudo is not kept unlocked once update is gone. A failed non-interactive
+# refresh (timestamp revoked with `sudo -k`) also ends it.
+_update_sudo_keepalive() {
+  local parent="$1" interval="${2:-60}"
+  while sleep "$interval"; do
+    kill -0 "$parent" 2>/dev/null || return 0
+    sudo -n -v 2>/dev/null || return 1
   done
 }
 
@@ -139,13 +157,46 @@ update() (
   local remote_bookmark="master@origin"
   local host host_flake target_system active_system state_dir pending update_log changes commit_msg
   local conflicts lock_diff lock_changed
-  local github_token nix_config_extra update_status
+  local github_token nix_config_extra update_status keepalive_pid
 
   conflicts="$(jj log -r '::@ & conflicts()' --no-graph -T 'commit_id ++ "\n"')" || return $?
   if [[ -n "$conflicts" ]]; then
     echo "Unresolved Jujutsu conflicts: update stopped before fetching." >&2
     echo "Inspect with: jj log -r '::@ & conflicts()'" >&2
     return 1
+  fi
+
+  # Everything that can need a person happens here, before the first network
+  # step: the sudo touch/password, a pinentry for pass, a keyring unlock for gh.
+  # After this block update runs unattended to the end.
+  echo "Authorizing sudo for this update..."
+  if ! sudo -v; then
+    echo "sudo authorization failed: update stopped before fetching." >&2
+    return 1
+  fi
+  zmodload zsh/system || return $?
+  _update_sudo_keepalive "$sysparams[pid]" &
+  keepalive_pid=$!
+  trap 'kill "$keepalive_pid" 2>/dev/null' EXIT
+
+  # `nix flake update` resolves every branch-tracking GitHub input through
+  # api.github.com. Unauthenticated requests share this public IP's 60/hour
+  # quota, which the campus NAT exhausts, so use the per-host token from pass
+  # when it exists. NIX_CONFIG applies to that command only: the token is never
+  # written outside the pass store.
+  if github_token="$(pass show nix/github-token 2>/dev/null)"; then
+    github_token="${github_token%%$'\n'*}"
+    github_token="${github_token//$'\r'/}"
+    nix_config_extra="access-tokens = github.com=${github_token}"
+  else
+    echo "No nix/github-token in pass: nix flake update uses the shared unauthenticated GitHub quota (60/hour)." >&2
+  fi
+
+  # The final push authenticates through gh's credential helper. Reading the
+  # token now (local keyring, no network) surfaces a logged-out gh or a locked
+  # keyring at the start instead of at the end.
+  if ! gh auth token --hostname github.com >/dev/null 2>&1; then
+    echo "gh is not logged in to github.com: the final push will fail. Run: gh auth login && gh auth setup-git" >&2
   fi
 
   echo "Pulling latest changes via Jujutsu..."
@@ -167,19 +218,6 @@ update() (
   lock_changed=0
 
   echo "Updating nix flake..."
-  # `nix flake update` resolves every branch-tracking GitHub input through
-  # api.github.com. Unauthenticated requests share this public IP's 60/hour
-  # quota, which the campus NAT exhausts, so use the per-host token from pass
-  # when it exists. NIX_CONFIG applies to this command only: the token is never
-  # written outside the pass store.
-  if github_token="$(pass show nix/github-token 2>/dev/null)"; then
-    github_token="${github_token%%$'\n'*}"
-    github_token="${github_token//$'\r'/}"
-    nix_config_extra="access-tokens = github.com=${github_token}"
-  else
-    echo "No nix/github-token in pass: nix flake update uses the shared unauthenticated GitHub quota (60/hour)." >&2
-  fi
-
   if [[ -n "$nix_config_extra" ]]; then
     update_log="$(NIX_CONFIG="${NIX_CONFIG:+$NIX_CONFIG$'\n'}${nix_config_extra}" nix flake update 2>&1)"
   else
@@ -246,8 +284,11 @@ update() (
     echo "Moving master bookmark to the new commit..."
     jj bookmark move master --to @- || return $?
 
+    # No prompt may appear this late: with bad credentials git fails at once
+    # instead of waiting for a username, and the commit stays local for a later
+    # `jj git push`.
     echo "Pushing changes to remote..."
-    _update_retry jj git push || return 1
+    GIT_TERMINAL_PROMPT=0 _update_retry jj git push || return 1
   fi
 
 )

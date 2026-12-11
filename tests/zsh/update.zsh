@@ -1,6 +1,7 @@
 # Run with `zsh -f tests/zsh/update.zsh`; no fetch, sudo, or switch is performed.
 set -eu
 source "${0:A:h:h:h}/modules/zsh/zshrc.zsh"
+zmodload zsh/system
 
 scratch=$(mktemp -d)
 trap 'rm -r -- "$scratch"' EXIT
@@ -10,12 +11,14 @@ mkdir "$HOME/Nixos-Setup"
 trace=$scratch/trace
 remote=$scratch/remote
 active=$scratch/active
+ticks=$scratch/ticks
 print old >"$remote"
 print /nix/store/old-system >"$active"
+: >"$ticks"
 
 jj() {
   case "$*" in
-    ('log -r ::@ & conflicts() '*) ;;
+    ('log -r ::@ & conflicts() '*) if [[ $conflicted == yes ]]; then print deadbeef; fi ;;
     ('log -r master@origin '*) cat "$remote" ;;
     ('rebase -d master@origin') ;;
     ('diff -- flake.lock') if [[ $dirty == yes ]]; then print 'lock diff'; fi ;;
@@ -23,7 +26,9 @@ jj() {
     (*) print -u2 -r -- "Unexpected jj command: $*"; return 99 ;;
   esac
 }
-pass() { return 1; }
+sudo() { print -r -- "sudo $*" >>"$trace"; [[ $sudo_ok == yes ]]; }
+gh() { print -r -- "gh $*" >>"$trace"; [[ $gh_ok == yes ]]; }
+pass() { print -r -- "pass $*" >>"$trace"; return 1; }
 hostname() { print desktop; }
 nix() {
   case "$*" in
@@ -39,8 +44,8 @@ readlink() {
 }
 _update_retry() {
   case "$*" in
-    ('jj git fetch') print new >"$remote" ;;
-    ('jj git push') print push >>"$trace" ;;
+    ('jj git fetch') print fetch >>"$trace"; print new >"$remote" ;;
+    ('jj git push') print -r -- "push prompt=${GIT_TERMINAL_PROMPT-unset}" >>"$trace" ;;
     (*) return 99 ;;
   esac
 }
@@ -51,6 +56,10 @@ _rebuild_host() {
   fi
   [[ $can_switch == yes ]] || return 1
   print /nix/store/target-system >"$active"
+}
+_update_sudo_keepalive() {
+  print started >>"$ticks"
+  while sleep 0.05; do print tick >>"$ticks"; done
 }
 
 check_update() {
@@ -66,18 +75,57 @@ check_update() {
   print -r -- "PASS: $label"
 }
 
+# The keepalive stub ticks every 50 ms while it runs; once update has returned,
+# the tick count must stop growing.
+check_keepalive_stopped() {
+  local label=$1 before after
+  if ! grep -q started "$ticks"; then
+    print -u2 -r -- "FAIL: $label (keepalive never started)"
+    return 1
+  fi
+  sleep 0.2
+  before=$(wc -l <"$ticks")
+  sleep 0.2
+  after=$(wc -l <"$ticks")
+  if [[ $before != "$after" ]]; then
+    print -u2 -r -- "FAIL: $label (ticks grew from $before to $after)"
+    return 1
+  fi
+  print -r -- "PASS: $label"
+}
+
+prelude=$'sudo -v\npass show nix/github-token\ngh auth token --hostname github.com\nfetch'
+sudo_ok=yes gh_ok=yes conflicted=no
 dirty=no can_switch=no moves_link_on_failure=no
-check_update 'failed activation exits nonzero' 1 switch
+
+conflicted=yes
+check_update 'conflicts stop update before asking for sudo' 1 ''
+conflicted=no
+sudo_ok=no
+check_update 'failed sudo authorization stops before reading secrets or fetching' 1 'sudo -v'
+sudo_ok=yes
+
+check_update 'failed activation exits nonzero' 1 "$prelude"$'\nswitch'
+check_keepalive_stopped 'sudo keepalive stops when update fails'
 can_switch=yes
-check_update 'retry still switches an inactive target after the fetch was recorded' 0 switch
-check_update 'unchanged active system is not switched' 0 ''
+check_update 'retry still switches an inactive target after the fetch was recorded' 0 "$prelude"$'\nswitch'
+check_update 'unchanged active system is not switched' 0 "$prelude"
 print /nix/store/old-system >"$active"
 can_switch=no moves_link_on_failure=yes
-check_update 'activation can fail after moving the active system link' 1 switch
+check_update 'activation can fail after moving the active system link' 1 "$prelude"$'\nswitch'
 can_switch=yes moves_link_on_failure=no
-check_update 'retry switches even if the failed activation already moved the link' 0 switch
-check_update 'successful retry clears the pending activation' 0 ''
+check_update 'retry switches even if the failed activation already moved the link' 0 "$prelude"$'\nswitch'
+check_update 'successful retry clears the pending activation' 0 "$prelude"
+
+print /nix/store/old-system >"$active"
+gh_ok=no
+check_update 'missing gh login warns but does not stop the update' 0 "$prelude"$'\nswitch'
+grep -q 'gh auth login' "$scratch/log" || { print -u2 -r -- 'FAIL: gh warning names gh auth login'; cat "$scratch/log" >&2; exit 1; }
+print -r -- 'PASS: gh warning names gh auth login'
+gh_ok=yes
+
 dirty=yes can_switch=no
-check_update 'failed activation does not commit or push a changed lockfile' 1 switch
+check_update 'failed activation does not commit or push a changed lockfile' 1 "$prelude"$'\nswitch'
 can_switch=yes
-check_update 'changed lockfile is pushed only after successful activation' 0 $'switch\ncommit\nbookmark\npush'
+check_update 'changed lockfile is pushed only after successful activation, without prompts' 0 "$prelude"$'\nswitch\ncommit\nbookmark\npush prompt=0'
+check_keepalive_stopped 'sudo keepalive stops when update succeeds'

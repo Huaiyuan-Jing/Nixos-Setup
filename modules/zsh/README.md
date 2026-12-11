@@ -134,6 +134,20 @@ confirm it still evaluates; a switch that already happened can be reverted with
 `sudo nixos-rebuild switch --rollback`. The caller's directory and directory
 stack are preserved, including on failure.
 
+Every interaction happens in the first seconds, before the first network step,
+so the run can be left unattended afterwards (ADR 0021). Right after the
+conflict check `update` runs `sudo -v` (the YubiKey touch or the password),
+reads `nix/github-token` from pass (any pinentry appears now) and checks
+`gh auth token --hostname github.com` locally (a logged-out gh or a locked
+keyring shows up now, as a warning). A background `_update_sudo_keepalive`
+refreshes the timestamp with `sudo -n -v` every 60 seconds; update's EXIT trap
+stops it on return, and because zsh skips that trap when Ctrl-C kills the
+subshell, the loop also exits as soon as its parent process is gone. Fetch is
+anonymous HTTPS (the repository is public). The push authenticates through
+gh's credential helper with `GIT_TERMINAL_PROMPT=0`: bad credentials fail at
+once instead of waiting for a username, and the commit stays local for a later
+`jj git push`.
+
 `nix flake update` resolves branch-tracking `github:` inputs through
 `api.github.com`. `update` passes the per-host token from
 `pass show nix/github-token` through `NIX_CONFIG` for that command only, raising
@@ -143,11 +157,12 @@ disk; see `docs/runbooks/security-rotation.md` for creation, copying and
 rotation.
 
 Every network step retries up to four times, five seconds apart, when the
-failure looks transient (DNS resolution, unreachable network, connection
-timeout or reset): `jj git fetch`, `jj git push` and the `nixos-rebuild switch`
-itself. This host's Wi-Fi drops its link periodically, and `update` should not
-abort over a few seconds of downtime. Any other failure -- authentication,
-missing repository, conflicts -- stops immediately.
+failure looks transient (DNS resolution, unreachable network, connection or
+operation timeout, reset, a 502/503/504 from the forge, a failed TLS handshake
+or a broken HTTP/2 stream — in both ssh and curl wording): `jj git fetch`,
+`jj git push` and the `nixos-rebuild switch` itself. This host's Wi-Fi drops its link periodically, and `update` should not
+abort over a few seconds of downtime. Any other failure -- authentication
+(including HTTP 403), missing repository, conflicts -- stops immediately.
 
 Each attempt runs under `script` (util-linux, already in the system path) so
 the child keeps a pseudo-terminal. Piping output — `tee` or command
@@ -184,7 +199,8 @@ source ~/Nixos-Setup/modules/zsh/zshrc.zsh
 ## Verify and apply
 
 ```sh
-zsh -f tests/zsh/update.zsh       # Simulates retry and publication without switching or pushing.
+zsh -f tests/zsh/update.zsh          # Simulates retry and publication without switching or pushing.
+zsh -f tests/zsh/update-helpers.zsh  # Keepalive, transient-error and rebuild helpers, sudo stubbed.
 nix flake check --no-build
 # Apply on each target host:
 sudo nixos-rebuild switch --flake ".#$(hostname)"
