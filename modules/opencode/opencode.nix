@@ -91,16 +91,16 @@
     cp ${./claude-usage/tui.tsx} "$out/tui.tsx"
   '';
 in {
-  # The only OpenCode CLI: nixpkgs' from-source build (v2). The third-party
-  # llm-agents `opencode2` was dropped because its persistent PTY daemon
-  # (`@opencode/pty`) is a dynamically linked glibc binary whose interpreter
-  # is `/lib64/ld-linux-x86-64.so.2`, which cannot exec on NixOS: every shell
-  # fell back to `process daemon unavailable; spawning shell command instead`,
-  # i.e. a fresh non-PTY shell per command. nixpkgs' wrapper disables
-  # auto-update, puts ripgrep on PATH and supplies the LD_LIBRARY_PATH its
-  # bundled native modules need; `/api/pty` yields a child with a fresh
-  # `/dev/pts`, its own session and a controlling tty (see README.md for the
-  # manual probe).
+  # The only OpenCode CLI: nixpkgs' from-source build (v2). Since 2.3 it runs
+  # agent shell commands under a persistent daemon (`opencode-pty`), a
+  # dynamically linked glibc binary whose interpreter is
+  # `/lib64/ld-linux-x86-64.so.2`; it execs only because `programs.nix-ld` is
+  # enabled (modules/system/apps.nix). Without it the server retries the start
+  # on every command, then logs `process daemon unavailable; spawning shell
+  # command instead` and spawns the shell itself.
+  # nixpkgs' wrapper disables auto-update, puts ripgrep on PATH and supplies
+  # the LD_LIBRARY_PATH its bundled native modules need (see README.md for
+  # the manual probe).
   # `modules/zsh/zshrc.zsh` keeps `opencode`/`oc` bound to it
   # (TERM=xterm-256color for TUI compatibility).
   home.packages = [pkgs.opencode vela];

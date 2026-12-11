@@ -11,11 +11,21 @@ Home Manager installs a single CLI on every host:
   provides the `LD_LIBRARY_PATH` (gcc runtime libs, wayland) the bundled native
   modules need. Update it with `nix flake update` and switch both hosts.
 - The third-party `llm-agents` flake and its `opencode2` package are **gone**.
-  Its v2.3 build embedded a persistent PTY daemon (`@opencode/pty`) built as a
-  dynamically linked glibc binary with interpreter `/lib64/ld-linux-x86-64.so.2`,
-  which NixOS cannot exec. Every shell then fell back to
-  `process daemon unavailable; spawning shell command instead`: a fresh, non-PTY
-  shell per command instead of a persistent terminal.
+- Since 2.3 OpenCode runs agent shell commands under a persistent process
+  daemon, `opencode-pty`. It unpacks the daemon to
+  `${XDG_CACHE_HOME:-~/.cache}/opencode/bin/opencode-pty/<version>/opencode-pty`.
+  The server's environment picks that directory: a server started inside a
+  direnv project uses the project's `.direnv/cache`. The binary is dynamically
+  linked against glibc only, with interpreter `/lib64/ld-linux-x86-64.so.2`.
+  NixOS cannot exec it without a loader, so `programs.nix-ld.enable` is set in
+  `modules/system/apps.nix`. Without the loader, the server retries the start
+  for every command, then spawns the shell itself
+  (`process daemon unavailable; spawning shell command instead`). Either way,
+  each command runs as a fresh, non-interactive `zsh -c` (stdin `/dev/null`, no
+  tty, no state carried between calls). The daemon only changes the parent
+  process: `opencode-pty daemon` instead of the server. nix-ld's compiled-in
+  default `NIX_LD` means an already-running server picks the loader up at the
+  next switch, without a restart or re-login.
 - Zsh keeps the familiar entry points in `modules/zsh/zshrc.zsh`:
 
   ```zsh
@@ -31,29 +41,31 @@ Home Manager installs a single CLI on every host:
   launched from Ghostty's native `TERM=xterm-ghostty`; `env` execs the binary
   directly, so the `opencode` wrapper does not recurse.
 
-The nixpkgs build allocates real PTYs with no extra configuration (Bun's native
-PTY support). The two properties that matter: a terminal created through
-`/api/pty` owns a fresh `/dev/pts`, is its own session leader and has a
-controlling tty; and a shell command leaves neither `process daemon unavailable`
-nor `Starting opencode-pty` in the server log. To verify by hand:
+Two properties matter: a terminal created through `/api/pty` owns a fresh
+`/dev/pts`, is its own session leader and has a controlling tty; and an agent
+shell command adds neither `process daemon unavailable` nor `Starting
+opencode-pty` to the server log. To verify by hand:
 
 ```sh
-# isolated state, then create a terminal and inspect the child:
+# the daemon runs and is the parent of agent shell commands:
+pgrep -af 'opencode-pty daemon'
+# an unpacked daemon must exec (prints a version, not a NixOS stub error):
+"${XDG_CACHE_HOME:-$HOME/.cache}"/opencode/bin/opencode-pty/*/opencode-pty --version
+# create a terminal, inspect the child, then delete it:
 opencode api post /api/pty -d '{}'
 ls -l /proc/<pid>/fd/0              # -> /dev/pts/N
 ps -o pid,sid,tty -p <pid>          # sid == pid, a new controlling terminal
-# and grep the log after running a shell command:
-grep -c 'process daemon unavailable' ~/.local/share/opencode/log/opencode.log   # -> 0
+opencode api delete /api/pty/<id>
+# run a shell command in a session, then confirm the counter did not grow:
+grep -c 'process daemon unavailable' ~/.local/share/opencode/log/opencode.log
 ```
 
-What the removed build got wrong: 2.3.0 started its embedded `@opencode/pty`
-daemon for every shell. That binary is dynamically linked against glibc with
-interpreter `/lib64/ld-linux-x86-64.so.2`, so it could never exec on NixOS; each
-command paid for the failed startup attempts and then ran in a fallback shell.
-The log markers above are exactly what it emitted (3 per shell in a probe), and
-2.2.6 emits none. Note that `/api/pty` itself worked in both builds — the
-regression lives in the persistent-process/shell path, so the log lines, not
-PTY allocation, are what to watch after an OpenCode update.
+`/api/pty` works even without nix-ld, so it proves nothing about the daemon.
+Watch the log markers after an OpenCode update instead: each failed shell left
+about three of them (two `Starting opencode-pty` retries, one fallback), and
+`~/.local/state/opencode/pty/<id>/service.json` never appeared. If a future
+daemon links a library beyond glibc, add it to `programs.nix-ld.libraries`;
+check with `/run/current-system/sw/share/nix-ld/lib/ld.so --list <binary>`.
 
 Two follow-ups when switching a host:
 

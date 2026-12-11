@@ -37,6 +37,16 @@
     yubioath-flutter
   ];
   services.pcscd.enable = true;
+  # nix-ld puts a loader at /lib64/ld-linux-x86-64.so.2 so generic glibc
+  # binaries can exec. OpenCode (>= 2.3) runs agent shell commands under a
+  # persistent daemon it unpacks to
+  # ${XDG_CACHE_HOME:-~/.cache}/opencode/bin/opencode-pty/<version>/opencode-pty,
+  # a glibc-only binary with that interpreter. Without a loader the server
+  # retries the start on every command, then spawns the shell itself
+  # ("process daemon unavailable" in the server log).
+  # nix-ld's compiled-in default NIX_LD covers processes started before the
+  # session variables existed. See modules/opencode/README.md.
+  programs.nix-ld.enable = true;
   # Snapper stays configured for manual snapshots (`snapper create`, the
   # btrfs-assistant GUI), but no timeline snapshots are taken automatically on
   # any host. The hourly timer still fires and exits without doing work because
