@@ -45,7 +45,7 @@ readlink() {
 _update_retry() {
   case "$*" in
     ('jj git fetch') print fetch >>"$trace"; print new >"$remote" ;;
-    ('jj git push') print -r -- "push prompt=${GIT_TERMINAL_PROMPT-unset}" >>"$trace" ;;
+    ('jj git push') print -r -- "push prompt=${GIT_TERMINAL_PROMPT-unset} askpass=${GIT_ASKPASS-unset}" >>"$trace" ;;
     (*) return 99 ;;
   esac
 }
@@ -58,6 +58,10 @@ _rebuild_host() {
   print /nix/store/target-system >"$active"
 }
 _update_sudo_keepalive() {
+  # $1 must be update's subshell, i.e. this background job's parent; zsh
+  # expands `cmd "$sysparams[pid]" &` after forking, which would pass the
+  # job's own pid and defeat the liveness check.
+  print -r -- "$1 $sysparams[ppid]" >"$scratch/keepalive-arg"
   print started >>"$ticks"
   while sleep 0.05; do print tick >>"$ticks"; done
 }
@@ -127,5 +131,12 @@ gh_ok=yes
 dirty=yes can_switch=no
 check_update 'failed activation does not commit or push a changed lockfile' 1 "$prelude"$'\nswitch'
 can_switch=yes
-check_update 'changed lockfile is pushed only after successful activation, without prompts' 0 "$prelude"$'\nswitch\ncommit\nbookmark\npush prompt=0'
+check_update 'changed lockfile is pushed only after successful activation, without prompts' 0 "$prelude"$'\nswitch\ncommit\nbookmark\npush prompt=0 askpass='
 check_keepalive_stopped 'sudo keepalive stops when update succeeds'
+
+read -r keepalive_arg keepalive_parent <"$scratch/keepalive-arg"
+if [[ $keepalive_arg != "$keepalive_parent" ]]; then
+  print -u2 -r -- "FAIL: keepalive watches the update subshell (got pid $keepalive_arg, parent is $keepalive_parent)"
+  exit 1
+fi
+print -r -- 'PASS: keepalive watches the update subshell'

@@ -174,7 +174,7 @@ update() (
   local remote_bookmark="master@origin"
   local host host_flake target_system active_system state_dir pending update_log changes commit_msg
   local conflicts lock_diff lock_changed
-  local github_token nix_config_extra update_status keepalive_pid
+  local github_token nix_config_extra update_status update_pid keepalive_pid
 
   conflicts="$(jj log -r '::@ & conflicts()' --no-graph -T 'commit_id ++ "\n"')" || return $?
   if [[ -n "$conflicts" ]]; then
@@ -192,7 +192,10 @@ update() (
     return 1
   fi
   zmodload zsh/system || return $?
-  _update_sudo_keepalive "$sysparams[pid]" &
+  # Read the pid before forking: zsh expands the arguments of `cmd … &` in the
+  # child, where $sysparams[pid] would be the keepalive's own pid.
+  update_pid=$sysparams[pid]
+  _update_sudo_keepalive "$update_pid" &
   keepalive_pid=$!
   trap 'kill "$keepalive_pid" 2>/dev/null' EXIT
 
@@ -303,9 +306,11 @@ update() (
 
     # No prompt may appear this late: with bad credentials git fails at once
     # instead of waiting for a username, and the commit stays local for a later
-    # `jj git push`.
+    # `jj git push`. GIT_TERMINAL_PROMPT=0 only covers the terminal; git asks
+    # GIT_ASKPASS, core.askPass and SSH_ASKPASS (a desktop dialog) first, and a
+    # set-but-empty GIT_ASKPASS stops that chain.
     echo "Pushing changes to remote..."
-    GIT_TERMINAL_PROMPT=0 _update_retry jj git push || return 1
+    GIT_TERMINAL_PROMPT=0 GIT_ASKPASS= _update_retry jj git push || return 1
   fi
 
 )

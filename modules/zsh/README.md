@@ -144,7 +144,9 @@ refreshes the timestamp with `sudo -n -v` every 60 seconds; update's EXIT trap
 stops it on return, and because zsh skips that trap when Ctrl-C kills the
 subshell, the loop also exits as soon as its parent process is gone. Fetch is
 anonymous HTTPS (the repository is public). The push authenticates through
-gh's credential helper with `GIT_TERMINAL_PROMPT=0`: bad credentials fail at
+gh's credential helper with `GIT_TERMINAL_PROMPT=0` and an empty
+`GIT_ASKPASS` (git consults `SSH_ASKPASS`, a desktop dialog, before the
+terminal setting; the empty value ends that chain): bad credentials fail at
 once instead of waiting for a username, and the commit stays local for a later
 `jj git push`.
 

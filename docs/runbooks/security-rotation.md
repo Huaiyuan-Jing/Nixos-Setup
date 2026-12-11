@@ -132,7 +132,7 @@ gh auth status                              # logged in to github.com, git proto
 git config --get-regexp '^credential\.'     # expects ... gh auth git-credential
 ```
 
-Revoke at https://github.com/settings/applications (Authorized OAuth Apps → GitHub CLI), then log in again on each Host. Optionally drop the scope gh does not need here: `gh auth refresh -h github.com --remove-scopes admin:public_key`. When gh is logged out, `update` warns at the start, and its push then fails at once (`GIT_TERMINAL_PROMPT=0`) instead of prompting; the commit stays local for a later `jj git push`.
+Revoke at https://github.com/settings/applications (Authorized OAuth Apps → GitHub CLI), then log in again on each Host. Optionally drop the scope gh does not need here: `gh auth refresh -h github.com --remove-scopes admin:public_key`. When gh is logged out, `update` warns at the start, and its push then fails at once (`GIT_TERMINAL_PROMPT=0`, empty `GIT_ASKPASS`) instead of prompting or opening an askpass dialog; the commit stays local for a later `jj git push`.
 
 ## Desktop sudo security keys
 
