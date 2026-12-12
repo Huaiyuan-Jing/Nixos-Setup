@@ -3,7 +3,8 @@ import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
-import { credentialsPath, fetchUsage, formatWindow, parseUsage, readCredentials, visibleUsage } from "./usage.mjs";
+import { credentialsPath, fetchUsage, parseUsage, readCredentials, visibleUsage, claudeReader } from "./claude.mjs";
+import { formatWindow } from "./panel.mjs";
 
 const now = Date.parse("2030-01-01T00:00:00Z");
 const reset = "2030-01-03T03:10:00.107930+00:00";
@@ -69,12 +70,12 @@ test("keeps a row with an invalid reset, without a countdown", () => {
 
 test("formats used percentage with bar and tone", () => {
   const warn = formatWindow({ label: "weekly", usedPercent: 75, resetsAt: resetMs }, now);
-  assert.equal(warn.bar, "[█████████░░░]");
+  assert.equal(warn.fill, "█████████");
   assert.equal(warn.percent, "75% used");
   assert.equal(warn.tone, "warning");
   assert.match(warn.reset, /2d 3h/);
   const zero = formatWindow({ label: "weekly", usedPercent: 0, resetsAt: null }, now);
-  assert.equal(zero.bar, "[░░░░░░░░░░░░]");
+  assert.equal(zero.empty, "░░░░░░░░░░░░");
   assert.equal(zero.tone, "success");
   assert.equal(formatWindow({ label: "5h", usedPercent: 95, resetsAt: null }, now).tone, "error");
 });
@@ -126,4 +127,29 @@ test("cached usage hides windows whose reset has passed", () => {
   assert.equal(visibleUsage({ usage: { windows: [usage.windows[0]] }, cached: true }, now), null);
   assert.equal(visibleUsage({ usage, cached: false }, now), usage);
   assert.equal(visibleUsage(null, now), null);
+});
+
+test("Claude caches temporary failures only for the same login and hides logout", async () => {
+  let credentials = { token: "first", plan: "max" };
+  let response = { status: "ok", usage: { windows: [{ label: "5h", usedPercent: 1, resetsAt: Date.now() + 60000 }] } };
+  const read = claudeReader(async () => credentials, async () => response);
+  const signal = new AbortController().signal;
+  assert.equal((await read(signal)).status, "ready");
+  response = { status: "error" };
+  assert.equal((await read(signal)).cached, true);
+  credentials = { token: "second", plan: "max" };
+  assert.deepEqual(await read(signal), { status: "unavailable" });
+  credentials = null;
+  assert.deepEqual(await read(signal), { status: "hidden" });
+});
+
+test("a rejected Claude login clears the cached reading even if the window is still open", async () => {
+  let response = { status: "ok", usage: { windows: [{ label: "weekly", usedPercent: 5, resetsAt: Date.now() + 60000 }] } };
+  const read = claudeReader(async () => ({ token: "fixture" }), async () => response);
+  const signal = new AbortController().signal;
+  await read(signal);
+  response = { status: "auth" };
+  assert.deepEqual(await read(signal), { status: "login" });
+  response = { status: "error" };
+  assert.deepEqual(await read(signal), { status: "unavailable" });
 });

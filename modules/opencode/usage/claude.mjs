@@ -1,15 +1,16 @@
-// Claude plan usage for the OpenCode sidebar. Reads Claude Code's OAuth login
+// Claude plan usage for the unified sidebar. Reads Claude Code's OAuth login
 // read-only and never refreshes it: refreshing rotates the refresh token and
 // could sign Claude Code out. The usage endpoint is the one `/usage` uses and
 // is undocumented, so every unexpected shape degrades to null/"error".
 import { homedir } from "node:os";
+import { createHash } from "node:crypto";
 import { open } from "node:fs/promises";
 import { constants } from "node:fs";
 import { isAbsolute, join } from "node:path";
+import { parseReset } from "./reset.mjs";
 
 const usageURL = "https://api.anthropic.com/api/oauth/usage";
 const maxCredentialBytes = 64 * 1024;
-const timestampPattern = /^(\d{4}-\d\d-\d\d)T\d\d:\d\d:\d\d(?:\.\d+)?(?:Z|[+-]\d\d:\d\d)$/;
 
 export function credentialsPath(env = process.env, home = homedir()) {
   const dir = env.CLAUDE_CONFIG_DIR;
@@ -35,16 +36,6 @@ export async function readCredentials(path) {
   } finally {
     await file?.close().catch(() => {});
   }
-}
-
-function parseReset(value) {
-  if (typeof value !== "string") return null;
-  const match = timestampPattern.exec(value);
-  if (!match) return null;
-  const day = new Date(`${match[1]}T00:00:00Z`);
-  if (!Number.isFinite(day.getTime()) || day.toISOString().slice(0, 10) !== match[1]) return null;
-  const time = Date.parse(value);
-  return Number.isFinite(time) ? time : null;
 }
 
 const validPercent = (value) => typeof value === "number" && Number.isFinite(value) && value >= 0 && value <= 100;
@@ -121,27 +112,27 @@ export function visibleUsage(last, now) {
   return windows.length ? { windows } : null;
 }
 
-const percentFormat = new Intl.NumberFormat("en-US", { maximumFractionDigits: 1 });
-const timeFormat = new Intl.DateTimeFormat("en-US", {
-  month: "short", day: "numeric", hour: "2-digit", minute: "2-digit", hourCycle: "h23",
-});
-
-function resetLabel(reset, now) {
-  const minutes = Math.max(0, Math.ceil((reset - now) / 60_000));
-  const days = Math.floor(minutes / 1440);
-  const hours = Math.floor(minutes / 60) % 24;
-  const duration = days ? `${days}d ${hours}h` : hours ? `${hours}h ${minutes % 60}m` : `${minutes}m`;
-  return ` · ${duration} ${timeFormat.format(reset).replace(/, /g, " ")}`;
-}
-
-export function formatWindow(window, now) {
-  const used = window.usedPercent;
-  const filled = used > 0 ? Math.max(1, Math.round(used * 12 / 100)) : 0;
-  return {
-    label: window.label,
-    bar: `[${"█".repeat(filled)}${"░".repeat(12 - filled)}]`,
-    percent: `${percentFormat.format(used)}% used`,
-    reset: window.resetsAt === null ? "" : resetLabel(window.resetsAt, now),
-    tone: used >= 90 ? "error" : used >= 70 ? "warning" : "success",
+export function claudeReader(read = readCredentials, request = fetchUsage) {
+  let last;
+  return async (signal) => {
+    const credentials = await read(credentialsPath());
+    if (!credentials) {
+      last = undefined;
+      return { status: "hidden" };
+    }
+    // In-memory cache guard only: never retain the credential with the reading.
+    const identity = createHash("sha256").update(credentials.token).digest("hex");
+    if (identity !== last?.identity) last = undefined;
+    const result = Number.isFinite(credentials.expiresAt) && credentials.expiresAt <= Date.now()
+      ? { status: "auth" } : await request(credentials.token, signal);
+    if (result.status === "auth") {
+      last = undefined;
+      return { status: "login" };
+    }
+    const cached = result.status !== "ok";
+    if (!cached) last = { identity, usage: result.usage };
+    const usage = last && visibleUsage({ usage: last.usage, cached }, Date.now());
+    if (!usage) return { status: "unavailable" };
+    return { status: "ready", plan: credentials.plan, windows: usage.windows, cached };
   };
 }

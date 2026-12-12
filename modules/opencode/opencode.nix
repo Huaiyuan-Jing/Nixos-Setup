@@ -6,8 +6,8 @@
 # ADR 0008). opencode is now a SINGLE default agent: the
 # generated config adds only recoverable output previews, shared workflow
 # instructions, Superpowers, the two pinned sidebar plugins (user-message
-# timeline + project sessions), the local OpenDesign and Claude usage panels,
-# the usage-limits TUI plugin configuration plus the OpenDesign GO Plus provider (no custom agents or pinned model). Native
+# timeline + project sessions), the local usage panel and the OpenDesign GO
+# Plus provider (no custom agents or pinned model). Native
 # auth decides the model at runtime (`opencode auth login`; ChatGPT/Codex
 # subscription first). No secret-shaped literal or provider key ever belongs in
 # this file.
@@ -31,6 +31,7 @@
 {
   config,
   inputs,
+  lib,
   pkgs,
   ...
 }: let
@@ -75,20 +76,11 @@
     hash = "sha256-huxW10qX7TKowIM9U2xFiLYx7FwYWfNFBlI238kmpAg=";
   };
   vela = pkgs.callPackage ./vela.nix {};
-  openDesignUsage = pkgs.runCommand "opendesign-usage-plugin" {} ''
+  usage = pkgs.runCommand "opencode-usage-plugin" {} ''
     mkdir -p "$out"
-    cp ${./opendesign-usage/index.ts} "$out/index.ts"
-    cp ${./opendesign-usage/quota.mjs} "$out/quota.mjs"
-    substitute ${./opendesign-usage/tui.tsx} "$out/tui.tsx" \
+    cp ${./usage}/{index.ts,rpc.ts,claude.mjs,codex.mjs,opendesign.mjs,providers.mjs,panel.mjs,reset.mjs} "$out/"
+    substitute ${./usage/tui.tsx} "$out/tui.tsx" \
       --replace-fail '@vela@' '${vela}/bin/vela'
-  '';
-  # Claude plan usage panel: reads Claude Code's own OAuth login read-only
-  # (~/.claude/.credentials.json) and never refreshes it (see README.md).
-  claudeUsage = pkgs.runCommand "claude-usage-plugin" {} ''
-    mkdir -p "$out"
-    cp ${./claude-usage/index.ts} "$out/index.ts"
-    cp ${./claude-usage/usage.mjs} "$out/usage.mjs"
-    cp ${./claude-usage/tui.tsx} "$out/tui.tsx"
   '';
 in {
   # The only OpenCode CLI: nixpkgs' from-source build (v2). Since 2.3 it runs
@@ -117,8 +109,7 @@ in {
         "${inputs.superpowers}"
         "${userTimeline}"
         "${sessionsSidebar}"
-        "${openDesignUsage}"
-        "${claudeUsage}"
+        "${usage}"
       ];
       # Full output stays on disk; this limits only the initial context preview.
       tool_output = {
@@ -156,10 +147,13 @@ in {
 
   xdg.configFile."opencode/token-economy.md".source = ./token-economy.md;
 
-  # Config for the manually installed `@mynameistito/opencode-usage-limits`
-  # TUI plugin (see README.md). The plugin package and its `cli.json` entry are
-  # runtime state per host; only this read-only configuration is declared here.
-  xdg.configFile."opencode/usage-limits.jsonc".source = ./usage-limits.jsonc;
+  # Retire only the old per-host pin. Let the CLI preserve the rest of cli.json.
+  home.activation.retireUsageLimits = lib.hm.dag.entryAfter ["linkGeneration"] ''
+    oldPlugin='@mynameistito/opencode-usage-limits@1.3.9'
+    if ${pkgs.gnugrep}/bin/grep -Fq "$oldPlugin" "${config.xdg.configHome}/opencode/cli.json" 2>/dev/null; then
+      run ${pkgs.opencode}/bin/opencode plugin remove "$oldPlugin"
+    fi
+  '';
 
   xdg.configFile."opencode/skills/matt".source = inputs.matt-skills;
   xdg.configFile."opencode/skills/uiux".source = "${inputs.uiux-skills}/.claude/skills";

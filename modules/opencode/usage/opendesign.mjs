@@ -1,21 +1,15 @@
 import { execFile } from "node:child_process";
+import { constants } from "node:fs";
+import { open } from "node:fs/promises";
+import { homedir } from "node:os";
+import { isAbsolute, join } from "node:path";
+import { parseReset } from "./reset.mjs";
 
 const workspacePattern = /^[a-z0-9][a-z0-9_-]{0,127}$/i;
 const creditPattern = /^(?:0|[1-9]\d{0,29})$/;
-const timestampPattern = /^(\d{4}-\d\d-\d\d)T\d\d:\d\d:\d\d(?:\.\d+)?(?:Z|[+-]\d\d:\d\d)$/;
 
 export function isWorkspaceID(value) {
   return typeof value === "string" && value === value.trim() && workspacePattern.test(value);
-}
-
-function parseReset(value) {
-  if (typeof value !== "string" || value !== value.trim()) return null;
-  const match = timestampPattern.exec(value);
-  if (!match) return null;
-  const day = new Date(`${match[1]}T00:00:00Z`);
-  const time = Date.parse(value);
-  if (!Number.isFinite(day.getTime()) || day.toISOString().slice(0, 10) !== match[1]) return null;
-  return Number.isFinite(time) ? time : null;
 }
 
 export function parseSnapshot(raw, workspaceID) {
@@ -63,26 +57,41 @@ export function visibleQuota(state, workspaceID, now) {
   return state.quota;
 }
 
-const percentFormat = new Intl.NumberFormat("en-US", { maximumFractionDigits: 2 });
-const timeFormat = new Intl.DateTimeFormat("en-US", {
-  month: "short", day: "numeric", hour: "2-digit", minute: "2-digit", hourCycle: "h23",
-});
-
-function resetLabel(reset, now) {
-  const minutes = Math.max(0, Math.ceil((reset - now) / 60_000));
-  const days = Math.floor(minutes / 1440);
-  const hours = Math.floor(minutes / 60) % 24;
-  const duration = days ? `${days}d ${hours}h` : hours ? `${hours}h ${minutes % 60}m` : `${minutes}m`;
-  return ` · ${duration} ${timeFormat.format(reset).replace(/, /g, " ")}`;
+export function quotaWindow(quota) {
+  return { label: "weekly", usedPercent: 100 - quota.remainingPercent, resetsAt: quota.resetsAt };
 }
 
-export function formatQuota(quota, now) {
-  const used = 100 - quota.remainingPercent;
-  const filled = used > 0 ? Math.max(1, Math.round(used * 12 / 100)) : 0;
-  return {
-    bar: `[${"█".repeat(filled)}${"░".repeat(12 - filled)}]`,
-    label: `${percentFormat.format(quota.remainingPercent)}% left`,
-    reset: quota.resetsAt === null ? "" : resetLabel(quota.resetsAt, now),
-    tone: used >= 90 ? "error" : used >= 70 ? "warning" : "success",
+export async function workspace() {
+  const xdg = process.env.XDG_CONFIG_HOME;
+  const path = join(xdg && isAbsolute(xdg) ? xdg : join(homedir(), ".config"), "opencode", "opendesign-workspace");
+  let file;
+  try {
+    file = await open(path, constants.O_RDONLY | constants.O_NONBLOCK);
+    const stat = await file.stat();
+    if (!stat.isFile() || stat.size > 256) return "";
+    const buffer = Buffer.alloc(257);
+    const { bytesRead } = await file.read(buffer, 0, buffer.length, 0);
+    const id = buffer.toString("utf8", 0, bytesRead).trim();
+    return bytesRead <= 256 && isWorkspaceID(id) ? id : "";
+  } catch {
+    return "";
+  } finally {
+    await file?.close().catch(() => {});
+  }
+}
+
+export function openDesignReader(velaPath) {
+  let last;
+  return async (signal) => {
+    const workspaceID = await workspace();
+    if (last?.workspaceID !== workspaceID) last = undefined;
+    if (!workspaceID) return { status: "hidden" };
+    const quota = await readQuota(velaPath, workspaceID, signal);
+    if (workspaceID !== await workspace() || signal.aborted) return { status: "hidden" };
+    if (quota) last = { workspaceID, quota };
+    const cached = !quota;
+    const visible = last && visibleQuota({ ...last, cached }, workspaceID, Date.now());
+    if (!visible) return { status: "unavailable" };
+    return { status: "ready", plan: "Go Plus", windows: [quotaWindow(visible)], cached };
   };
 }

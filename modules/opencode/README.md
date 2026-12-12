@@ -72,11 +72,8 @@ Two follow-ups when switching a host:
 - The executable is now `opencode`. Anything that still calls `opencode2` at
   runtime (a per-host systemd unit or alias for the TCP 4096 server) must be
   updated; nothing in this repo references it.
-- nixpkgs ships 2.2.6, one minor version behind the removed 2.3.0. The pinned
-  TUI plugin versions (`opencode-user-timeline` 0.2.4,
-  `opencode-sessions-sidebar` 0.2.0, `@mynameistito/opencode-usage-limits`
-  1.3.9) are config-load-checked, not visually mounted; if a panel fails to
-  mount after the switch, bump that plugin's pin in `opencode.nix`/`cli.json`.
+- Check the sidebar after a switch. If a published panel fails to mount,
+  check its version pin in `opencode.nix` against the installed CLI.
 
 OpenCode's background opacity in Ghostty is 0.95, controlled by the shared
 `background-opacity` and `background-opacity-cells` settings in
@@ -117,108 +114,42 @@ Both plugins are unpacked from these pinned tarballs at build time, so the local
 copies always match the prefetched versions; `opencode api get /api/plugin` on a
 running server lists them as active with the TUI feature.
 
-## Usage limits (TUI plugin)
+## Usage panel
 
-[`@mynameistito/opencode-usage-limits`](https://github.com/mynameistito/opencode-plugins/tree/main/packages/opencode-usage-limits) adds a `Usage Limits` sidebar block and prompt-footer quota hints for Codex, DeepSeek, OpenRouter, Z.AI, Synthetic, MiniMax, Moonshot/Kimi, Novita AI, OpenCode GO, Command Code, Qwen and Alibaba Token Plan.
+Home Manager installs one local [`opencode-usage`](usage/) plugin on both
+hosts. On activation it retires the old `@mynameistito/opencode-usage-limits@1.3.9`
+pin via `opencode plugin remove` and removes the managed `usage-limits.jsonc`.
+If another version remains in `opencode plugin list`, remove that exact package
+specifier once. No credential export or manual plugin installation is needed.
+The new plugin ignores legacy auth snapshots, including `usage-limits-auth.json`.
 
-The package is **TUI-only** (it exports only `./tui`), so it belongs in the runtime `~/.config/opencode/cli.json` rather than the generated `opencode.jsonc` `plugins` array. `cli.json` remains per-host runtime state, so install the package manually on each host, pinned to the exact version:
+The active provider appears first and its first limit or balance appears in the
+prompt footer. Click **Usage** or a provider to collapse it; selections persist.
+Click **Updated** or run `/usage-refresh` for an immediate refresh. `/usage-toggle`
+and the **Usage** commands in the command palette provide keyboard access.
+OpenCode's built-in `/usage` stays available. The meters show **percent used**
+and local reset times. They follow the active theme, with warning at 70% and
+error at 90%. Providers refresh independently every 60 seconds.
 
-```sh
-opencode plugin add @mynameistito/opencode-usage-limits@1.3.9
-opencode plugin list
-```
+| Provider | Source and setup |
+| --- | --- |
+| Codex | Active OpenAI ChatGPT browser or headless sign-in. OpenCode handles OAuth renewal. The plugin queries ChatGPT's `wham/usage` endpoint; some plans only report a weekly limit. |
+| Claude | Reads `${CLAUDE_CONFIG_DIR:-~/.claude}/.credentials.json` on the TUI host for Claude Code's usage API. Run `claude` to renew; only Claude Code refreshes its login. |
+| OpenDesign | Run `vela login` on the TUI host. Put the Go Plus [workspace ID](https://open-design.ai/cloud/dashboard) alone in `${XDG_CONFIG_HOME:-$HOME/.config}/opencode/opendesign-workspace`. Changes take effect without a reload. Reports the weekly Coding Plan allowance, excluding wallet and flagship credits. |
+| OpenCode GO | OpenCode Console's native rolling, weekly and monthly limits. If Console supplies no GO plan, the plugin checks the dedicated `opencode-go` integration. |
+| Command Code | Active `commandcode` key. Account scope comes from `whoami`. The monthly percentage is estimated from spent and remaining credits; it is omitted if the summary is unavailable. |
+| DeepSeek | Active `deepseek` key. Shows the balance for each currency separately. |
 
-`plugin add` installs the package and its `effect`/Solid dependencies into OpenCode's package cache and records the pinned entry in `cli.json`. This CLI version installs into the global configuration by default; to change the pin, remove the entry (`opencode plugin remove <package>`) and add the new exact version.
-
-The provider configuration is declared in [`modules/opencode/usage-limits.jsonc`](usage-limits.jsonc) for both hosts. **OpenAI/Codex, DeepSeek, OpenCode GO and Command Code** are enabled; the other non-CLI adapters stay enabled but are hidden while unauthenticated. `qwen` and `alibaba-token-plan` are off because neither host installs the Qwen/Bailian CLIs. Credentials are discovered per host; no secret belongs in the repo.
-
-OpenCode 2 keeps integrations in its own credential store, which is not always mirrored to `~/.local/share/opencode/auth.json` (the file the plugin reads). `deepseek`, `commandcode` and `opencode-go` therefore point at a per-host key file, `~/.config/opencode/usage-limits-auth.json` (mode 600), through `authPath`. Populate it from the stored integrations — this prefers a live OpenCode Console OAuth token for GO, because the older GO API keys can expire (`api_key_expired`, shown as "provider credentials were rejected"):
-
-```sh
-umask 077
-opencode auth export | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{const j=JSON.parse(s);const cc=j.find(x=>x.integrationID==="commandcode"&&x.active).value.key;const co=j.find(x=>x.integrationID==="opencode"&&x.active).value;const go=co.access&&co.expires>Date.now()?co.access:j.find(x=>x.integrationID==="opencode-go"&&x.active).value.key;process.stdout.write(JSON.stringify({commandcode:{key:cc},"opencode-go":{key:go}},null,2))})' \
-  > ~/.config/opencode/usage-limits-auth.json
-```
-
-The command above populates GO and Command Code only. Preserve those entries
-when adding `deepseek: { "key": "<active DeepSeek key>" }` from the active
-`deepseek` integration; never paste keys into the repository or chat. Re-export
-the DeepSeek entry when its key changes: an old legacy `auth.json` key can
-return HTTP 401 even while OpenCode's active integration works.
-
-Codex in plugin 1.3.9 requires a ChatGPT browser OAuth access token **and**
-`accountId` in the legacy OpenCode auth file, or a Codex-style `tokens` file via
-`authPath`. The newer `chatgpt-token-sharing` login is not equivalent: the
-observed token lacks a readable ChatGPT account ID and the usage endpoint
-rejects it with HTTP 401. Use ChatGPT browser authorization for usage access;
-do not switch the active model credential just to repair the panel. If the
-browser credential lives only in the native integration store, export it to a
-private Codex-style file and set `codex.authPath` locally (or explicitly mirror
-the browser OAuth entry to the legacy auth file). OAuth snapshots expire and
-must be refreshed; the plugin does not refresh them itself.
-
-The file is a snapshot: a Console OAuth access token currently lasts about two weeks, so rerun the command when GO stops refreshing. A long-lived GO API key from OpenCode Console, stored with `opencode auth login` and exported the same way, avoids that cadence. Restart OpenCode after changing the file.
-
-`codex` reads the ChatGPT plan usage from `https://chatgpt.com/backend-api/wham/usage` (`plan_type` plus the primary/secondary rate-limit windows). Its automatic OpenCode lookup only understands the legacy `~/.local/share/opencode/auth.json`; OpenCode 2 stores OAuth tokens in its SQLite credential store, so use a per-host Codex auth file instead. Generate `~/.codex/auth.json` (mode 600) from the active `chatgpt-browser` credential:
+OpenCode integrations are resolved server-side on each query. The plugin RPC
+returns only normalized readings. Missing connections are hidden; `Login required`
+indicates rejected or incompatible credentials. `Usage unavailable` indicates a
+failed lookup or an unexpected response. Claude and OpenDesign can show `cached`
+readings until reset for the same login or workspace. Other failures clear the
+reading. To verify the OpenAI connection after switching and run the local tests:
 
 ```sh
-umask 077
-mkdir -p ~/.codex
-opencode auth export | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{const j=JSON.parse(s);const c=j.find(x=>x.integrationID==="openai"&&x.active&&x.value.methodID==="chatgpt-browser");const v=c.value;process.stdout.write(JSON.stringify({tokens:{access_token:v.access,account_id:v.metadata.accountID}},null,2))})' > ~/.codex/auth.json
-```
-
-The adapter also falls back to this file when OpenCode auth is rejected. It is a snapshot too: the ChatGPT access token lasts about ten days, so rerun the command when the Codex panel reports credentials rejected. Restart OpenCode after changing the file.
-
-The generated configuration fixes the enabled provider set and the `authPath` values on both hosts; the key files themselves are runtime state. The `cli.json` entry is runtime state too, so `opencode plugin list` is the runtime confirmation.
-
-## OpenDesign Go Plus usage
-
-The separate `opendesign-usage` sidebar panel uses the workspace's real 7-day
-Coding Plan allowance and reset from Vela. It does not change `Usage Limits`,
-your default model, or provider authentication. The bar shows the portion
-used, as in `Usage Limits`; the text shows what is left. The wallet and
-flagship allowance are not shown.
-
-After switching to the configuration, run `vela login` as needed on each
-host where you want to track the subscription. This browser sign-in is
-separate from the OpenDesign inference API key and from the temporary probe.
-Put only the OpenDesign Cloud workspace ID on one line in
-`${XDG_CONFIG_HOME:-$HOME/.config}/opencode/opendesign-workspace`.
-The panel picks up changes to this file without `/reload`. Keep the file
-and the Vela login state local to the host. Select
-the workspace with the Go Plus subscription in the [Cloud console](https://open-design.ai/cloud/dashboard).
-
-If the panel reports `Quota unavailable`, check the workspace selection
-and `vela auth status`; reauthenticate if necessary. `cached` means a
-refresh failed; the previous value is hidden after its reported reset.
-Removing or renaming the workspace file stops polling; remove the local
-plugin entry from `opencode.nix` and switch to hide the panel completely.
-
-## Claude usage
-
-The local `claude-usage` sidebar panel shows the Claude plan usage that Claude
-Code's `/usage` reports: a `5h` row when the API reports one, then one row per
-weekly limit (`weekly`, plus model-scoped rows such as `weekly · Fable`).
-Limit kinds it does not recognise are left out rather than mislabelled. `usage-limits` 1.3.9 has no Claude adapter, so this panel
-lives in [`claude-usage/`](claude-usage/) and is built and enabled on both
-hosts by `opencode.nix`; no `cli.json` entry or key file is needed.
-
-It reads Claude Code's own login, `${CLAUDE_CONFIG_DIR:-~/.claude}/.credentials.json`,
-**read-only** and calls `GET https://api.anthropic.com/api/oauth/usage` every
-60 seconds. It never refreshes the OAuth token: a refresh rotates the refresh
-token and could sign Claude Code out. Claude Code (including OpenCode's Claude
-Agent provider, which runs it) refreshes the roughly 8-hour access token
-whenever it runs. If it has not run for longer, the panel keeps the last
-reading marked `cached` until that window resets, then shows `Login expired`;
-running `claude` once restores it. A host where Claude Code was never logged in
-shows `Login expired`.
-
-The endpoint is undocumented. Any unexpected response shows
-`Usage unavailable` rather than wrong numbers; update `claude-usage/usage.mjs`
-if Anthropic changes it. Run the tests with:
-
-```sh
-node --test modules/opencode/claude-usage/usage.test.mjs
+opencode api post /api/rpc/opencode-usage/read -d '{"input":{"provider":"openai"}}'
+node --test modules/opencode/usage/*.test.mjs
 ```
 
 ## Auth & models
@@ -257,7 +188,7 @@ opencode --version
 # registered. Both sidebar plugins should be active with the tui feature:
 opencode api get /api/plugin
 opencode api get /api/skill
-# The usage-limits TUI package is installed in the runtime cli.json:
+# Check that opencode-usage is local and the old usage-limits pin is gone:
 opencode plugin list
 # The resolved model windows should follow upstream defaults (no Sol override):
 opencode api get /api/model

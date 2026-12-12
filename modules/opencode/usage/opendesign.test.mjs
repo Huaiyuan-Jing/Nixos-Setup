@@ -3,7 +3,8 @@ import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
-import { formatQuota, isWorkspaceID, parseSnapshot, readQuota, visibleQuota } from "./quota.mjs";
+import { quotaWindow, isWorkspaceID, parseSnapshot, readQuota, visibleQuota } from "./opendesign.mjs";
+import { formatWindow } from "./panel.mjs";
 
 const workspaceID = "fixture-workspace";
 const now = Date.parse("2030-01-01T00:00:00Z");
@@ -17,18 +18,16 @@ const parse = (data) => parseSnapshot(JSON.stringify(data), workspaceID);
 test("uses the 7d allowance, not the wallet, for the sidebar meter", () => {
   const quota = parse(snapshot);
   assert.deepEqual(quota, { remainingPercent: 25, resetsAt: 1893640200000 });
-  const formatted = formatQuota(quota, now);
-  assert.equal(formatted.bar, "[█████████░░░]");
-  assert.equal(formatted.label, "25% left");
+  const formatted = formatWindow(quotaWindow(quota), now);
+  assert.equal(formatted.fill, "█████████");
+  assert.equal(formatted.percent, "75% used");
   assert.equal(formatted.tone, "warning");
   assert.match(formatted.reset, /2d 3h/);
 });
 
 test("zero is a valid exhausted quota", () => {
   const quota = parse({ ...snapshot, designPlanWindows: [{ ...window, remainingCredits: "0" }] });
-  assert.deepEqual(formatQuota(quota, now), {
-    bar: "[████████████]", label: "0% left", reset: formatQuota(parse(snapshot), now).reset, tone: "error",
-  });
+  assert.equal(formatWindow(quotaWindow(quota), now).percent, "100% used");
 });
 
 test("rejects incorrect workspace and billing scope", () => {
@@ -49,7 +48,7 @@ test("requires exactly one valid 7d window", () => {
 test("omits an invalid reset without losing a valid quota", () => {
   const quota = parse({ ...snapshot, designPlanWindows: [{ ...window, resetsAt: "2030-02-30T03:10:00Z" }] });
   assert.deepEqual(quota, { remainingPercent: 25, resetsAt: null });
-  assert.equal(formatQuota(quota, now).reset, "");
+  assert.equal(formatWindow(quotaWindow(quota), now).reset, "");
 });
 
 test("accepts only a bounded workspace identifier", () => {
