@@ -9,7 +9,7 @@ ALC285, side-firing speakers). The desktop has no declared presets.
 
 | Preset | Loaded when | Chain |
 |---|---|---|
-| `FW13 Pro Speakers` | `Speakers` route (autoload) | 60 Hz high-pass x16 → 10-band IIR EQ (measured curve, cuts above 200 Hz at half depth) → loudness ISO226-2023 → stereo base 0.3 → limiter (+4 dB in, −1 dB threshold) |
+| `FW13 Pro Speakers` | `Speakers` route (autoload) | 60 Hz Butterworth x4 high-pass → 10-band IIR EQ (measured curve, cuts above 200 Hz at half depth, 119 Hz boost dropped, input −9 dB) → loudness ISO226-2023 → stereo base 0.3 → limiter (+4 dB in, −1 dB threshold) |
 | `Flat` | `Headphones` route (autoload) and any other output (fallback: HDMI, Bluetooth, USB) | empty |
 | `General Clarity` | manual, for A/B listening | kchimbodza's ear-tuned chain (EQ, bass enhancer, exciter, multiband compressor, width 0.4, limiter) |
 
@@ -29,8 +29,8 @@ speaker correction never follows audio off the speakers.
   (github.com/stirlingsilver/fw13pro-customizations) and danielkiv's
   "Full and Steady" (github.com/danielkiv/fw13-full-and-steady), which cut the
   119 Hz boost to about +4 dB and dropped the compressor (it pumped). This
-  module uses IIR instead of linear-phase FFT for lower latency and adds the
-  60 Hz high-pass and 0.3 stereo width from the other community presets.
+  module uses IIR instead of linear-phase FFT for lower latency, adds a 60 Hz
+  high-pass and 0.3 stereo width, and re-stages the gain (see Tuning).
 - `General Clarity`: github.com/kchimbodza/easyeffects-fw13pro-presets
   (GPL-3.0), fetched at a pinned commit, not vendored.
 - Not used: Framework's official `fw13-easy-effects.json`
@@ -39,18 +39,29 @@ speaker correction never follows audio off the speakers.
 
 ## Tuning
 
-Loudness: the full-depth measured curve cuts the drivers' efficient
-0.5–4 kHz range by up to 18 dB, which left vocals ~21 dB down and the
-speakers too quiet even at maximum volume. `cutDepth` (0.5) scales the cuts
-above 200 Hz; bass bands keep their measured gain. Raise loudness with
-`cutDepth`, not the limiter: a biquad model of the chain puts bass peaks only
-~2 dB past the limiter threshold at +4 dB limiter input, versus ~5 dB at
-upstream's +8 dB, while vocals come out ~12 dB louder than at full depth.
+Measure, don't model. `scripts/easyeffects-measure.py [freq ...]` plays
+quiet sine tones through the loaded preset with the speakers at 5% and prints
+the gain per frequency relative to no processing (`Flat` reads 0.0 dB; set
+`LEVEL=-3` to see the limiter ceiling). Calculated curves missed both
+problems found this way:
+
+- The community `RLC (BT)` x16 high-pass "at 60 Hz" measured −43 dB at
+  100 Hz and −8 dB at 250 Hz, stripping voice fundamentals. Butterworth
+  (`BWC (BT)`) x4 measures −3 dB at 60 Hz and flat from 80 Hz.
+- With EQ input −19 dB the whole chain sat 8–11 dB below unity across
+  0.5–3 kHz: speech was barely audible at full volume. EQ input −9 dB with the
+  119 Hz boost dropped measures about +1 to +2.4 dB at 0.5–3 kHz (−1 dB at
+  2 kHz), +5 to +6 dB at 100–150 Hz and +8 dB at 8 kHz; full-scale input
+  stops at the −1 dBFS ceiling.
+
+`cutDepth` (0.5) scales the measured cuts above 200 Hz. The deep cuts sit in
+the drivers' most efficient range, so a larger value makes the speakers
+flatter but quieter. Re-measure after any change: a speech band below about
+0 dB is quieter than EasyEffects off.
 
 Presets are read-only Nix store symlinks, so the GUI cannot save over them.
 Tune by saving under a new name in the GUI, listen, then copy the values into
-`framework-13-pro.nix` and delete the scratch preset. Keep the EQ input gain at
-least as low as the largest boost so the limiter is not doing all the work.
+`framework-13-pro.nix` and delete the scratch preset.
 
 ## Deployment and checks
 

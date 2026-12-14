@@ -25,11 +25,13 @@
 
   # Measured correction curve for these speakers (u/bit0fun's measurement,
   # via u/lifeislikeavco's FW13SpeakersV2 and danielkiv's "Full and Steady",
-  # which tamed the 119 Hz boost to about +4 dB).
+  # which tamed the 119 Hz boost to about +4 dB). The boost is dropped here:
+  # with the half-depth cuts the bass already sits ~5 dB above the speech
+  # band (measured), and more makes the drivers rattle at full volume.
   eqBands = [
     [29.95262336730957 (-15.44)]
     [59.76333999633789 (-4.02)]
-    [119.24353790283203 4.08]
+    [119.24353790283203 0.0]
     [237.92214965820313 (-5.33)]
     [474.7170715332031 (-13.7)]
     [947.1851196289063 (-9.07)]
@@ -87,6 +89,9 @@ in {
         ];
 
         # Keeps sub-bass the drivers cannot reproduce from rattling them.
+        # Butterworth x4: measured -3 dB at 60 Hz, flat from 80 Hz. (The
+        # community presets' "RLC (BT)" x16 measured -43 dB at 100 Hz and
+        # -8 dB at 250 Hz, i.e. it removed the voice fundamentals.)
         "filter#0" = {
           balance = 0.0;
           bypass = false;
@@ -94,19 +99,21 @@ in {
           frequency = 60.0;
           gain = 0.0;
           input-gain = 0.0;
-          mode = "RLC (BT)";
+          mode = "BWC (BT)";
           output-gain = 0.0;
           quality = 0.0;
-          slope = "x16";
+          slope = "x4";
           type = "High-pass";
           width = 1.0;
         };
 
         # IIR rather than linear-phase FFT: no added latency for video/calls.
+        # Input -9 dB (upstream -19) puts the measured speech band (0.5-3 kHz)
+        # of the whole chain at about 0 to +2 dB instead of -8 to -11 dB.
         "equalizer#0" = {
           balance = 0.0;
           bypass = false;
-          input-gain = -19.0;
+          input-gain = -9.0;
           output-gain = 8.0;
           mode = "IIR";
           num-bands = builtins.length eqBands;
@@ -155,8 +162,8 @@ in {
         };
 
         # No compressor (it pumped); the limiter only catches peaks. With
-        # cutDepth 0.5 and +4 dB in, bass peaks reach ~2 dB past the threshold
-        # (upstream's +8 dB drove them ~5 dB in). Loudness belongs to cutDepth.
+        # the measured small-signal gain topping out near +6 dB (bass, 8 kHz),
+        # full-scale music peaks reach only a few dB past the threshold.
         "limiter#0" = {
           alr = false;
           alr-attack = 5.0;
