@@ -102,6 +102,10 @@ in {
 
   programs.sleepy-launcher.enable = true;
   programs.honkers-railway-launcher.enable = true;
+  # aagl `main` tracks nixos-unstable, but upstream left its release marker at
+  # 26.11 after the 27.05 branch-off. Skip the check only for 27.05; it returns
+  # at the next branch-off so a real branch mismatch still warns.
+  aagl.enableNixpkgsReleaseBranchCheck = lib.trivial.release != "27.05";
   virtualisation.podman.enable = true;
   # Host virtualisation baseline: KVM-accelerated QEMU reachable as the normal
   # user via qemu:///system. Guests, networks and GPU passthrough stay out of
