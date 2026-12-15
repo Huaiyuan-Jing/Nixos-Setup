@@ -169,6 +169,13 @@ removes_failure_logdirs() {
 check 'rebuild removes its private log directory on failure' removes_failure_logdirs
 check 'rebuild never calls script directly' [ ! -e "$scratch/direct-script" ]
 
+plain_timeline() {
+  local stage_start=0
+  local text=$(NO_COLOR=1 _update_step 'Activate')
+  [[ $text == *Activate* && $text != *$'\e'* ]]
+}
+check 'plain timeline keeps the stage name without ANSI escapes' plain_timeline
+
 if (( failures > 0 )); then
   print -u2 -r -- "$failures check(s) failed"
   exit 1

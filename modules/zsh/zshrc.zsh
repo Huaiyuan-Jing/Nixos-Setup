@@ -165,16 +165,56 @@ _rebuild_host() {
   done
 }
 
+# Resolve before update changes directory. Home Manager overrides with store paths.
+typeset -ga _update_report_cmd=(python3 "${${(%):-%x}:A:h}/update_report.py")
+_update_report() {
+  "${_update_report_cmd[@]}" "$@"
+}
+
+_update_step() {
+  local line="✓ $1  ·  $(( SECONDS - stage_start ))s"
+  if [[ -t 1 && -z ${NO_COLOR+x} && ${TERM-} != dumb ]]; then
+    print -r -- $'\e[32m'"$line"$'\e[0m'
+  else
+    print -r -- "$line"
+  fi
+  stage_start=$SECONDS
+}
+
+# Called from update's EXIT trap: even a failed commit or push follows a real
+# switch. Never retry or alter the exit status on account of the report.
+_update_finish() {
+  local result=$1
+  if [[ -n $keepalive_pid ]]; then
+    kill "$keepalive_pid" 2>/dev/null || :
+  fi
+  if [[ -n $switched_system ]]; then
+    _update_report record "$active_system" "$switched_system" "$before_gen" \
+      "$SECONDS" "$publication" || print -u2 -r -- "Activated · $publication · report unavailable"
+  fi
+  if (( result != 0 )); then
+    print -u2 -r -- "✗ $stage failed · ${SECONDS}s"
+  fi
+  return 0
+}
+
 # Update the flake via Jujutsu, rebuild this host, then commit and push flake.lock.
 update() (
+  if (( $# )); then
+    _update_report query "$@"
+    return $?
+  fi
   # Keep the caller's directory/stack unchanged on every exit path. Interactive
   # shells do not use errexit, so each fallible step must be checked explicitly.
   cd -- "$HOME/Nixos-Setup" || return 1
 
   local remote_bookmark="master@origin"
-  local host host_flake target_system active_system state_dir pending update_log changes commit_msg
+  local host host_flake target_system target_drv active_system state_dir pending update_log changes commit_msg
   local conflicts lock_diff lock_changed
   local github_token nix_config_extra update_status update_pid keepalive_pid
+  local -i SECONDS=0 stage_start=0
+  local stage=Preflight switched_system='' before_gen='?' publication='lock unchanged'
+  trap '_update_finish $?' EXIT
 
   conflicts="$(jj log -r '::@ & conflicts()' --no-graph -T 'commit_id ++ "\n"')" || return $?
   if [[ -n "$conflicts" ]]; then
@@ -197,7 +237,6 @@ update() (
   update_pid=$sysparams[pid]
   _update_sudo_keepalive "$update_pid" &
   keepalive_pid=$!
-  trap 'kill "$keepalive_pid" 2>/dev/null' EXIT
 
   # `nix flake update` resolves every branch-tracking GitHub input through
   # api.github.com. Unauthenticated requests share this public IP's 60/hour
@@ -219,11 +258,13 @@ update() (
     echo "gh is not logged in to github.com: the final push will fail. Run: gh auth login && gh auth setup-git" >&2
   fi
 
-  echo "Pulling latest changes via Jujutsu..."
+  _update_step 'Preflight & authorization'
+  stage='Repository sync'
+  echo "│  Fetching changes via Jujutsu..."
   _update_retry jj git fetch || return 1
 
   # Rebase the working copy onto the remote main branch to avoid divergence.
-  echo "Rebasing onto $remote_bookmark..."
+  echo "│  Rebasing onto $remote_bookmark..."
   jj rebase -d "$remote_bookmark" || return $?
 
   # A successful jj rebase may still introduce conflicts, including in parents
@@ -237,7 +278,9 @@ update() (
 
   lock_changed=0
 
-  echo "Updating nix flake..."
+  _update_step "$stage"
+  stage='Flake update'
+  echo "│  Updating flake inputs..."
   if [[ -n "$nix_config_extra" ]]; then
     update_log="$(NIX_CONFIG="${NIX_CONFIG:+$NIX_CONFIG$'\n'}${nix_config_extra}" nix flake update 2>&1)"
   else
@@ -255,7 +298,10 @@ update() (
     echo "nix flake update failed: no commit, push or rebuild performed." >&2
     return 1
   fi
-  printf '%s\n' "$update_log"
+  # Keep warnings visible, but fold the verbose revision list into the report.
+  printf '%s\n' "$update_log" | grep -vE "^([•·] (Updated|Added|Removed) input |  (→ |')|warning: updating lock file )" || :
+  _update_step "$stage"
+  stage='System evaluation'
 
   # Check if flake.lock has been modified in Jujutsu.
   lock_diff="$(jj diff -- flake.lock)" || return $?
@@ -269,26 +315,45 @@ update() (
   # outside update) says nothing about which generation is active on this Host.
   host="$(hostname)" || return $?
   host_flake=".#${host}"
-  target_system="$(nix eval --raw ".#nixosConfigurations.${host}.config.system.build.toplevel.outPath")" || return $?
+  # Reuse this evaluation for the preview: re-evaluating the whole flake
+  # can consume the entire dry-run timeout before it even queries a cache.
+  echo "│  Evaluating $host..."
+  target_system="$(nix eval --raw ".#nixosConfigurations.${host}.config.system.build.toplevel" \
+    --apply 's: s.outPath + "\n" + s.drvPath')" || return $?
+  target_drv="${target_system#*$'\n'}"
+  target_system="${target_system%%$'\n'*}"
   active_system="$(readlink -f -- /run/current-system)" || return $?
   state_dir="${XDG_STATE_HOME:-$HOME/.local/state}/nixos-setup"
   pending="$state_dir/update-${host}.pending"
+  _update_step "$stage · $host"
   if [[ "$lock_changed" -eq 1 || "$target_system" != "$active_system" || -e "$pending" ]]; then
+    stage='Activation'
+    before_gen=$(_update_report generation "$active_system") || before_gen='?'
+    echo "│  Estimating downloads and builds..."
+    _update_report preview "$target_drv" || echo '│  Estimate unknown'
+    stage_start=$SECONDS
     # Activation can move /run/current-system and still exit unsuccessfully.
     # Record the attempt before invoking sudo; only success clears it.
     mkdir -p -- "$state_dir" || return $?
     : >"$pending" || return $?
-    echo "Rebuilding and switching NixOS configuration..."
+    echo "│  Rebuilding and switching $host..."
     if ! _rebuild_host "$host_flake"; then
       echo "nixos-rebuild failed: flake.lock left uncommitted and unpushed." >&2
       return 1
     fi
+    switched_system="$(readlink -f -- /run/current-system)" || switched_system=''
+    [[ -n $switched_system ]] || print -u2 'Activated · cannot read active system for report'
+    if (( lock_changed )); then publication='not committed'; fi
+    _update_step "$stage"
+    stage='Clearing pending marker'
     rm -f -- "$pending" || return $?
   else
-    echo "Target system already active and flake.lock unchanged. No system rebuild needed."
+    print -r -- "└─ System is up to date · ${SECONDS}s"
   fi
 
   if [[ "$lock_changed" -eq 1 ]]; then
+    stage='Commit'
+    publication='commit failed, not pushed'
     # Extract the "Updated input" lines and their surrounding version lines.
     changes="$(printf '%s\n' "$update_log" | grep -A 2 'Updated input' | grep -v '^--$' | tr '\n' ' ')"
     changes="${changes% }"
@@ -301,7 +366,8 @@ update() (
     jj commit -m "$commit_msg" flake.lock || return $?
 
     # Move the master bookmark to the commit just created (@-).
-    echo "Moving master bookmark to the new commit..."
+    stage='Bookmark move'
+    publication='committed, bookmark move failed'
     jj bookmark move master --to @- || return $?
 
     # No prompt may appear this late: with bad credentials git fails at once
@@ -309,8 +375,12 @@ update() (
     # `jj git push`. GIT_TERMINAL_PROMPT=0 only covers the terminal; git asks
     # GIT_ASKPASS, core.askPass and SSH_ASKPASS (a desktop dialog) first, and a
     # set-but-empty GIT_ASKPASS stops that chain.
-    echo "Pushing changes to remote..."
+    stage='Push'
+    publication='committed, push failed'
+    echo "│  Pushing changes to remote..."
     GIT_TERMINAL_PROMPT=0 GIT_ASKPASS= _update_retry jj git push || return 1
+    publication='committed & pushed'
+    _update_step 'Commit & push'
   fi
 
 )

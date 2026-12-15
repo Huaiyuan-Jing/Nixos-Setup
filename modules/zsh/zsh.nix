@@ -101,7 +101,9 @@
       (lib.mkOrder 550 ''
         fpath+=(${config.programs.zsh.zsh-abbr.package}/share/zsh/zsh-abbr/completions)
       '')
-      (builtins.readFile ./zshrc.zsh)
+      (builtins.readFile ./zshrc.zsh + ''
+        _update_report_cmd=(${pkgs.python3}/bin/python3 ${./update_report.py})
+      '')
     ];
   };
 

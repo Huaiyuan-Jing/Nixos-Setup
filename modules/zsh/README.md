@@ -134,6 +134,46 @@ confirm it still evaluates; a switch that already happened can be reverted with
 `sudo nixos-rebuild switch --rollback`. The caller's directory and directory
 stack are preserved, including on failure.
 
+### Timeline and reports
+
+`update` times each stage. Before a switch it runs `nix build --dry-run`
+on the evaluated system derivation (15-second limit). Estimates depend on
+cache availability; missing data is marked unknown. The switch uses the
+native Nix progress display in the existing PTY so retries see the original
+diagnostics. After activation, the report compares the actual old and new
+systems, including Home Manager dependencies, and records publication status
+even if the push fails. A change from the booted kernel image recommends a
+reboot. Report failures do not trigger another switch or change its exit code.
+
+```sh
+update --last                  # Summary of the last successful switch
+update --last --full           # All version changes, additions and removals
+update --history               # Up to 30 saved reports for this host
+update --history 34 --full     # Most recent saved switch to generation 34
+update --diff 33 34            # Compare two existing generations
+update --diff 33 --full        # Compare generation 33 against the active system
+update --help
+```
+
+Queries run before authentication and perform no network or update operations.
+`--full` is optional for each individual report. Store names are not a list
+of explicitly installed apps. Common companion outputs such as `-doc` and
+`-dev` are folded into the base package if present in either system. The comparison removes
+common versions before classifying changes; an added version may coexist with
+an older one. Ambiguous version sets are shown together, not paired up.
+The bars rank new paths with the same name and version but a different hash.
+Sizes are uncompressed NAR sizes, **not** transfer sizes or disk space freed.
+
+The Python helper (`update_report.py`, pinned alongside Python by Home Manager)
+saves structured reports under `${XDG_STATE_HOME:-$HOME/.local/state}/nixos-setup/updates/<host>/`.
+It keeps the last 30 activation events, including repeated generations, with
+no command logs or credentials. `--history` and `--last` survive GC and start
+with the first switch performed by this version of `update`. `--diff` needs
+the generations still on disk but works for switches predating the helper.
+Use `NO_COLOR=1` to disable report colors.
+
+### Authorization and retries
+
 Every interaction happens in the first seconds, before the first network step,
 so the run can be left unattended afterwards (ADR 0021). Right after the
 conflict check `update` runs `sudo -v` (the YubiKey touch or the password),
@@ -209,6 +249,7 @@ source ~/Nixos-Setup/modules/zsh/zshrc.zsh
 ```sh
 zsh -f tests/zsh/update.zsh          # Simulates retry and publication without switching or pushing.
 zsh -f tests/zsh/update-helpers.zsh  # Keepalive, transient-error and rebuild helpers, sudo stubbed.
+python3 tests/zsh/update-report.py   # Package sets, history, preview and report rendering.
 nix flake check --no-build
 # Apply on each target host:
 sudo nixos-rebuild switch --flake ".#$(hostname)"

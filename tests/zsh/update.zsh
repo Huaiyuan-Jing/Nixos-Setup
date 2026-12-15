@@ -33,8 +33,8 @@ hostname() { print desktop; }
 nix() {
   case "$*" in
     ('flake update') ;;
-    ('eval --raw .#nixosConfigurations.desktop.config.system.build.toplevel.outPath')
-      print -r -- /nix/store/target-system ;;
+    ('eval --raw .#nixosConfigurations.desktop.config.system.build.toplevel --apply '*)
+      print -rl -- /nix/store/target-system /nix/store/target-system.drv ;;
     (*) print -u2 -r -- "Unexpected nix command: $*"; return 99 ;;
   esac
 }
@@ -45,7 +45,8 @@ readlink() {
 _update_retry() {
   case "$*" in
     ('jj git fetch') print fetch >>"$trace"; print new >"$remote" ;;
-    ('jj git push') print -r -- "push prompt=${GIT_TERMINAL_PROMPT-unset} askpass=${GIT_ASKPASS-unset}" >>"$trace" ;;
+    ('jj git push') print -r -- "push prompt=${GIT_TERMINAL_PROMPT-unset} askpass=${GIT_ASKPASS-unset}" >>"$trace"
+      [[ ${push_ok-yes} == yes ]] ;;
     (*) return 99 ;;
   esac
 }
@@ -102,6 +103,25 @@ prelude=$'sudo -v\npass show nix/github-token\ngh auth token --hostname github.c
 sudo_ok=yes gh_ok=yes conflicted=no
 dirty=no can_switch=no moves_link_on_failure=no
 
+: >"$trace"
+update --help >"$scratch/help"
+grep -q -- '--diff' "$scratch/help"
+for arg in --typo '--diff bad' '--history -1' '--last --diff' record preview; do
+  if update ${=arg} >"$scratch/query" 2>&1; then
+    print -u2 "FAIL: accepted $arg"
+    exit 1
+  fi
+done
+[[ ! -s "$trace" ]]
+print 'PASS: queries cannot fall through to update'
+_update_report() {
+  print -r -- "$*" >>"$scratch/reports"
+  case $1 in
+    generation) print 33 ;;
+    preview|record) return 1 ;; # Reporting failures must never alter update's result.
+  esac
+}
+
 conflicted=yes
 check_update 'conflicts stop update before asking for sudo' 1 ''
 conflicted=no
@@ -110,10 +130,16 @@ check_update 'failed sudo authorization stops before reading secrets or fetching
 sudo_ok=yes
 
 check_update 'failed activation exits nonzero' 1 "$prelude"$'\nswitch'
+grep -q '^preview /nix/store/target-system.drv$' "$scratch/reports"
+if grep -q '^record ' "$scratch/reports"; then exit 1; fi
 check_keepalive_stopped 'sudo keepalive stops when update fails'
 can_switch=yes
 check_update 'retry still switches an inactive target after the fetch was recorded' 0 "$prelude"$'\nswitch'
+grep -q '^record /nix/store/old-system /nix/store/target-system 33 .*unchanged' "$scratch/reports"
+: >"$scratch/reports"
 check_update 'unchanged active system is not switched' 0 "$prelude"
+[[ ! -s "$scratch/reports" ]]
+grep -q 'up to date' "$scratch/log"
 print /nix/store/old-system >"$active"
 can_switch=no moves_link_on_failure=yes
 check_update 'activation can fail after moving the active system link' 1 "$prelude"$'\nswitch'
@@ -133,6 +159,10 @@ check_update 'failed activation does not commit or push a changed lockfile' 1 "$
 can_switch=yes
 check_update 'changed lockfile is pushed only after successful activation, without prompts' 0 "$prelude"$'\nswitch\ncommit\nbookmark\npush prompt=0 askpass='
 check_keepalive_stopped 'sudo keepalive stops when update succeeds'
+grep -q '^record .*pushed' "$scratch/reports"
+push_ok=no
+check_update 'push failure records successful switch without masking failure' 1 "$prelude"$'\nswitch\ncommit\nbookmark\npush prompt=0 askpass='
+grep -q '^record .*push failed' "$scratch/reports"
 
 read -r keepalive_arg keepalive_parent <"$scratch/keepalive-arg"
 if [[ $keepalive_arg != "$keepalive_parent" ]]; then
