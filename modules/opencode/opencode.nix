@@ -6,7 +6,7 @@
 # ADR 0008). opencode is now a SINGLE default agent: the
 # generated config adds only recoverable output previews, shared workflow
 # instructions, Superpowers, the two pinned sidebar plugins (user-message
-# timeline + project sessions), the local usage panel and the OpenDesign GO
+# timeline + project sessions), the usage panel and plan_usage tool, and the OpenDesign GO
 # Plus provider (no custom agents or pinned model). Native
 # auth decides the model at runtime (`opencode auth login`; ChatGPT/Codex
 # subscription first). No secret-shaped literal or provider key ever belongs in
@@ -78,9 +78,11 @@
   vela = pkgs.callPackage ./vela.nix {};
   usage = pkgs.runCommand "opencode-usage-plugin" {} ''
     mkdir -p "$out"
-    cp ${./usage}/{index.ts,rpc.ts,claude.mjs,codex.mjs,opendesign.mjs,providers.mjs,panel.mjs,reset.mjs} "$out/"
-    substitute ${./usage/tui.tsx} "$out/tui.tsx" \
-      --replace-fail '@vela@' '${vela}/bin/vela'
+    cp ${./usage}/{rpc.ts,claude.mjs,codex.mjs,opendesign.mjs,providers.mjs,panel.mjs,reset.mjs,report.mjs,tool.mjs} "$out/"
+    for entry in index.ts tui.tsx; do
+      substitute "${./usage}/$entry" "$out/$entry" \
+        --replace-fail '@vela@' '${vela}/bin/vela'
+    done
   '';
 in {
   # The only OpenCode CLI: nixpkgs' from-source build (v2). Since 2.3 it runs

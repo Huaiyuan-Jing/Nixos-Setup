@@ -152,6 +152,16 @@ opencode api post /api/rpc/opencode-usage/read -d '{"input":{"provider":"openai"
 node --test modules/opencode/usage/*.test.mjs
 ```
 
+### Model tool
+
+The server plugin registers `plan_usage` as a direct tool with no arguments.
+It reports one line per connected OpenCode provider ID with the percentage
+used and reset time for each window, or the remaining pay-as-you-go balance.
+Each provider has a 60-second cache and a 15-second timeout; concurrent calls
+share pending reads. Unlike the panel, the tool reads Claude and OpenDesign
+logins on the **server host**, even without a TUI. If Console limits are
+unavailable, GO falls back to the `opencode-go` connection.
+
 ## Auth & models
 
 Model/provider are opencode-native **runtime state per host**: run `opencode auth login` on each machine (ChatGPT/Codex subscription first). Tokens live in opencode's own auth state on the host — never in the repo and never in pass.
