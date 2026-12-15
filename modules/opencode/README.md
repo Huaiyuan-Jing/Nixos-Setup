@@ -166,9 +166,49 @@ unavailable, GO falls back to the `opencode-go` connection.
 
 Model/provider are opencode-native **runtime state per host**: run `opencode auth login` on each machine (ChatGPT/Codex subscription first). Tokens live in opencode's own auth state on the host — never in the repo and never in pass.
 
-Both hosts get the OpenDesign GO Plus provider from `opencode.nix`, without changing their default model. After switching, connect the workspace key locally on each host (`opencode auth login opendesign --method key`). Existing OpenDesign credentials are reused. The model IDs are `opendesign/deepseek-v4.1-flash` (Standard) and `opendesign/deepseek-v4.1-flash-eco` (Eco). Both use OpenDesign Cloud's Chat Completions endpoint, not DeepSeek directly.
+### OpenDesign GO Plus model discovery
 
-If migrating from the earlier desktop-only setup, confirm the generated `~/.config/opencode/opencode.jsonc` contains `providers.opendesign` after switching. Then move the old `~/.config/opencode/opencode.json` to a backup **only if it contains nothing but the old OpenDesign definition and schema**; otherwise retain its unrelated settings. Use `/reload` and verify both models are still listed.
+Both hosts install the [OpenCode V2 discovery plugin](opendesign/) via
+`opencode.nix`. The provider remains OpenDesign Cloud's Chat Completions
+endpoint, with no default model override. The static model map is intentionally
+empty: configured entries would bypass runtime filtering.
+
+1. On **each host**, complete the Vela login and workspace setup in the usage
+   table above. Use the same workspace as the OpenDesign API key.
+2. If needed, connect the workspace key with
+   `opencode --standalone auth login opendesign --method key`. This uses the
+   same native credential store and avoids the shared service's intermittent
+   `Integration not found: opendesign` when saving a key. A configured
+   `OPENDESIGN_API_KEY` is supported when no saved login is selected.
+3. After switching, use `/reload` and allow background discovery to finish
+   before checking `/models`. A fresh standalone CLI process may exit before
+   the first refresh. The plugin does not call an inference endpoint.
+
+At startup and every six hours the plugin reads the authenticated
+`https://amr-link.open-design.ai/v1/models` inventory. If capability data
+is missing, the plugin consults matching OpenCode catalog entries for tool
+support, text/image inputs and limits. The explicit Flash 1214 and Eco IDs
+can inherit Flash family capabilities. These are hints, not a guarantee of
+the gateway's exact context limit. Unknown capabilities stay hidden.
+
+For every candidate, `vela billing preflight` must confirm the same workspace
+and model, eligible Plus membership, `modelCovered: true`, and available
+`coding_plan` funding. Wallet, unknown and non-tool models are excluded.
+For example, `opendesign/deepseek-v4.1-flash-1214` is separate from
+`opendesign/deepseek-v4.1-flash` and `opendesign/deepseek-v4.1-flash-eco`.
+Preflight is advisory, not a spending cap: actual billing depends on the
+workspace and remaining credits at request time.
+
+The plugin checks for local connection/workspace changes every minute.
+Temporary inventory outages can reuse approved IDs for at most 24 hours
+under `$XDG_CACHE_HOME/opencode/opendesign-models` (default `~/.cache`).
+Files are isolated by host, workspace and connection. No keys, raw responses
+or billing data are saved. A rejected API key or empty list clears the
+inventory; a missing billing confirmation excludes that model. If the provider
+is empty check the workspace, `vela login`, and reconnect the OpenDesign key
+on HTTP 401/403. Test with `node --test modules/opencode/opendesign/*.test.mjs`.
+
+If migrating from the earlier desktop-only setup, confirm the generated `~/.config/opencode/opencode.jsonc` contains `providers.opendesign` after switching. Then move the old `~/.config/opencode/opencode.json` to a backup **only if it contains nothing but the old OpenDesign definition and schema**; otherwise retain its unrelated settings. Use `/reload` and verify the eligible models are listed.
 
 ## Token economy with RTK
 

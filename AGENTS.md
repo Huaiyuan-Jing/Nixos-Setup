@@ -157,6 +157,8 @@ OpenCode runs with native per-host auth/model selection and one default agent (A
 
 Home Manager installs one local `opencode-usage` plugin (`modules/opencode/usage/`) for the sidebar, prompt footer and model-callable `plan_usage` tool (per-plan usage for choosing subagent models). Codex, GO, Command Code and DeepSeek use native OpenCode connections; Claude Code and Vela own their local logins. For usage sources, controls and migration from the old plugin, see `modules/opencode/README.md#usage-panel`. No auth snapshots are needed.
 
+For OpenDesign GO Plus model discovery, missing models or funding checks, read `modules/opencode/README.md#opendesign-go-plus-model-discovery`. The local `modules/opencode/opendesign/` plugin owns the model list; static entries bypass its funding filter.
+
 Two published TUI sidebar plugins load from pinned npm tarballs unpacked into the Nix store: `opencode-user-timeline` 0.2.4 (user-message timeline) and `opencode-sessions-sidebar` 0.2.0 (project sessions); their server parts advertise `tui: true`, so the panels mount without a `cli.json` entry. Model windows stay at OpenCode's upstream ChatGPT OAuth caps (GPT-6.1 Sol 500k input, GPT-6 Astra 272k input); the earlier per-model `limit` override that restored Sol's 1.05M catalog window was removed. Start with plain `opencode`; the existing per-host RTK plugin loads normally. Archify's CLI needs `nodejs` (installed in `modules/home/common.nix`).
 
 When changing OpenCode packages, configuration, skills, auth or token economy, read `modules/opencode/README.md` for the source-of-truth paths, deployment steps and runtime caveats. Tokens stay in OpenCode's native auth state, never in the repo or pass.

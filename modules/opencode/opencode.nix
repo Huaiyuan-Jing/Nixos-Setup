@@ -76,6 +76,13 @@
     hash = "sha256-huxW10qX7TKowIM9U2xFiLYx7FwYWfNFBlI238kmpAg=";
   };
   vela = pkgs.callPackage ./vela.nix {};
+  discovery = pkgs.runCommand "opendesign-discovery-plugin" {} ''
+    mkdir -p "$out/opendesign" "$out/usage"
+    cp ${./opendesign}/{models,cache}.mjs "$out/opendesign/"
+    cp ${./usage}/{opendesign,reset}.mjs "$out/usage/"
+    substitute ${./opendesign/index.ts} "$out/opendesign/index.ts" \
+      --replace-fail '@vela@' '${vela}/bin/vela'
+  '';
   usage = pkgs.runCommand "opencode-usage-plugin" {} ''
     mkdir -p "$out"
     cp ${./usage}/{rpc.ts,claude.mjs,codex.mjs,opendesign.mjs,providers.mjs,panel.mjs,reset.mjs,report.mjs,tool.mjs} "$out/"
@@ -112,6 +119,7 @@ in {
         "${userTimeline}"
         "${sessionsSidebar}"
         "${usage}"
+        "${discovery}/opendesign"
       ];
       # Full output stays on disk; this limits only the initial context preview.
       tool_output = {
@@ -128,20 +136,8 @@ in {
           maxTokensField = "max_tokens";
           reasoningField = "reasoning_content";
         };
-        models = let
-          flash = name: {
-            inherit name;
-            capabilities = {
-              tools = true;
-              input = ["text"];
-              output = ["text"];
-            };
-            limit.context = 1000000;
-          };
-        in {
-          "deepseek-v4.1-flash" = flash "DeepSeek V4.1 Flash Standard";
-          "deepseek-v4.1-flash-eco" = flash "DeepSeek V4.1 Flash Eco";
-        };
+        # Static entries would bypass the plugin's workspace funding checks.
+        models = {};
       };
     };
     force = true;
