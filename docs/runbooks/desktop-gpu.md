@@ -33,14 +33,18 @@ nix shell '.#nixosConfigurations.desktop.pkgs.python3' --command python3 -c \
 
 ## LocalLLM
 
-Stage the model snapshots under `/var/lib/localllm/models` using the pinned
-LocalLLM README. Startup needs a working B70 render node and does not download
-weights. Test inference separately; health alone does not prove offload.
+Desktop uses a vendored copy of `LocalLLM/nixos/swift.nix` in
+`hosts/desktop/localllm-swift.nix`. Sync this file when updating LocalLLM.
+Stage the two pinned Swift and DFlash2 snapshots under `/var/lib/localllm/models`
+and load the verified GRIMOIRE 1.10.30 archive into **system** Podman using
+the LocalLLM README. Startup is offline. PLE stays on SSD, and the container
+has a 16 GiB memory limit with no swap. Test inference separately.
 
 ```sh
 systemctl is-active localllm.service
 ss -ltn '( sport = :8080 )'  # 127.0.0.1 only
-curl --fail http://127.0.0.1:8080/health
+curl --fail http://127.0.0.1:8080/v1/models  # swift128-stagewin, dflash2, 4 slots
+sudo podman stats --no-stream localllm-swift
 systemd-inhibit --list       # The service can block suspend even while idle.
 ```
 

@@ -25,10 +25,10 @@ in {
     ./hardware-configuration.nix
     ./encrypted-pool.nix
     inputs.aagl.nixosModules.default
-    inputs.localllm.nixosModules.native
+    ./localllm-swift.nix
   ];
 
-  services.localllmNative.enable = true;
+  services.localllmSwift.enable = true;
 
   system.stateVersion = lib.mkForce "26.11";
   boot.lanzaboote = {
