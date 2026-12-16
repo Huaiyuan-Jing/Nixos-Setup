@@ -7,6 +7,5 @@
 /result-*
 /.direnv/
 /.scratch/
-/.superpowers/
 __pycache__/
 /modules/niri/niri/cfg/layout.kdl
