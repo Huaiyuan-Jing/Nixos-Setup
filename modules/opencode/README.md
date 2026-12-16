@@ -89,9 +89,9 @@ The manually hosted OpenCode 2 server uses TCP 4096 on both hosts. The firewall 
 
 `opencode.nix` generates `~/.config/opencode/opencode.jsonc` and the short `token-economy.md` instruction file. The schema-only baseline from ADR 0008 was extended with native output previews, workflow instructions, and the OpenDesign GO Plus provider. Default model selection and other provider settings remain native. OpenCode's built-in `opencode.provider.openai-context-caps` plugin therefore keeps its upstream ChatGPT OAuth caps (GPT-6.1 Sol: 500,000 input / 628,000 context; GPT-6 Astra: 272,000 input). An earlier per-model `providers.openai.models` override restored Sol's 1,050,000-token catalog window (922,000 input + 128,000 output); it was removed so the CLI matches upstream limits on both hosts.
 
-[Superpowers](https://github.com/obra/superpowers) replaces Addy's pack. The `superpowers` flake input pins v7.0.2 (`22f0b463`); the generated V2 `plugins` array points to its Nix store **repository directory**, which contains `index.js`. This follows the local-install option in the [upstream installation guide](https://github.com/obra/superpowers/blob/v7.0.2/.opencode/INSTALL.md) and [OpenCode V2 plugin loading](https://opencode.ai/v2/docs/plugins). Nix provides an immutable, dependency-free source shared by both hosts, so plugin loading needs no runtime package download. Superpowers requires OpenCode >= 2.0.4 and registers its skills plus the `using-superpowers` bootstrap itself. Home Manager removes the former managed `skills/agent-skills` link on activation; no Superpowers skill symlink or `skills.paths` entry is needed.
+Home Manager links nine complete skill directories under `~/.config/opencode/skills/<id>`. The links in `opencode.nix` select six [Matt Pocock](https://github.com/mattpocock/skills) skills, two [UI/UX](https://github.com/nextlevelbuilder/ui-ux-pro-max-skill) skills and [Archify](https://github.com/tt-a1i/archify). To update a source, bump its rev in `flake.nix`, run `nix flake lock`, check and switch both hosts. Verify the selected directories still contain `SKILL.md` and their supporting files. Archify's CLI needs Node.js >= 18 (`modules/home/common.nix`).
 
-The other packs remain pinned flake sources under `~/.config/opencode/skills`: `skills/matt` ([`github:mattpocock/skills`](https://github.com/mattpocock/skills), the whole repo), `skills/uiux` (`github:nextlevelbuilder/ui-ux-pro-max-skill`, its `.claude/skills` subtree), and `skills/archify` (`github:tt-a1i/archify`, its `archify/` subdir). Bump a source's pinned rev in `flake.nix` and run `nix flake lock` to update it, then check and switch both hosts. `opencode plugin update` does not update the Nix-managed local Superpowers source. Archify's CLI runs with `node bin/archify.mjs` (Node.js >= 18, provided by `modules/home/common.nix`); the skill package itself is dependency-free. `node_modules/` and `package*.json` stay per-host — do not sync them. The generated config registers the pinned Superpowers source, keeps Addy's input/link out, and links the three remaining skill packs on both hosts; `opencode api get /api/skill` lists every bundled Superpowers skill once the server is running.
+`OPENCODE_DISABLE_CLAUDE_CODE_SKILLS=1` skips global and project `.claude/skills` discovery. Claude's files and `CLAUDE.md` instructions are independent of this setting. Use `.opencode/skills` for project-specific additions. [OpenCode discovery](https://opencode.ai/docs/skills/) can also include `.agents/skills`, built-ins and other configured sources, so the total varies by project and version.
 
 ## Sidebar plugins
 
@@ -102,7 +102,7 @@ Two published TUI plugins add panels to the session sidebar on both hosts. They 
 | [`opencode-user-timeline`](https://github.com/huahai0202/opencode-user-timeline) | 0.2.4 | user-message timeline with click-to-jump | `Alt+U`, `/nodes`, command palette |
 | [`opencode-sessions-sidebar`](https://github.com/Mangome/opencode-sessions-sidebar) | 0.2.0 | the project's active sessions, click to switch | header to collapse, `/sessions-count` |
 
-Both packages ship built parts: a server entry (`dist/index.js` or `dist/server.js`) that advertises `tui: true`, and `dist/tui.js` through the package's `./tui` export. That is why they go in the generated `plugins` array next to Superpowers rather than `cli.json`: the TUI loads the TUI parts of the plugins its server loads, and both panels then mount in `sidebar.content`. `opencode plugin add` is deliberately not used — it would rewrite the Home Manager-generated `opencode.jsonc` on the next switch.
+Both packages ship built parts: a server entry (`dist/index.js` or `dist/server.js`) that advertises `tui: true`, and `dist/tui.js` through the package's `./tui` export. They go in the generated `plugins` array rather than `cli.json`: the TUI loads the TUI parts of the plugins its server loads, and both panels then mount in `sidebar.content`. `opencode plugin add` is deliberately not used — it would rewrite the Home Manager-generated `opencode.jsonc` on the next switch.
 
 `npmPlugin` in `opencode.nix` unpacks each tarball into a store directory. Bump one by editing its `version` and `hash`:
 
@@ -227,17 +227,17 @@ On each target host, switch its configuration from this checkout:
 sudo nixos-rebuild switch --flake ".#$(hostname)"
 ```
 
-OpenCode V2 watches configuration changes and reloads plugins automatically; use `/reload` to force a reload after switching. If a prior system switch installed the old pure-mode session variable, log out and back in after switching to clear the inherited value.
+OpenCode V2 watches configuration changes; `/reload` forces a config reload. The Claude discovery flag is a **server startup** setting. On first deployment, finish active work, log out and back in to inherit the Home Manager environment, then run `opencode service restart` if the old service is still running. For an immediate restart from an existing shell, use `OPENCODE_DISABLE_CLAUDE_CODE_SKILLS=1 opencode service restart`. Start a fresh session to avoid old instructions in conversation history.
 
 ```sh
 # Evaluate both hosts' Nix option/type surface and architecture:
 nix flake check --no-build
 # After switching, confirm the installed OpenCode 2 version:
 opencode --version
-# Superpowers should be active (server only); its bundled skills should be
-# registered. Both sidebar plugins should be active with the tui feature:
+# Both sidebar plugins should be active with the tui feature:
 opencode api get /api/plugin
-opencode api get /api/skill
+# After discovery finishes: nine managed skills plus built-ins in this repo.
+opencode api get /api/skill | jq -r '.data[].id' | sort
 # Check that opencode-usage is local and the old usage-limits pin is gone:
 opencode plugin list
 # The resolved model windows should follow upstream defaults (no Sol override):
@@ -245,7 +245,5 @@ opencode api get /api/model
 # Inspect the resolved config sources; projects can override global instructions:
 opencode debug config
 ```
-
-You can also ask OpenCode "Tell me about your superpowers" as suggested upstream. Invoke bundled skills by bare ID, for example `brainstorming` or `systematic-debugging`.
 
 `debug config` lists the resolved configuration sources; in 2.1.x it returns a source list rather than a merged config object. When capturing `opencode api` output in a script, redirect to a regular file: OpenCode 2.2.5 can truncate large responses when exiting with stdout connected to a pipe. Tool-preview truncation is upstream behavior that this configuration tunes but cannot remove. RTK itself remains per-host runtime state, and the removed proxy/model-routing architecture stays removed (ADR 0008).

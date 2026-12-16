@@ -40,22 +40,12 @@
       inputs.nixpkgs.follows = "nixpkgs";
     };
     localllm.url = "tarball+https://codeload.github.com/Huaiyuan-Jing/LocalLLM/tar.gz/de7a0c4a1713360e48aa1f2e48dfca8c92b8d84c58f3e6004924e9c628b17870";
-    # Superpowers v7.0.2: OpenCode V2 loads the pinned repo directory as a
-    # plugin; it registers skills and injects its workflow bootstrap.
+    # modules/opencode/opencode.nix selects individual skills from these pins.
     # Bump the rev here, then re-lock to update both hosts together.
-    superpowers = {
-      url = "github:obra/superpowers/22f0b463e7a5e579904dd6211a520321035526f7";
-      flake = false;
-    };
-    # Matt Pocock's skills supplement Superpowers.
-    # The whole repo is symlinked into ~/.config/opencode/skills/matt.
     matt-skills = {
       url = "github:mattpocock/skills/5b15a47f2d7150f545fbcacbfe381787fc0230dc";
       flake = false;
     };
-    # ui-ux-pro-max skill family (nextlevelbuilder). Synced declaratively into
-    # ~/.config/opencode/skills/uiux from the repo's .claude/skills subdir.
-    # Pinned to a rev; bump here to update, then re-lock.
     uiux-skills = {
       url = "github:nextlevelbuilder/ui-ux-pro-max-skill/4aad0584d92131626b16d4ff4d77f0455385013c";
       flake = false;

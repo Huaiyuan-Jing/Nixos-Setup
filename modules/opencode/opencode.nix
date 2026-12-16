@@ -5,23 +5,12 @@
 # the reasoning/coding/quick proxy aliases) is removed (ADR 0007 superseded by
 # ADR 0008). opencode is now a SINGLE default agent: the
 # generated config adds only recoverable output previews, shared workflow
-# instructions, Superpowers, the two pinned sidebar plugins (user-message
+# instructions, the two pinned sidebar plugins (user-message
 # timeline + project sessions), the usage panel and plan_usage tool, and the OpenDesign GO
 # Plus provider (no custom agents or pinned model). Native
 # auth decides the model at runtime (`opencode auth login`; ChatGPT/Codex
 # subscription first). No secret-shaped literal or provider key ever belongs in
 # this file.
-#
-# Skills: Superpowers is loaded as a V2 plugin from its pinned repo directory;
-# the plugin registers its skills and workflow bootstrap. The remaining packs
-# live under ~/.config/opencode/skills: `matt` comes from the matt-skills input
-# (github:mattpocock/skills, symlinked as the whole repo),
-# `uiux` comes from the pinned uiux-skills input
-# (github:nextlevelbuilder/ui-ux-pro-max-skill, its .claude/skills subtree),
-# `archify` comes from the pinned archify-skills input (github:tt-a1i/archify,
-# its archify/ subdir; its CLI runs on Node.js, installed in
-# modules/home/common.nix). node_modules/ and package*.json stay per-host
-# (build artifacts, gitignored by opencode itself).
 #
 # Model windows: OpenCode's built-in `opencode.provider.openai-context-caps`
 # plugin caps ChatGPT OAuth sign-ins (GPT-6.1 Sol: 500k input; GPT-6 Astra:
@@ -35,6 +24,8 @@
   pkgs,
   ...
 }: let
+  matt = "${inputs.matt-skills}/skills";
+  uiux = "${inputs.uiux-skills}/.claude/skills";
   # Published OpenCode 2 sidebar plugins. The npm tarball already contains the
   # built parts (`dist/index.js` or `dist/server.js` plus `dist/tui.js`), so it
   # is unpacked into a plain store directory and loaded like any local plugin
@@ -106,16 +97,16 @@ in {
   # (TERM=xterm-256color for TUI compatibility).
   home.packages = [pkgs.opencode vela];
 
+  # Skip global and project .claude/skills discovery, retaining CLAUDE.md.
+  home.sessionVariables.OPENCODE_DISABLE_CLAUDE_CODE_SKILLS = "1";
+
   # Normal startup retains locally installed plugins such as plugins/rtk.ts.
   xdg.configFile."opencode/opencode.jsonc" = {
     text = builtins.toJSON {
       "$schema" = "https://opencode.ai/config.json";
-      # Upstream's local V2 install requires the directory containing index.js:
-      # https://github.com/obra/superpowers/blob/v7.0.2/.opencode/INSTALL.md
       # The two sidebar plugins are local directories unpacked from their npm
       # tarballs; `plugin add` would rewrite this file on every switch.
       plugins = [
-        "${inputs.superpowers}"
         "${userTimeline}"
         "${sessionsSidebar}"
         "${usage}"
@@ -153,7 +144,14 @@ in {
     fi
   '';
 
-  xdg.configFile."opencode/skills/matt".source = inputs.matt-skills;
-  xdg.configFile."opencode/skills/uiux".source = "${inputs.uiux-skills}/.claude/skills";
+  # Link each complete skill (including tools and references) by its public ID.
+  xdg.configFile."opencode/skills/codebase-design".source = "${matt}/engineering/codebase-design";
+  xdg.configFile."opencode/skills/domain-modeling".source = "${matt}/engineering/domain-modeling";
+  xdg.configFile."opencode/skills/prototype".source = "${matt}/engineering/prototype";
+  xdg.configFile."opencode/skills/research".source = "${matt}/engineering/research";
+  xdg.configFile."opencode/skills/grilling".source = "${matt}/productivity/grilling";
+  xdg.configFile."opencode/skills/writing-for-agents".source = "${matt}/productivity/writing-for-agents";
+  xdg.configFile."opencode/skills/ui-ux-pro-max".source = "${uiux}/ui-ux-pro-max";
+  xdg.configFile."opencode/skills/ui-styling".source = "${uiux}/ui-styling";
   xdg.configFile."opencode/skills/archify".source = "${inputs.archify-skills}/archify";
 }

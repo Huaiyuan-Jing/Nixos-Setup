@@ -153,7 +153,7 @@ Steam runs with CachyOS's x86-64-v3-compiled Proton (`pkgs.proton-cachyos-bin_x8
 `modules/vpn/school.nix` installs the NM openconnect plugin + openconnect CLI. The connection profile is **runtime state** (created by `vpn-up.sh` on first run, like the Syncthing runtime config) because NM forks edited declarative profiles — see ADR `docs/adr/0006-school-vpn-access.md`. Usage: `scripts/vpn-up.sh [push|sms|code]` (default push) / `scripts/vpn-down.sh`, wired as zsh abbreviations `vpn` / `vpnd`; Duo is interactive every time. The pass entry `vpn/uiuc` (line 1 = NetID, line 2 = campus password) is set up interactively by vpn-up on first run if missing. The auth group constant `OpenConnect1 (Split)` lives in `scripts/vpn-up.sh` — if the school renames it, openconnect prints the valid groups on stderr.
 
 ### OpenCode (single default agent, nixpkgs build)
-OpenCode runs with native per-host auth/model selection and one default agent (ADR 0008). The only CLI is `opencode`, the **nixpkgs** from-source v2 build (`pkgs.opencode`) installed through Home Manager in `modules/opencode/opencode.nix`; the third-party `llm-agents` flake and its `opencode2` package were removed. Reason: `opencode2` v2.3 embedded its persistent PTY daemon (`@opencode/pty`) as a dynamically linked glibc binary with interpreter `/lib64/ld-linux-x86-64.so.2`, which cannot exec on NixOS; every shell degraded to `process daemon unavailable; spawning shell command instead` (a fresh non-PTY shell per command). The nixpkgs wrapper sets `OPENCODE_DISABLE_AUTOUPDATE`, puts `ripgrep` on `PATH` and supplies the `LD_LIBRARY_PATH` the bundled native modules need; `/api/pty` terminals work out of the box (Bun's native PTY). Since 2.3, agent shell commands run under a persistent process daemon that OpenCode unpacks to `${XDG_CACHE_HOME:-~/.cache}/opencode/bin/opencode-pty/<version>/opencode-pty`, a glibc-only binary with interpreter `/lib64/ld-linux-x86-64.so.2`; it execs only because `programs.nix-ld.enable` is set in `modules/system/apps.nix`. Without nix-ld the server retries the daemon start on every command and then spawns the shell itself (`process daemon unavailable; spawning shell command instead`); the regression returned when nixpkgs moved past 2.2.6. Either way each command is a fresh non-interactive `zsh -c` with no tty. After an OpenCode update, check that a shell command adds no `process daemon unavailable` / `Starting opencode-pty` to the server log. `modules/zsh/zshrc.zsh` binds `opencode` and `oc`, keeping `TERM=xterm-256color` for TUI compatibility. `modules/opencode/opencode.nix` configures recoverable output previews, short workflow instructions, the pinned Superpowers V2 plugin and the skill inputs symlinked under `~/.config/opencode/skills` (`matt`, `uiux`, `archify`). Superpowers loads from its Nix store repository directory and registers its own skills/bootstrap.
+OpenCode runs with native per-host auth/model selection and one default agent (ADR 0008). Home Manager installs `pkgs.opencode` in `modules/opencode/opencode.nix`. The persistent `opencode-pty` daemon needs `programs.nix-ld.enable` in `modules/system/apps.nix`; after an update, check that a shell command adds no `process daemon unavailable` / `Starting opencode-pty` to the server log. Each command runs as a fresh non-interactive `zsh -c` with no tty. `modules/zsh/zshrc.zsh` binds `opencode` and `oc`, keeping `TERM=xterm-256color` for TUI compatibility.
 
 Home Manager installs one local `opencode-usage` plugin (`modules/opencode/usage/`) for the sidebar, prompt footer and model-callable `plan_usage` tool (per-plan usage for choosing subagent models). Codex, GO, Command Code and DeepSeek use native OpenCode connections; Claude Code and Vela own their local logins. For usage sources, controls and migration from the old plugin, see `modules/opencode/README.md#usage-panel`. No auth snapshots are needed.
 
@@ -267,35 +267,11 @@ _This file is auto-maintained. Update when significant structural changes are ma
 
 ## Agent skills
 
-This repo uses [Superpowers](https://github.com/obra/superpowers). `modules/opencode/opencode.nix` loads the pinned `superpowers` flake input through OpenCode V2's `plugins` array. The plugin registers skills and injects the `using-superpowers` bootstrap. Invoke skills with their bare IDs through the native `skill` tool (for example, `brainstorming`, without the `superpowers:` prefix). When a request matches a skill's description, load it before acting and follow its workflow; an already-injected bootstrap does not need loading again.
-
-[Matt Pocock's skills](https://github.com/mattpocock/skills) are also installed on both hosts at `~/.config/opencode/skills/matt` from the pinned `matt-skills` input. They supplement the existing packs; the workflow mapping and `.scratch/` tracker conventions below remain the defaults.
-
-### Intent → skill mapping
-
-| Intent | Skill |
-| ------ | ----- |
-| New feature, design or unclear requirements | `brainstorming` |
-| Stress-test a plan / "grill me" | `grilling` (Matt) |
-| Breaking requirements into tasks | `writing-plans` |
-| Implementing an approved plan | `executing-plans` + `test-driven-development` |
-| Delegated implementation | `subagent-driven-development` |
-| Independent parallel tasks | `dispatching-parallel-agents` |
-| Bug, failing build or test, unexpected behaviour | `systematic-debugging` |
-| Review before merge / respond to review | `requesting-code-review` / `receiving-code-review` |
-| Completion claims | `verification-before-completion` |
-| Module/API boundary design | `codebase-design` (Matt) |
-| Niri/widget/HTML interface work | `ui-ux-pro-max` |
-| Architectural decision / ADR | `domain-modeling` (Matt) |
-| Finish a change | `finishing-a-development-branch` (use the repo's `jj` commands) |
-| Agent instructions / skills | `writing-for-agents` (Matt) / `writing-skills` |
-| Superpowers installation or discovery problems | `diagnosing-superpowers` |
-
-Ground framework/library choices in official docs, and review high-stakes or irreversible changes before applying them. For secrets or exposure changes, use this repo's threat model. Superpowers' Git examples must be adapted to this repo's `jj` workflow; commits use `jj commit`, followed by `jj bookmark move master --to @-`.
+Use the skills selected in `modules/opencode/opencode.nix` on demand. Adapt any Git examples to this repo's `jj` workflow. Review high-stakes or irreversible changes before applying them. For secrets or exposure changes, use this repo's threat model.
 
 ### Issue tracker
 
-Issues live as markdown files under `.scratch/<feature-slug>/` (local-markdown tracker; the directory is gitignored, so tickets never enter public history). `brainstorming` and `writing-plans` use this tracker instead of their default `docs/superpowers/` paths: `spec.md` holds the design/plan and `issues/` holds one file per task. See `docs/agents/issue-tracker.md`.
+For tracked work, use `.scratch/<feature-slug>/` (gitignored): `spec.md` holds the design/plan and `issues/` holds one file per task. See `docs/agents/issue-tracker.md`.
 
 ### Triage labels
 
