@@ -1,20 +1,5 @@
 #!/usr/bin/env bash
-# Rotate the UIUC campus password across this Host's WiFi profiles.
-# See docs/runbooks/security-rotation.md ("Rotate the UIUC password").
-#
-# Usage: uiuc-wifi.sh [pause|apply|resume|verify]
-#
-#   pause   disable autoconnect on the campus profiles — a stale secret must
-#           not keep retrying (every failed login extends the account lockout)
-#   apply   push `pass vpn/uiuc` line 2 plus server-certificate validation into
-#           every campus profile (the password lives in one place: pass)
-#   resume  re-enable autoconnect (only after `verify` succeeded)
-#   verify  connect once and check wpa_supplicant for a successful EAP-MSCHAPV2
-#           (forces a fresh EAP exchange and restores the prior autoconnect)
-#
-# Profile *names* differ per Host (framework: `eduroam`, desktop:
-# `eduroam-manual`), so profiles are discovered by SSID, not by name. The
-# password never touches the repository or argv beyond the nmcli call itself.
+# Run pause → apply → verify → resume locally. See docs/runbooks/security-rotation.md.
 set -euo pipefail
 
 SSIDS=(IllinoisNet eduroam) # campus SSIDs with 802.1X credentials
@@ -26,8 +11,7 @@ usage() {
   sed -n '2,13p' "$0" | sed 's/^# \{0,1\}//'
 }
 
-# Connection names whose SSID is one of $SSIDS. `connection show` lists no
-# SSID field, so read it per WiFi profile.
+# Profile names vary by host; match by SSID.
 campus_profiles() {
   local name type ssid s
   while IFS=: read -r name type; do
@@ -90,9 +74,7 @@ case "${1:-}" in
   verify)
     require_profiles
     target="${profiles[0]}"
-    # An already-active profile reports success without re-authenticating, so
-    # force a fresh EAP exchange. autoconnect is parked meanwhile so NM does not
-    # race us, and restored to its prior value on the way out.
+    # Force fresh EAP authentication without racing autoconnect.
     prev_autoconnect=$(nmcli -g connection.autoconnect connection show "$target")
     nmcli connection modify "$target" connection.autoconnect no
     if [[ "$(nmcli -g GENERAL.STATE connection show "$target")" == "activated" ]]; then
@@ -104,8 +86,7 @@ case "${1:-}" in
     if timeout 60 nmcli connection up "$target"; then
       if ! journalctl -u wpa_supplicant -n 1 >/dev/null 2>&1; then
         echo "note: cannot read the system journal — a successful connect is the only evidence" >&2
-      # `grep -q` would close the pipe early and trip `pipefail` with SIGPIPE,
-      # so read the whole (small, time-boxed) window.
+      # Avoid grep -q: early SIGPIPE would trip pipefail.
       elif journalctl -u wpa_supplicant --since "$mark" --no-pager 2>/dev/null |
         grep 'EAP-MSCHAPV2: Authentication succeeded' >/dev/null; then
         echo "verified: $target"

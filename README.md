@@ -1,32 +1,47 @@
 # NixOS Setup
 
-Flake-based NixOS configuration for the HYJING machines (Framework laptop + desktop PC), with a shared kernel policy and Syncthing-synced user data.
+Shared NixOS and Home Manager configuration for a Framework laptop and desktop.
+For a fresh installation, start with [onboarding](docs/runbooks/onboarding.md).
 
-## New machine? Run the onboarding runbook
+## Apply a change
 
-On a fresh NixOS install (LUKS + UEFI, user `hyjing`), follow [`docs/runbooks/onboarding.md`](docs/runbooks/onboarding.md): preflight → clone → hostname → hardware config → tailscale → Syncthing device id → mesh entry → host files → build. Per-host secrets (pass, PGP subkeys, Syncthing GUI password) are in [`docs/runbooks/security-rotation.md`](docs/runbooks/security-rotation.md).
+From `~/Nixos-Setup` on each target host:
 
-## Overview
+```sh
+jj status
+nix flake check --no-build
+sudo nixos-rebuild switch --flake ".#$(hostname)"
+```
 
-- **Hosts**: `hosts/<name>/` — one directory per machine (hardware config + role-specific options)
-- **Mesh**: `modules/mesh/mesh.json` — single declaration of per-host tailnet IPs, Syncthing IDs (including external devices), and the shared SSH port. Syncthing keeps its default transfer/discovery ports and its loopback-only GUI; the shared exposure module owns the firewall allowances.
-- **Kernel**: precompiled cachyos-lto from Chaotic's binary cache — Zen 4 for desktop's Ryzen 7 7800X3D, generic x86-64 for Framework's Core Ultra 5 325 and other hosts; see [`modules/kernel/README.md`](modules/kernel/README.md)
-- **Shell**: Zsh managed by Home Manager, with Fish-compatible autosuggestions, syntax highlighting, completion, prefix history search, `zsh-abbr` abbreviations, a Starship prompt and zoxide `z`/`zi` directory jumping. Fish's former shortcuts and the `update` function live in [`modules/zsh/`](modules/zsh/); [ADR 0016](docs/adr/0016-zsh-replaces-fish.md) records the migration.
-- **OpenCode 2**: `opencode` is the only OpenCode CLI, installed through Home Manager from **nixpkgs** as a from-source v2 build (minimal generated config; skills synced from pinned flake inputs). The third-party `llm-agents`/`opencode2` package was removed: its persistent PTY daemon is a dynamically linked glibc binary that cannot exec on NixOS, so every shell fell back to a fresh non-PTY shell. nixpkgs' build allocates real PTYs (`/api/pty` yields a child with its own session and controlling tty); zsh binds `opencode` and `oc` with `TERM=xterm-256color`. Models/auth are per-host opencode-native — run `opencode auth login` (ChatGPT/Codex subscription first). The local model-routing proxy was removed (ADR 0008). See [`modules/opencode/README.md`](modules/opencode/README.md) for updates and verification.
-- **Sync**: Documents, Code and CalibreLib synced through Syncthing. Code is limited to the two Nix hosts plus the TrueNAS; build output is excluded by the declarative rules in `modules/syncthing/ignores.nix`, so switching machines does not upload `target/`, `.targets/` or `.direnv/`.
+`jj status` snapshots new files so the Git-backed flake can see them. For
+kernel changes, check [cache availability and boot recovery](docs/runbooks/boot.md)
+before switching. Reboot to load a new kernel or initrd.
 
-## Temporary GTK2 compatibility
+The Zsh `update` function also fetches, rebases and updates dependencies. It
+switches **this host only**, then publishes the lockfile on success. After a
+lock update, check both hosts with `nix flake check --no-build`. `update --last`,
+`--history` and `--diff` inspect reports without updating. See `update --help`.
 
-Lutris' upstream FHS game runtime still includes 64-bit and 32-bit GTK2.
-`modules/system/common.nix` allows only the `gtk+` package's `broken` problem with
-a warning; other broken packages remain blocked. GTK2 is scheduled
-for removal before NixOS 27.05. Drop this exception once Lutris no longer
-needs GTK2; do not enable global `allowBroken`.
+## Operational notes
 
-## Architecture
+- [Credentials and campus Wi-Fi](docs/runbooks/security-rotation.md) · [Desktop GPU and LocalLLM](docs/runbooks/desktop-gpu.md) · [OpenCode](modules/opencode/README.md) · [Design decisions](docs/adr/README.md)
+- Niri reads the checkout live. Keep `modules/niri/niri/cfg/layout.kdl`
+  local to each host. Run `niri validate` and inspect `niri msg outputs`.
+- For project language tools, enter the devShell **before** launching `nvim`.
+  A file-manager launch inherits the graphical session instead. Check `:ProjectTools`.
+  The editor is adapted from [wverac/nixvim](https://github.com/wverac/nixvim/tree/6f5f98ff07b19ab09657a530f992b3ccc989b5af).
+- On Framework, save EQ edits as a new preset and measure the loaded chain with
+  `scripts/easyeffects-measure.py`. Aim for roughly 0 dB or more at 0.5–3 kHz.
+  Confirm `easyeffects -a output` changes to `Flat` on headphones.
 
-The diagram is rendered on demand with [archify](https://github.com/tt-a1i/archify) from
-[`docs/architecture/architecture.json`](docs/architecture/architecture.json). No rendered
-export is committed: the JSON is the single source, so the picture cannot drift from it.
-The graph shows the always-on mesh; the on-demand school VPN (outbound OpenConnect on both
-hosts) appears in the exposure card.
+## Focused checks
+
+```sh
+nix eval --impure --file tests/network/ssh-ports.nix
+nix eval --impure --file tests/easyeffects/framework-presets.nix
+bash tests/syncthing/pairing.sh
+zsh -f tests/zsh/update.zsh
+zsh -f tests/zsh/update-helpers.zsh
+python3 -B tests/zsh/update-report.py
+node --test modules/opencode/{usage,opendesign}/*.test.mjs
+```

@@ -1,21 +1,18 @@
 {pkgs, ...}: let
   # Piper supplies the local path as $1.
-  # https://github.com/yazi-rs/plugins/tree/main/piper.yazi
   pipe = selector: command:
     selector // {run = "piper -- timeout 20s ${command}";};
 in {
   programs.yazi = {
     enable = true;
     package = pkgs.yazi.override {_7zz = pkgs._7zz-rar;};
-    # The exact current upstream wrapper lives in ../zsh/zshrc.zsh.
+    # ../zsh/zshrc.zsh supplies the upstream wrapper.
     enableZshIntegration = false;
     enableBashIntegration = false;
     enableFishIntegration = false;
     enableNushellIntegration = false;
     shellWrapperName = "y";
 
-    # nixpkgs already wraps file, 7zz, ffmpeg, jq, poppler, fd, rg, fzf,
-    # zoxide, ImageMagick, chafa and resvg. Keep that native preview coverage.
     extraPackages = with pkgs; [
       coreutils
       glow
@@ -35,19 +32,12 @@ in {
     ];
     plugins = {
       piper = pkgs.yaziPlugins.piper;
-      # Renders the Starship prompt in Yazi's header. setup = true makes Home
-      # Manager emit require("starship"):setup() into init.lua.
       starship = {
         package = pkgs.yaziPlugins.starship;
         setup = true;
       };
-      # Keep the native `f` filter; `F` opts into continuous filtering.
-      "smart-filter" = pkgs.yaziPlugins.smart-filter;
-      # Paste into the hovered directory, or into the CWD when a file is hovered.
-      "smart-paste" = pkgs.yaziPlugins.smart-paste;
-      # File-level system clipboard; wl-clipboard is already in extraPackages.
-      # Yazi 26.9.1 reserves the plugin name `clipboard` for its built-in one,
-      # so the custom plugin must use a different name.
+      inherit (pkgs.yaziPlugins) smart-filter smart-paste;
+      # Yazi reserves `clipboard` for its built-in plugin.
       system-clipboard = pkgs.yaziPlugins.clipboard;
     };
 
@@ -57,9 +47,7 @@ in {
         {mime = "vfs/*"; run = "vfs";}
         {mime = "null/*"; run = "null";}
         (pipe {url = "*.{md,markdown,mdown,mkd,MD}";} ''glow --style "$t" --width "$w" -- "$1"'')
-        # Text extraction only: no Office macros, notebook execution or browser.
-        # --sandbox restricts Pandoc readers to the explicitly supplied file.
-        # https://pandoc.org/MANUAL.html#option--sandbox
+        # Restrict Pandoc readers to the file being previewed.
         (pipe {url = "*.{docx,odt,rtf,epub,fb2,ipynb,html,htm,xhtml,rst,org,tex,DOCX,ODT,RTF,EPUB,HTML}";}
           ''pandoc --sandbox --quiet --to=plain --wrap=auto --columns="$w" -- "$1"'')
         (pipe {url = "*.{doc,DOC}";} ''catdoc -w "$1"'')
@@ -76,15 +64,12 @@ in {
         # Metadata for formats without a reliable text reader in this pin.
         (pipe {url = "*.{pptx,ods,odp,mobi,azw,azw3,PPTX,ODS,ODP}";} ''exiftool -- "$1"'')
       ];
-      # The documented append hook replaces only the native file fallback.
       append_previewers = [
         (pipe {url = "*";} ''sh -c 'file --brief -- "$1"; hexyl --length=4096 --border=none --terminal-width="$w" -- "$1"' sh "$1"'')
       ];
     };
 
     keymap.mgr.prepend_keymap = [
-      # Native `f` remains the plain filter; `F` adds continuous filtering,
-      # automatic entry into a unique directory and open-on-submit.
       {
         on = "F";
         run = "plugin smart-filter";
@@ -95,7 +80,6 @@ in {
         run = "plugin smart-paste";
         desc = "Paste into hovered directory or CWD";
       }
-      # Yank/cut as before, then mirror the file list into the system clipboard.
       {
         on = "y";
         run = ["yank" "plugin system-clipboard -- --action=copy"];

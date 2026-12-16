@@ -1,6 +1,4 @@
-# EasyEffects output presets for the Framework Laptop 13 Pro speakers
-# (side-firing, Realtek ALC285). Imported only by hosts/framework/home.nix.
-# Sources and tuning notes: modules/easyeffects/README.md.
+# Framework 13 Pro, side-firing Realtek ALC285. See scripts/easyeffects-measure.py.
 {
   lib,
   pkgs,
@@ -9,8 +7,7 @@
   speakerPreset = "FW13 Pro Speakers";
   flatPreset = "Flat";
 
-  # PipeWire sink of the built-in codec; EasyEffects keys autoload files by
-  # node name plus the route *description* (`pw-dump` EnumRoute).
+  # Autoload uses node name plus route description (`pw-dump` EnumRoute).
   node = "alsa_output.pci-0000_00_1f.3.analog-stereo";
 
   autoloadFile = route: preset: {
@@ -23,11 +20,8 @@
     };
   };
 
-  # Measured correction curve for these speakers (u/bit0fun's measurement,
-  # via u/lifeislikeavco's FW13SpeakersV2 and danielkiv's "Full and Steady",
-  # which tamed the 119 Hz boost to about +4 dB). The boost is dropped here:
-  # with the half-depth cuts the bass already sits ~5 dB above the speech
-  # band (measured), and more makes the drivers rattle at full volume.
+  # u/bit0fun via u/lifeislikeavco's FW13SpeakersV2 and danielkiv's Full and Steady.
+  # Omit the 119 Hz boost: bass is already +5 dB and more causes rattling.
   eqBands = [
     [29.95262336730957 (-15.44)]
     [59.76333999633789 (-4.02)]
@@ -41,11 +35,7 @@
     [15011.8720703125 (-3.81)]
   ];
 
-  # The measured curve cuts the drivers' efficient range (0.5-4 kHz) by up to
-  # 18 dB, leaving vocals ~21 dB down and the speakers too quiet even at full
-  # volume. Cuts above 200 Hz are applied at this fraction of their measured
-  # depth; bass bands keep theirs. Raise towards 1.0 for a flatter, quieter
-  # response, lower for a louder, brighter one.
+  # Full-depth cuts above 200 Hz left vocals ~21 dB down.
   cutDepth = 0.5;
 
   bandGain = freq: gain:
@@ -88,10 +78,7 @@ in {
           "limiter#0"
         ];
 
-        # Keeps sub-bass the drivers cannot reproduce from rattling them.
-        # Butterworth x4: measured -3 dB at 60 Hz, flat from 80 Hz. (The
-        # community presets' "RLC (BT)" x16 measured -43 dB at 100 Hz and
-        # -8 dB at 250 Hz, i.e. it removed the voice fundamentals.)
+        # Butterworth x4 is flat from 80 Hz; RLC x16 cut 100 Hz by 43 dB.
         "filter#0" = {
           balance = 0.0;
           bypass = false;
@@ -107,9 +94,7 @@ in {
           width = 1.0;
         };
 
-        # IIR rather than linear-phase FFT: no added latency for video/calls.
-        # Input -9 dB (upstream -19) puts the measured speech band (0.5-3 kHz)
-        # of the whole chain at about 0 to +2 dB instead of -8 to -11 dB.
+        # IIR avoids latency on calls. -9 dB puts speech near unity.
         "equalizer#0" = {
           balance = 0.0;
           bypass = false;
@@ -161,9 +146,7 @@ in {
           stereo-phase = 0.0;
         };
 
-        # No compressor (it pumped); the limiter only catches peaks. With
-        # the measured small-signal gain topping out near +6 dB (bass, 8 kHz),
-        # full-scale music peaks reach only a few dB past the threshold.
+        # Limit peaks only; compression caused pumping.
         "limiter#0" = {
           alr = false;
           alr-attack = 5.0;
@@ -193,8 +176,7 @@ in {
       };
     };
 
-    # Any output without an autoload file (HDMI, Bluetooth, USB) gets Flat,
-    # so the speaker correction never follows audio off the speakers.
+    # Don't apply speaker correction to HDMI, Bluetooth or USB.
     settings.Window = {
       outputAutoloadingUsesFallback = true;
       outputAutoloadingFallbackPreset = flatPreset;

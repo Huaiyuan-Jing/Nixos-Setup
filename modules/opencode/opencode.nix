@@ -1,22 +1,3 @@
-# modules/opencode/opencode.nix
-# Declarative opencode baseline shared by both hosts.
-#
-# The model-routing architecture (per-host proxy + custom agent zoo pinned to
-# the reasoning/coding/quick proxy aliases) is removed (ADR 0007 superseded by
-# ADR 0008). opencode is now a SINGLE default agent: the
-# generated config adds only recoverable output previews, shared workflow
-# instructions, the two pinned sidebar plugins (user-message
-# timeline + project sessions), the usage panel and plan_usage tool, and the OpenDesign GO
-# Plus provider (no custom agents or pinned model). Native
-# auth decides the model at runtime (`opencode auth login`; ChatGPT/Codex
-# subscription first). No secret-shaped literal or provider key ever belongs in
-# this file.
-#
-# Model windows: OpenCode's built-in `opencode.provider.openai-context-caps`
-# plugin caps ChatGPT OAuth sign-ins (GPT-6.1 Sol: 500k input; GPT-6 Astra:
-# 272k input). Those upstream caps are left in force for every model; the
-# former per-model `providers.openai.models` override that restored Sol's 1.05M
-# catalog window was removed.
 {
   config,
   inputs,
@@ -26,13 +7,9 @@
 }: let
   matt = "${inputs.matt-skills}/skills";
   uiux = "${inputs.uiux-skills}/.claude/skills";
-  # Published OpenCode 2 sidebar plugins. The npm tarball already contains the
-  # built parts (`dist/index.js` or `dist/server.js` plus `dist/tui.js`), so it
-  # is unpacked into a plain store directory and loaded like any local plugin
-  # directory: OpenCode reads `package.json` `exports` and loads the server part
-  # in `plugins`, which also advertises `tui: true` for the TUI part. Bump the
-  # version and hash together; the tarball hash comes from
-  # `nix store prefetch-file <tarball-url>`.
+
+  # Published packages include both server and TUI builds. Pin the tarball
+  # with `nix store prefetch-file <tarball-url>`.
   npmPlugin = {
     pname,
     version,
@@ -83,29 +60,14 @@
     done
   '';
 in {
-  # The only OpenCode CLI: nixpkgs' from-source build (v2). Since 2.3 it runs
-  # agent shell commands under a persistent daemon (`opencode-pty`), a
-  # dynamically linked glibc binary whose interpreter is
-  # `/lib64/ld-linux-x86-64.so.2`; it execs only because `programs.nix-ld` is
-  # enabled (modules/system/apps.nix). Without it the server retries the start
-  # on every command, then logs `process daemon unavailable; spawning shell
-  # command instead` and spawns the shell itself.
-  # nixpkgs' wrapper disables auto-update, puts ripgrep on PATH and supplies
-  # the LD_LIBRARY_PATH its bundled native modules need (see README.md for
-  # the manual probe).
-  # `modules/zsh/zshrc.zsh` keeps `opencode`/`oc` bound to it
-  # (TERM=xterm-256color for TUI compatibility).
   home.packages = [pkgs.opencode vela];
 
   # Skip global and project .claude/skills discovery, retaining CLAUDE.md.
   home.sessionVariables.OPENCODE_DISABLE_CLAUDE_CODE_SKILLS = "1";
 
-  # Normal startup retains locally installed plugins such as plugins/rtk.ts.
   xdg.configFile."opencode/opencode.jsonc" = {
     text = builtins.toJSON {
       "$schema" = "https://opencode.ai/config.json";
-      # The two sidebar plugins are local directories unpacked from their npm
-      # tarballs; `plugin add` would rewrite this file on every switch.
       plugins = [
         "${userTimeline}"
         "${sessionsSidebar}"

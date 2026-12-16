@@ -1,80 +1,30 @@
 {
-  config,
   inputs,
   lib,
   pkgs,
   ...
 }: let
-  # Prism Launcher advertises application/zip (modpack import), so without an
-  # explicit default the file manager hands every .zip to the Minecraft
-  # launcher. Route archive formats to the archive manager instead; Prism keeps
-  # `.mrpack` (application/x-modrinth-modpack+zip) and its URL schemes.
+  # Override Prism Launcher's claim on application/zip for modpack imports.
   archiveManager = "org.gnome.FileRoller.desktop";
-  archiveMimeTypes = [
-    "application/zip"
-    "application/x-zip"
-    "application/x-zip-compressed"
-    "application/x-7z-compressed"
-    "application/x-7z-compressed-tar"
-    "application/vnd.rar"
-    "application/x-rar"
-    "application/x-rar-compressed"
-    "application/x-tar"
-    "application/x-gtar"
-    "application/x-tarz"
-    "application/x-compressed-tar"
-    "application/gzip"
-    "application/x-gzip"
-    "application/bzip2"
-    "application/x-bzip"
-    "application/x-bzip2"
-    "application/x-bzip-compressed-tar"
-    "application/x-bzip2-compressed-tar"
-    "application/x-bzip1"
-    "application/x-bzip1-compressed-tar"
-    "application/x-bzip3"
-    "application/x-bzip3-compressed-tar"
-    "application/x-bzip-brotli-tar"
-    "application/x-brotli"
-    "application/x-xz"
-    "application/x-xz-compressed-tar"
-    "application/zstd"
-    "application/x-zstd-compressed-tar"
-    "application/x-lz4"
-    "application/x-lz4-compressed-tar"
-    "application/x-lzip"
-    "application/x-lzip-compressed-tar"
-    "application/x-lzma"
-    "application/x-lzma-compressed-tar"
-    "application/x-lrzip"
-    "application/x-lrzip-compressed-tar"
-    "application/x-lzop"
-    "application/x-compress"
-    "application/x-cpio"
-    "application/x-archive"
-    "application/x-ar"
-    "application/x-cabinet"
-    "application/vnd.ms-cab-compressed"
-    "application/x-lha"
-    "application/x-lhz"
-    "application/x-zoo"
-    "application/x-ace"
-    "application/x-alz"
-    "application/x-arj"
-    "application/x-rzip"
-    "application/x-rzip-compressed-tar"
-    "application/x-tzo"
-    "application/x-stuffit"
-    "application/x-xar"
+  archiveMimeTypes = map (type: "application/${type}") [
+    "zip" "x-zip" "x-zip-compressed" "x-7z-compressed" "x-7z-compressed-tar"
+    "vnd.rar" "x-rar" "x-rar-compressed" "x-tar" "x-gtar" "x-tarz" "x-compressed-tar"
+    "gzip" "x-gzip" "bzip2" "x-bzip" "x-bzip2" "x-bzip-compressed-tar" "x-bzip2-compressed-tar"
+    "x-bzip1" "x-bzip1-compressed-tar" "x-bzip3" "x-bzip3-compressed-tar" "x-bzip-brotli-tar"
+    "x-brotli" "x-xz" "x-xz-compressed-tar" "zstd" "x-zstd-compressed-tar"
+    "x-lz4" "x-lz4-compressed-tar" "x-lzip" "x-lzip-compressed-tar"
+    "x-lzma" "x-lzma-compressed-tar" "x-lrzip" "x-lrzip-compressed-tar"
+    "x-lzop" "x-compress" "x-cpio" "x-archive" "x-ar" "x-cabinet" "vnd.ms-cab-compressed"
+    "x-lha" "x-lhz" "x-zoo" "x-ace" "x-alz" "x-arj" "x-rzip" "x-rzip-compressed-tar"
+    "x-tzo" "x-stuffit" "x-xar"
   ];
-  # Helium, the default browser, owns these entries (modules/helium/helium.nix);
-  # mimeapps.list still has exactly one writer here.
   browser = "helium.desktop";
-  browserMimeTypes = config.helium.mimeTypes;
+  browserMimeTypes = [
+    "x-scheme-handler/http" "x-scheme-handler/https"
+    "text/html" "application/xhtml+xml" "application/pdf"
+  ];
   textMimeTypes = import ../nixvim/mime-types.nix;
-  # Preserve these four measured legacy text/XML fallbacks when their parents
-  # move to Neovim. Added Associations advertises support that the existing
-  # Calibre/browser desktop entries previously supplied only through inheritance.
+  # Preserve handlers inherited from text/XML before their parents moved to Nvim.
   preservedFallbackHandlers = {
     "text/richtext" = "calibre-ebook-viewer.desktop";
     "text/enriched" = "calibre-ebook-viewer.desktop";
@@ -83,18 +33,12 @@
   };
 in {
   imports = [
-    ../calibre/calibre.nix
-    ../gpg/gpg.nix
-    ../helium/helium.nix
     ../librewolf/librewolf.nix
     ../niri/niri.nix
     ../zsh/zsh.nix
-    ../fastfetch/fastfetch.nix
-    ../ghostty/ghostty.nix
+    ./desktop.nix
     ../nixvim/nixvim.nix
-    ../yazi/yazi.nix
-    ../swayidle/swayidle.nix
-    ../easyeffects/easyeffects.nix
+    ./yazi.nix
     ../opencode/opencode.nix
   ];
   home.stateVersion = "24.11";
@@ -102,32 +46,12 @@ in {
   home.packages = with pkgs; [
     wl-clipboard
     btop-rocm
-    # GUI archive manager for double-click/XDG associations (mimeapps.list).
     file-roller
-    # Archive backends for the zsh `extract`/`x` plugin
-    # (modules/zsh/zsh.nix). Every branch of the pinned Oh My Zsh plugin
-    # must find its command on PATH.
-    p7zip # 7za: .7z
-    unrar # .rar
-    unzip # .zip and Java/Python/browser packages
-    cabextract # .cab / .exe
-    rpm # rpm2cpio: .rpm
-    lzip # .lz / .tar.lz
-    lz4 # .lz4 / .tar.lz4
-    lrzip # lrzuntar, lrunzip: .lrz / .tar.lrz
-    zpaq # .zpaq
-    qpdf # zlib-flate: .zlib
-    binutils-unwrapped # ar: .deb
-    gnutar
-    gzip # also uncompress: .Z
-    bzip2
-    xz # also lzcat/unlzma: .xz/.lzma/.tar.xz
-    zstd # also zstdcat/unzstd: .zst/.tar.zst
-    cpio # .cpio
-    # Optional parallel compressors the plugin prefers when available.
-    pigz
-    pbzip2
-    pixz
+    # Archive backends for the Zsh extract plugin.
+    p7zip unrar unzip cabextract rpm lzip lz4 lrzip zpaq
+    qpdf binutils-unwrapped # zlib-flate, ar
+    gnutar gzip bzip2 xz zstd cpio pigz pbzip2 pixz
+
     signal-desktop
     sshfs
     tree
@@ -138,12 +62,7 @@ in {
     lutris
     libreoffice
     claude-code
-    # opencode is the only OpenCode CLI, installed from nixpkgs; the
-    # `opencode`/`oc` zsh wrappers live in modules/zsh/zshrc.zsh.
-    # See modules/opencode/opencode.nix.
-    # Node.js for the archify opencode skill CLI (modules/opencode/opencode.nix)
-    nodejs
-    # Python for ad-hoc scripts.
+    nodejs # Archify
     python3
     rtk
     inputs.bypy-nix.packages.${pkgs.stdenv.hostPlatform.system}.default
@@ -168,13 +87,13 @@ in {
   '';
   xdg.configFile."mimeapps.list".force = true;
 
-  programs.noctalia = {
-    enable = true;
-    settings.hooks.started = "noctalia msg caffeine-enable";
-  };
   programs.home-manager.enable = true;
-  programs.password-store = {
+  programs.password-store.enable = true;
+  programs.password-store.settings = {}; # Use ~/.password-store even with the legacy home.stateVersion.
+  programs.gpg.enable = true;
+  services.gpg-agent = {
     enable = true;
-    settings = {};
+    pinentry.package = pkgs.pinentry-gnome3;
+    defaultCacheTtl = 3600;
   };
 }

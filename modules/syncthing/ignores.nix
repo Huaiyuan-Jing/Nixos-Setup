@@ -1,16 +1,7 @@
-# Shared Syncthing ignore patterns, one list per folder.
-#
-# Consumed twice by modules/syncthing/pairing.nix:
-#   * services.syncthing.settings.folders.<name>.ignorePatterns (REST API)
-#   * the "syncthing-ignores" activation script, which seeds <folder>/.stignore
-#     before the service starts so the first scan cannot see build output.
-#
-# Syncthing uses first-match-wins: every "!" whitelist must come before the
-# pattern it excepts. Edit this file, never the Syncthing GUI (activation
-# rewrites .stignore on every switch).
+# Activation replaces .stignore on every switch. First match wins.
 {
   Code = [
-    # Whitelist tracked output directories and logs first (first match wins).
+    # Keep tracked releases, sources, fixtures and experiment logs.
     "!/intgral/intcad/packages/assistant-web/dist"
     "!/intgral/intcad/worktrees/*/packages/assistant-web/dist"
     "!/intgral/open-source/mastra/packages/cli/src/commands/build"

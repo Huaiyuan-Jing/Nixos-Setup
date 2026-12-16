@@ -1,25 +1,30 @@
-# modules/system/common.nix
 {
-  config,
+  inputs,
+  lib,
   pkgs,
   ...
 }: {
-  imports = [./apps.nix ./security/exposure.nix ../kernel/kernel.nix ../ssh/ssh.nix ../docker/docker.nix ../vpn/school.nix];
+  imports = [./apps.nix ./security.nix];
+
+  # nyx-registry would also manage nix.nixPath.
+  nix.registry.chaotic.flake = inputs.chaotic;
+  # Keep Chaotic's derivation unchanged for binary cache hits.
+  boot.kernelPackages = lib.mkDefault inputs.chaotic.legacyPackages.${pkgs.stdenv.hostPlatform.system}.linuxPackages_cachyos-lto;
+  boot.loader.efi.canTouchEfiVariables = true;
+  boot.loader.systemd-boot.enable = lib.mkForce false;
+  boot.lanzaboote = {
+    enable = true;
+    pkiBundle = "/var/lib/sbctl";
+    configurationLimit = 4;
+  };
 
   time.timeZone = "America/Chicago";
   fonts.packages = [pkgs.nerd-fonts.jetbrains-mono];
   i18n.defaultLocale = "en_US.UTF-8";
-  i18n.extraLocaleSettings = {
-    LC_ADDRESS = "en_US.UTF-8";
-    LC_IDENTIFICATION = "en_US.UTF-8";
-    LC_MEASUREMENT = "en_US.UTF-8";
-    LC_MONETARY = "en_US.UTF-8";
-    LC_NAME = "en_US.UTF-8";
-    LC_NUMERIC = "en_US.UTF-8";
-    LC_PAPER = "en_US.UTF-8";
-    LC_TELEPHONE = "en_US.UTF-8";
-    LC_TIME = "en_US.UTF-8";
-  };
+  i18n.extraLocaleSettings = lib.genAttrs [
+    "LC_ADDRESS" "LC_IDENTIFICATION" "LC_MEASUREMENT" "LC_MONETARY" "LC_NAME"
+    "LC_NUMERIC" "LC_PAPER" "LC_TELEPHONE" "LC_TIME"
+  ] (_: "en_US.UTF-8");
 
   i18n.inputMethod = {
     enable = true;
@@ -42,26 +47,16 @@
     tmpfsSize = "50%";
   };
 
-  # zram + zswap
   zramSwap.enable = true;
   zramSwap.memoryPercent = 20;
   boot.initrd.availableKernelModules = ["zstd" "lz4"];
   services.bootvine.enable = true;
-  boot.kernelParams = [
-    "zswap.enabled=1"
-    # 如果需要，你还可以添加其他 zswap 参数，例如：
-    # "zswap.compressor=zstd"
-    # "zswap.max_pool_percent=20"
-  ];
+  boot.kernelParams = ["zswap.enabled=1"];
 
   networking.networkmanager.enable = true;
+  networking.networkmanager.plugins = [pkgs.networkmanager-openconnect];
   services.tailscale.enable = true;
   networking.nftables.enable = true;
-  networking.firewall = {
-    enable = true;
-    checkReversePath = "loose";
-    allowPing = true;
-  };
   networking.networkmanager.unmanaged = ["tailscale0"];
   systemd.services.tailscaled.serviceConfig.Environment = ["TS_DEBUG_FIREWALL_MODE=nftables"];
   systemd.network.wait-online.enable = false;
@@ -96,7 +91,6 @@
     shell = pkgs.zsh;
   };
 
-  # programs.firefox.enable = true;
   nixpkgs.config.allowUnfree = true;
   # Lutris' FHS game runtime still needs GTK2 on both architectures. Keep the
   # package-specific warning, not allowBroken; remove when Lutris drops GTK2.
@@ -111,8 +105,6 @@
     trusted-users = ["root" "hyjing"];
   };
 
-  # Weekly GC: keeps a two-week rollback window, then drops old generations
-  # and any store paths no longer referenced by a root.
   nix.gc = {
     automatic = true;
     dates = "weekly";

@@ -1,4 +1,3 @@
-# flake.nix
 {
   inputs = {
     nixpkgs.url = "github:nixos/nixpkgs/nixos-unstable";
@@ -26,7 +25,6 @@
     # Keep Nixvim's own compatible nixpkgs; project tools come from devShells.
     nixvim.url = "github:nix-community/nixvim";
     aagl = {
-      # an-anime-game-launcher
       url = "github:ezKEa/aagl-gtk-on-nix";
       inputs.nixpkgs.follows = "nixpkgs";
       inputs.rust-overlay.follows = "rust-overlay";
@@ -40,8 +38,7 @@
       inputs.nixpkgs.follows = "nixpkgs";
     };
     localllm.url = "tarball+https://codeload.github.com/Huaiyuan-Jing/LocalLLM/tar.gz/de7a0c4a1713360e48aa1f2e48dfca8c92b8d84c58f3e6004924e9c628b17870";
-    # modules/opencode/opencode.nix selects individual skills from these pins.
-    # Bump the rev here, then re-lock to update both hosts together.
+    # Pin skill sources independently of routine flake updates.
     matt-skills = {
       url = "github:mattpocock/skills/5b15a47f2d7150f545fbcacbfe381787fc0230dc";
       flake = false;
@@ -50,80 +47,38 @@
       url = "github:nextlevelbuilder/ui-ux-pro-max-skill/4aad0584d92131626b16d4ff4d77f0455385013c";
       flake = false;
     };
-    # archify skill (tt-a1i/archify): validated HTML architecture/workflow/
-    # sequence/dataflow/lifecycle diagrams. Synced declaratively into
-    # ~/.config/opencode/skills/archify from the repo's archify/ subdir.
-    # Its CLI needs Node.js >=18 on PATH (installed via modules/home/common.nix).
-    # Pinned to a rev; bump here to update, then re-lock.
     archify-skills = {
       url = "github:tt-a1i/archify/72c750bb070d95171dbb2244e5b62b1b7da69c12";
       flake = false;
     };
   };
-  outputs = {
-    nixpkgs,
-    lanzaboote,
-    home-manager,
-    ...
-  } @ inputs: let
-    mkHost = {
-      hostName,
-      extraModules ? [],
-      home,
-    }:
-      nixpkgs.lib.nixosSystem {
-        specialArgs = {inherit inputs;};
-        modules =
-          [
-            # Import only the overlay and cache; keep the registry entry
-            # explicit. nyx-registry also manages the Nix search path, which
-            # previously caused a nix.nixPath deprecation warning.
-            inputs.chaotic.nixosModules.nyx-overlay
-            inputs.chaotic.nixosModules.nyx-cache
-            ({...}: {
-              nix.registry.chaotic.flake = inputs.chaotic;
-            })
-            lanzaboote.nixosModules.lanzaboote
-            inputs.bootvine.nixosModules.default
-            ./modules/system/common.nix
-          ]
-          ++ extraModules
-          ++ [
-            home-manager.nixosModules.home-manager
-            {
-              networking.hostName = hostName;
-              home-manager.useGlobalPkgs = true;
-              home-manager.useUserPackages = true;
-              home-manager.extraSpecialArgs = {inherit inputs;};
-              home-manager.users.hyjing = home;
-              home-manager.backupFileExtension = "bak";
-            }
-            ({lib, ...}: {
-              boot.loader.efi.canTouchEfiVariables = true;
-              boot.loader.systemd-boot.enable = lib.mkForce false;
-              boot.lanzaboote = {
-                enable = true;
-                pkiBundle = "/var/lib/sbctl";
-                # Bound ESP usage; upstream protects the booted system if it matches a profile.
-                configurationLimit = 4;
-              };
-            })
-          ];
-      };
+  outputs = inputs: let
+    inherit (inputs.nixpkgs) lib;
+    mesh = import ./modules/mesh/mesh.nix;
+    mkHost = hostName: lib.nixosSystem {
+      specialArgs = {inherit inputs;};
+      modules = [
+        inputs.chaotic.nixosModules.nyx-overlay
+        inputs.chaotic.nixosModules.nyx-cache
+        inputs.lanzaboote.nixosModules.lanzaboote
+        inputs.bootvine.nixosModules.default
+        ./modules/system/common.nix
+        ./hosts/${hostName}
+        ./modules/syncthing/pairing.nix
+        inputs.home-manager.nixosModules.home-manager
+        {
+          networking.hostName = hostName;
+          home-manager = {
+            useGlobalPkgs = true;
+            useUserPackages = true;
+            extraSpecialArgs = {inherit inputs;};
+            users.hyjing.imports = [./modules/home/common.nix ./hosts/${hostName}/home.nix];
+            backupFileExtension = "bak";
+          };
+        }
+      ];
+    };
   in {
-    nixosConfigurations = let
-      mesh = import ./modules/mesh/mesh.nix;
-      mkHostConfig = hostName:
-        mkHost {
-          inherit hostName;
-          extraModules = [(./hosts + "/${hostName}/default.nix")];
-          home = import (./hosts + "/${hostName}/home.nix");
-        };
-    in
-      builtins.listToAttrs (map (hostName: {
-          name = hostName;
-          value = mkHostConfig hostName;
-        })
-        (builtins.attrNames mesh.hosts));
+    nixosConfigurations = lib.genAttrs (builtins.attrNames mesh.hosts) mkHost;
   };
 }

@@ -1,4 +1,3 @@
-# .gitignore
 *-password.txt
 *.p12
 *_private.asc
@@ -8,4 +7,6 @@
 /result-*
 /.direnv/
 /.scratch/
+/.superpowers/
+__pycache__/
 /modules/niri/niri/cfg/layout.kdl

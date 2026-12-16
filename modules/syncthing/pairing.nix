@@ -1,4 +1,3 @@
-# modules/syncthing/pairing.nix
 {
   config,
   lib,
@@ -9,7 +8,6 @@
   ignores = import ./ignores.nix;
   dataDir = "/home/hyjing";
   hostName = config.networking.hostName;
-  # Force Mesh name validation even if a colliding peer is the current Host.
   ids = builtins.removeAttrs mesh.syncthingDeviceIds [hostName];
   hostPeers = builtins.filter (n: n != hostName) (builtins.attrNames mesh.hosts);
   deviceNames = hostPeers ++ builtins.attrNames mesh.externalDevices;
@@ -43,9 +41,7 @@
       ${seed} ${lib.escapeShellArg "${folder.path}/.stignore"}
   '') folders);
 in {
-  # Seed every .stignore before Syncthing starts: syncthing-init adds a folder
-  # through the REST API before it posts ignorePatterns, and that first scan
-  # must already exclude build output.
+  # First scan may start before syncthing-init posts ignorePatterns.
   config.system.activationScripts."syncthing-ignores" = lib.stringAfter ["users"] seedScript;
 
   config.services.syncthing = {
@@ -53,7 +49,6 @@ in {
     user = "hyjing";
     group = "users";
     inherit dataDir;
-    # The shared exposure module owns the Syncthing firewall rules.
     settings = {
       inherit folders;
       gui = {

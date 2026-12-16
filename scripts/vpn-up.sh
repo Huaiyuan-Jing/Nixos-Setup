@@ -1,20 +1,5 @@
 #!/usr/bin/env bash
-# Connect to the school VPN (OpenConnect, split tunnel). See ADR 0006.
-#
-# Usage: vpn-up.sh [push|sms|code]   (default: push)
-#
-# Flow:
-#   1. read NetID (line 1) + campus password (line 2) from the pass entry
-#      vpn/uiuc — if the entry is missing, set it up interactively
-#   2. create the NetworkManager connection profile on first run (no secrets)
-#   3. mint a WebVPN cookie with `openconnect --authenticate` — the NetID,
-#      password and Duo answer go over a pipe, never argv
-#   4. inject gateway/cookie/cert-pin into the connection as vpn.secrets
-#   5. `nmcli connection up` — the plugin builds the tunnel and applies the
-#      server-pushed split routes and DNS
-#
-# No root anywhere: `openconnect --authenticate` never opens a tun device,
-# and the local polkit rule lets the networkmanager group drive NetworkManager.
+# vpn-up.sh [push|sms|code] — UIUC split tunnel via NetworkManager (ADR 0006).
 set -euo pipefail
 
 CONNECTION="uiuc-vpn"
@@ -31,7 +16,6 @@ case "$DUPO_METHOD" in
     ;;
 esac
 
-# ── 1. credentials (auto-setup on first use) ──────────────────────────────
 if ! pass show "$PASS_ENTRY" >/dev/null 2>&1; then
   if [[ ! -e ~/.password-store/.gpg-id ]]; then
     echo "password store is not initialized" >&2
@@ -61,7 +45,6 @@ if [[ -z "$netid" || -z "$password" ]]; then
   exit 1
 fi
 
-# ── 2. profile ────────────────────────────────────────────────────────────
 if ! nmcli -g GENERAL.STATE connection show "$CONNECTION" >/dev/null 2>&1; then
   echo "creating NetworkManager profile '$CONNECTION' ..." >&2
   nmcli connection add type vpn vpn-type openconnect \
@@ -77,10 +60,7 @@ if [[ "$(nmcli -g GENERAL.STATE connection show "$CONNECTION")" == "activated" ]
   exit 0
 fi
 
-# ── 3. mint the WebVPN cookie ─────────────────────────────────────────────
-# Lines fed on stdin: NetID, campus password, then the Duo answer. "push"
-# needs nothing more; "sms" and "code" need a code, which the server only
-# reveals after we answer, so prompt for it while openconnect waits.
+# Prompt for a Duo code only after submitting the chosen method.
 auth=$(
   {
     printf '%s\n%s\n' "$netid" "$password"
@@ -117,11 +97,7 @@ if [[ -z "$cookie" || -z "$host" || -z "$fingerprint" ]]; then
   exit 1
 fi
 
-# ── 4. inject per-session secrets ─────────────────────────────────────────
-# One call only: nmcli *replaces* the whole vpn.secrets dict per invocation
-# (verified empirically — sequential calls kept only the last key, which
-# made the connection fail with "No valid secrets"). Values are comma-
-# escaped because nmcli splits hash values on unescaped commas.
+# nmcli replaces the whole dictionary and splits values on unescaped commas.
 esc() { printf '%s' "${1//,/\\,}"; }
 secrets="gateway=$(esc "$host"),cookie=$(esc "$cookie"),gwcert=$(esc "$fingerprint")"
 if [[ -n "$resolve" ]]; then
@@ -129,5 +105,4 @@ if [[ -n "$resolve" ]]; then
 fi
 nmcli connection modify "$CONNECTION" vpn.secrets "$secrets"
 
-# ── 5. connect ────────────────────────────────────────────────────────────
 nmcli connection up "$CONNECTION"

@@ -1,8 +1,4 @@
 {config, lib, pkgs, ...}: {
-  imports = [
-    ../../modules/home/common.nix
-  ];
-
   # A fresh checkout lacks the ignored layout included by niri. Seed an
   # editable copy once; subsequent switches leave even a dangling link alone.
   home.activation.seedDesktopNiriLayout = lib.hm.dag.entryAfter ["writeBoundary"] ''

@@ -1,7 +1,7 @@
 # nix eval --impure --file tests/easyeffects/framework-presets.nix
 let
   repo = toString ../..;
-  hosts = (builtins.getFlake "path:${repo}").nixosConfigurations;
+  hosts = (builtins.getFlake "git+file://${repo}").nixosConfigurations;
   home = host: hosts.${host}.config.home-manager.users.hyjing;
   dataFile = (home "framework").xdg.dataFile;
   ee = (home "framework").services.easyeffects;

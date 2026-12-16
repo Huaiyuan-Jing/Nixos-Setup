@@ -1,4 +1,3 @@
-# Local adaptation of the wverac/nixvim editing and navigation experience.
 {
   config,
   pkgs,
@@ -14,7 +13,6 @@
     };
   };
 in {
-  # These plugins use Lua; language provider runtimes belong to projects too.
   withPython3 = false;
   withRuby = false;
   withNodeJs = false;
@@ -47,7 +45,6 @@ in {
     };
   };
 
-  # Only generic editor utilities, never language servers or formatters.
   extraPackages = with pkgs; [ripgrep fd wl-clipboard];
   # Neo-tree opens its log during setup, including on the very first launch.
   extraConfigLuaPre = "vim.fn.mkdir(vim.fn.stdpath('data'), 'p')";
@@ -55,16 +52,12 @@ in {
     auto-save = {
       enable = true;
       settings = {
-        # Save when leaving insert mode, when leaving the buffer, or when the
-        # window loses focus. No TextChanged event: Conform formats every write,
-        # so saving mid-insert would reformat the buffer under the cursor.
+        # TextChanged would trigger Conform mid-insert.
         trigger_events = {
           immediate_save = ["BufLeave" "FocusLost"];
           defer_save = ["InsertLeave"];
           cancel_deferred_save = ["InsertEnter"];
         };
-        # Only ordinary, modifiable, named file buffers. Unnamed scratch and
-        # special buffers (help, Neo-tree, terminals) are never written.
         condition = ''
           function(buf)
             if not vim.api.nvim_buf_is_valid(buf) then
@@ -85,9 +78,7 @@ in {
       settings = {
         sources = ["filesystem" "buffers"];
         git_status.window.mappings =
-          lib.genAttrs
-          ["A" "gu" "gU" "ga" "gt" "gr" "gc" "gp" "gl" "gg"]
-          (_: "none");
+          lib.genAttrs ["A" "gu" "gU" "ga" "gt" "gr" "gc" "gp" "gl" "gg"] (_: "none");
       };
     };
     bufferline.enable = true;
@@ -112,25 +103,8 @@ in {
       nixGrammars = true;
       highlight.enable = true;
       grammarPackages = with config.plugins.treesitter.package.builtGrammars; [
-        nix
-        rust
-        c
-        cpp
-        javascript
-        typescript
-        tsx
-        typst
-        bash
-        lua
-        markdown
-        markdown_inline
-        json
-        yaml
-        toml
-        html
-        css
-        vim
-        vimdoc
+        nix rust c cpp javascript typescript tsx typst bash lua
+        markdown markdown_inline json yaml toml html css vim vimdoc
       ];
     };
     cmp = {
