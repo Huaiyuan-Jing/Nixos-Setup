@@ -82,12 +82,9 @@
   ];
 
   Documents = [
-    # Obsidian rewrites these per device; settings and plugin files stay shared.
+    # Share appearance and plugin choices, but keep workspace state per device.
     "/Obsidian/.obsidian/workspace.json"
     "/Obsidian/.obsidian/workspace-mobile.json"
-    "/Obsidian/.obsidian/appearance.json"
-    "/Obsidian/.obsidian/community-plugins.json"
-    "/Obsidian/.obsidian/core-plugins.json"
     "/Obsidian/.obsidian/core-plugins-migration.json"
     "/Obsidian/.obsidian/cache"
     "/Obsidian/.trash"
