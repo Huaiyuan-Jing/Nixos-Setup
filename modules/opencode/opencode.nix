@@ -8,6 +8,19 @@
   matt = "${inputs.matt-skills}/skills";
   uiux = "${inputs.uiux-skills}/.claude/skills";
 
+  # Only extend transcript clicks; auth and other browser flows stay HTTP-only.
+  opencode = pkgs.opencode.overrideAttrs (old: {
+    postPatch = (old.postPatch or "") + ''
+      cp ${./local-link.mjs} packages/tui/src/ui/local-link.mjs
+      substituteInPlace packages/tui/src/app.tsx \
+        --replace-fail 'import { clickedLink } from "./ui/link"' \
+          'import { clickedLink } from "./ui/link"
+      import { openLink } from "./ui/local-link.mjs"' \
+        --replace-fail 'if (url) return void openUrl(url).catch(toast.error)' \
+          'if (url) return void openLink(url, location.ref?.directory, openUrl).catch(toast.error)'
+    '';
+  });
+
   # Published packages include both server and TUI builds. Pin the tarball
   # with `nix store prefetch-file <tarball-url>`.
   npmPlugin = {
@@ -60,7 +73,7 @@
     done
   '';
 in {
-  home.packages = [pkgs.opencode vela];
+  home.packages = [opencode vela];
 
   # Skip global and project .claude/skills discovery, retaining CLAUDE.md.
   home.sessionVariables.OPENCODE_DISABLE_CLAUDE_CODE_SKILLS = "1";
@@ -112,7 +125,7 @@ in {
   home.activation.retireUsageLimits = lib.hm.dag.entryAfter ["linkGeneration"] ''
     oldPlugin='@mynameistito/opencode-usage-limits@1.3.9'
     if ${pkgs.gnugrep}/bin/grep -Fq "$oldPlugin" "${config.xdg.configHome}/opencode/cli.json" 2>/dev/null; then
-      run ${pkgs.opencode}/bin/opencode plugin remove "$oldPlugin"
+      run ${opencode}/bin/opencode plugin remove "$oldPlugin"
     fi
   '';
 
