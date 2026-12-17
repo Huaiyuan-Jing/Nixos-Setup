@@ -6,6 +6,8 @@ from pathlib import Path
 import re
 import subprocess
 import sys
+import urllib.error
+import urllib.request
 
 
 mesh = json.loads((Path(__file__).resolve().parents[1] / "modules/mesh/mesh.json").read_bytes())
@@ -48,9 +50,22 @@ def pair():
     target = directory / f"{peer}.pub"
     if target.exists() and target.read_text().strip() != key:
         raise SystemExit("Peer key changed. Verify rotation before removing the old key.")
-    subprocess.run(["nix", "store", "verify", "--store", store,
-                    "--trusted-public-keys", key, "--no-contents", "--sigs-needed", "1",
-                    system], check=True, timeout=30)
+    # A listening socket alone does not establish that the cache can serve requests.
+    opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+    try:
+        with opener.open(f"{store}/nix-cache-info", timeout=4) as response:
+            if b"StoreDir: /nix/store" not in response.read(4096).splitlines():
+                raise SystemExit(f"Invalid cache response from {store}.")
+    except (OSError, urllib.error.URLError) as error:
+        raise SystemExit(f"{peer} cache unavailable at {store}: {error}. "
+                         f"On {peer} check: journalctl -u nix-serve -n 20") from None
+    try:
+        subprocess.run(["nix", "store", "verify", "--store", store,
+                        "--trusted-public-keys", key, "--no-contents", "--sigs-needed", "1",
+                        system], check=True, timeout=30)
+    except (subprocess.TimeoutExpired, subprocess.CalledProcessError):
+        raise SystemExit(f"Could not verify {peer}'s signed system at {store}. "
+                         "No key was installed.") from None
     if not target.exists():
         subprocess.run(["sudo", "install", "-m", "0644", "/dev/stdin", target],
                        input=key + "\n", text=True, check=True)

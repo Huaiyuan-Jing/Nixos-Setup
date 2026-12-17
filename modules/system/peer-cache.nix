@@ -1,4 +1,4 @@
-{config, lib, ...}: let
+{config, lib, pkgs, ...}: let
   mesh = import ../mesh/mesh.nix;
   host = config.networking.hostName;
   peer = mesh.cachePeers.${host} or null;
@@ -8,6 +8,8 @@ in {
   config = lib.mkIf (peer != null) {
     services.nix-serve = {
       enable = true;
+      # The Perl server can keep listening while its workers fail to load Nix::Config.
+      package = pkgs.nix-serve-ng;
       inherit port;
       bindAddress = mesh.hosts.${host}.tailnetIP;
       secretKeyFile = key;
