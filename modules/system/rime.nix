@@ -24,14 +24,18 @@
 in {
   i18n.inputMethod.fcitx5 = {
     addons = [(pkgs.fcitx5-rime.override {rimeDataPkgs = [wanxiang];})];
+    # Rime handles both languages. Leave sneak, sprint and jump to games.
+    settings.globalOptions.Hotkey = {
+      TriggerKeys = "";
+      AltTriggerKeys = "";
+    };
     settings.inputMethod = {
       "Groups/0" = {
         Name = "Default";
         "Default Layout" = "us";
         DefaultIM = "rime";
       };
-      "Groups/0/Items/0".Name = "keyboard-us";
-      "Groups/0/Items/1".Name = "rime";
+      "Groups/0/Items/0".Name = "rime";
       GroupOrder."0" = "Default";
     };
   };
@@ -52,6 +56,8 @@ in {
       0=Default
     '';
   in {
+    xdg.dataFile."fcitx5/rime/default.custom.yaml".source = ./rime-default.custom.yaml;
+
     home.activation.migrateShuangpin = lib.hm.dag.entryAfter ["linkGeneration"] ''
       profile="${config.xdg.configHome}/fcitx5/profile"
       if [[ -f "$profile" && ! -L "$profile" && ! -e "$profile.before-rime" ]] &&
