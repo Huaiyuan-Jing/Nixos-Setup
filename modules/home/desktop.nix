@@ -65,7 +65,7 @@ in {
       theme = {
         source = "custom";
         custom_palette = "Claude-Ember";
-        # Keep the shell dark independently of the app color-scheme schedule.
+        mode = "dark";
         shell_mode = "dark";
       };
     };
