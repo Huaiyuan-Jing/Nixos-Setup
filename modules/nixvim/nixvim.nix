@@ -2,6 +2,7 @@
   config,
   inputs,
   lib,
+  pkgs,
   ...
 }: {
   imports = [inputs.nixvim.homeModules.nixvim];
@@ -16,6 +17,8 @@
     # Nixvim retains its own compatible nixpkgs. Language executables are not
     # added to the wrapper: they must be inherited from the project's devShell.
     nixpkgs.useGlobalPackages = false;
+    # Share the flake's evaluated package set across hosts and boot entries.
+    nixpkgs.pkgs = inputs.nixvim.inputs.nixpkgs.legacyPackages.${pkgs.stdenv.hostPlatform.system};
     imports = [./editor.nix ./languages.nix];
   };
 

@@ -46,10 +46,8 @@ in {
   };
 
   # Recovery must discover both members, even when the TPM is unavailable.
-  specialisation.pool-passphrase.configuration = {
-    boot.initrd.systemd.tpm2.enable = lib.mkForce false;
-    boot.initrd.luks.devices = lib.genAttrs [root samsung swap] (_: {
-      crypttabExtraOpts = lib.mkForce [];
-    });
+  specialisation.pool-passphrase.configuration = import ../../modules/system/passphrase.nix {
+    inherit lib pkgs;
+    volumes = [root samsung swap];
   };
 }

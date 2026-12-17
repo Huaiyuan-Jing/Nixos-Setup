@@ -1,4 +1,4 @@
-{lib, ...}: let
+{lib, pkgs, ...}: let
   volumes = [
     "luks-eea43008-dfd9-42ce-ae2f-d0bf2c2b2aad" # Btrfs root, home and nix
     "luks-cbc03811-f301-4d40-bfd6-8a193398ec3d" # disk swap
@@ -11,10 +11,7 @@ in {
     crypttabExtraOpts = ["tpm2-device=auto"];
   });
 
-  specialisation.disk-passphrase.configuration = {
-    boot.initrd.systemd.tpm2.enable = lib.mkForce false;
-    boot.initrd.luks.devices = lib.genAttrs volumes (_: {
-      crypttabExtraOpts = lib.mkForce [];
-    });
+  specialisation.disk-passphrase.configuration = import ../../modules/system/passphrase.nix {
+    inherit lib pkgs volumes;
   };
 }

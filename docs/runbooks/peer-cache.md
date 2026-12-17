@@ -48,9 +48,24 @@ first or use the manual steps below.
    using the other host's `tailnetIP` from `modules/mesh/mesh.json`. A build
    prints `Using signed … cache` when the peer is reachable and its key is
    installed. The key and substituter are scoped to foreground and scheduled
-   builds. If the one-second probe fails they use the usual caches.
+   builds. Offline peers are skipped; failed health checks fall back to the
+   usual caches.
 
 To revoke trust, remove the peer's `.pub` file on the receiving side and
 stop any running builds using it. To disable serving, stop `nix-serve` and
 move the signing key out of its configured path. Keep private keys outside
 the checkout and Nix store.
+
+## Cache preference
+
+Lower priority numbers win. A direct Tailscale endpoint on a local subnet
+gets priority 20, ahead of Nyx (30) and cache.nixos.org (40). Relayed and
+off-subnet connections get 60, so the peer is still available for misses.
+`Using signed … cache` reports eligibility and priority, not a download.
+
+After successful AC-powered preparation, at most once per six hours on LAN,
+the service compares delivery of the same GNU grep archive from the peer
+and cache.nixos.org. The probe discards both downloads (each capped at 2 MiB).
+Only timings are saved in `~/.cache/nixos-setup/speed-<peer>.json`. If the
+median peer/official time ratio over the last five samples within 48 hours
+exceeds 1.2, public caches go first. Foreground builds never run the sample.

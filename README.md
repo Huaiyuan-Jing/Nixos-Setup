@@ -100,5 +100,6 @@ zsh -f tests/zsh/update-helpers.zsh
 python3 -B tests/zsh/update-report.py
 python3 -B tests/zsh/candidate.py
 python3 -B tests/zsh/evaluate.py
+python3 -B tests/zsh/peer-cache.py
 node --test modules/opencode/{usage,opendesign}/*.test.mjs
 ```

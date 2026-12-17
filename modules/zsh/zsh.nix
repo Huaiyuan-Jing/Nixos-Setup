@@ -22,21 +22,14 @@
   };
   builder = pkgs.writeShellApplication {
     name = "nixos-build";
-    runtimeInputs = [osConfig.nix.package pkgs.curl];
-    text = lib.optionalString (peer != null) ''
-      key=/var/lib/nix-peer-cache/${peer}.pub
-      url=http://${mesh.hosts.${peer}.tailnetIP}:${toString mesh.ports.nixCache}
-      if [[ -r "$key" ]] && curl --noproxy '*' -fs --max-time 1 "$url/nix-cache-info" >/dev/null; then
-        public=$(<"$key")
-        if [[ "$public" =~ ^${peer}-1:[A-Za-z0-9+/]{43}=$ ]]; then
-          echo "Using signed ${peer} cache" >&2
-          exec nix --extra-trusted-public-keys "$public" --extra-substituters "$url?priority=50" "$@"
-        fi
-      fi
-    '' + ''
+    runtimeInputs = [osConfig.nix.package pkgs.curl pkgs.iproute2 pkgs.python3 osConfig.services.tailscale.package];
+    text = if peer == null then ''
       exec nix "$@"
+    '' else ''
+      exec python3 ${./peer_cache.py} ${peer} ${mesh.hosts.${peer}.tailnetIP} ${toString mesh.ports.nixCache} "$@"
     '';
   };
+  sampleHash = builtins.substring 0 32 (baseNameOf "${pkgs.gnugrep}");
   prepare = pkgs.writeShellApplication {
     name = "nixos-prepare";
     runtimeInputs = [pkgs.git osConfig.nix.package pkgs.python3];
@@ -71,6 +64,7 @@ in {
     Service = {
       Type = "oneshot";
       ExecStart = lib.getExe prepare;
+      ExecStartPost = lib.mkIf (peer != null) "-${lib.getExe builder} sample ${sampleHash}";
       Nice = 15;
       TimeoutStartSec = "3h";
     };
