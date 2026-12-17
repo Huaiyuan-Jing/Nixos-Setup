@@ -26,31 +26,44 @@ jj() {
     (*) print -u2 -r -- "Unexpected jj command: $*"; return 99 ;;
   esac
 }
-sudo() { print -r -- "sudo $*" >>"$trace"; [[ $sudo_ok == yes ]]; }
+sudo() {
+  if [[ $* == '-- nixos-rebuild switch --store-path /nix/store/target-system' ]]; then
+    activate
+  else
+    print -r -- "sudo $*" >>"$trace"
+    [[ $sudo_ok == yes ]]
+  fi
+}
 gh() { print -r -- "gh $*" >>"$trace"; [[ $gh_ok == yes ]]; }
 pass() { print -r -- "pass $*" >>"$trace"; return 1; }
 hostname() { print desktop; }
 nix() {
   case "$*" in
     ('flake update') ;;
-    ('eval --raw .#nixosConfigurations.desktop.config.system.build.toplevel --apply '*)
-      print -rl -- /nix/store/target-system /nix/store/target-system.drv ;;
+    ('path-info --derivation --no-update-lock-file .#nixosConfigurations.desktop.config.system.build.toplevel')
+      print /nix/store/target-system.drv ;;
     (*) print -u2 -r -- "Unexpected nix command: $*"; return 99 ;;
   esac
 }
+nix-store() {
+  [[ $* == '-q --outputs /nix/store/target-system.drv' ]] || return 99
+  print /nix/store/target-system
+}
 readlink() {
-  [[ "$*" == '-f -- /run/current-system' ]] || return 99
+  [[ $* == '-f -- /run/current-system' || $* == '-f -- /nix/var/nix/profiles/system' ]] || return 99
   cat "$active"
 }
 _update_retry() {
   case "$*" in
     ('jj git fetch') print fetch >>"$trace"; print new >"$remote" ;;
+    ("nix build --out-link $scratch/state/nixos-setup/build-desktop /nix/store/target-system.drv^*")
+      [[ ${build_ok-yes} == yes ]] ;;
     ('jj git push') print -r -- "push prompt=${GIT_TERMINAL_PROMPT-unset} askpass=${GIT_ASKPASS-unset}" >>"$trace"
       [[ ${push_ok-yes} == yes ]] ;;
     (*) return 99 ;;
   esac
 }
-_rebuild_host() {
+activate() {
   print switch >>"$trace"
   if [[ $moves_link_on_failure == yes ]]; then
     print /nix/store/target-system >"$active"
@@ -118,7 +131,8 @@ _update_report() {
   print -r -- "$*" >>"$scratch/reports"
   case $1 in
     generation) print 33 ;;
-    preview|record) return 1 ;; # Reporting failures must never alter update's result.
+    preview) return 0 ;;
+    record) return 1 ;; # Reporting failures must never alter update's result.
   esac
 }
 
@@ -129,8 +143,11 @@ sudo_ok=no
 check_update 'failed sudo authorization stops before reading secrets or fetching' 1 'sudo -v'
 sudo_ok=yes
 
-check_update 'failed activation exits nonzero' 1 "$prelude"$'\nswitch'
+update --preview
 grep -q '^preview /nix/store/target-system.drv$' "$scratch/reports"
+: >"$scratch/reports"
+check_update 'failed activation exits nonzero' 1 "$prelude"$'\nswitch'
+if grep -q '^preview ' "$scratch/reports"; then exit 1; fi
 if grep -q '^record ' "$scratch/reports"; then exit 1; fi
 check_keepalive_stopped 'sudo keepalive stops when update fails'
 can_switch=yes
@@ -170,3 +187,13 @@ if [[ $keepalive_arg != "$keepalive_parent" ]]; then
   exit 1
 fi
 print -r -- 'PASS: keepalive watches the update subshell'
+
+: >"$trace"
+switch
+[[ ! -s $trace ]]
+print /nix/store/old-system >"$active"
+if build_ok=no switch; then exit 1; fi
+[[ ! -s $trace && ! -e $scratch/state/nixos-setup/update-desktop.pending ]]
+switch
+[[ $(<"$trace") == switch ]]
+print 'PASS: local switch skips unchanged systems and only activates successful builds'

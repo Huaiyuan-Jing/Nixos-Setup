@@ -168,7 +168,10 @@ FIELDS = ("before", "after", "date", "duration", "publication", "reboot",
           "changes", "sizes", "replaced", "largest")
 HELP = """Usage:
   update                         Sync, update inputs, switch and publish
-  update --last [--full]         Last successful switch by update
+  switch                         Apply local configuration only
+  update --preview               Estimate local downloads/builds without switching
+  update --prepare               Start a background build of upstream master
+  update --last [--full]         Last successful switch or update
   update --history               Last 30 switches on this host
   update --history N [--full]    Latest saved report ending at generation N
   update --diff N [M] [--full]   Compare N to M or to the active system

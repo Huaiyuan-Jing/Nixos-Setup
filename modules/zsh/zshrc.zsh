@@ -81,26 +81,18 @@ _update_run() {
   script -qec "${(j: :)${(@q)cmd}}" "$log"
 }
 
-# The same, as root. sudo runs in the caller's terminal and `script` inside it:
-# sudo's timestamp is tty-scoped, so update's opening `sudo -v` only covers a
-# sudo started on this terminal, never one inside the fresh pty that `script`
-# opens. The log must not sit directly in a sticky world-writable directory
-# such as /tmp, where fs.protected_regular forbids root from opening a file
-# another user owns; callers pass a path inside a private directory.
-_update_run_root() {
-  local log="$1"
-  shift
-  local -a cmd=("$@")
-  sudo -- script -qec "${(j: :)${(@q)cmd}}" "$log"
-}
-
 # Retry a network-backed step a few times when it fails for a clearly transient
 # reason; the output stays live and the log is only read after a failure.
 _update_retry() {
   local attempt=1 max_attempts=4 log rc
   log="$(mktemp "${TMPDIR:-/tmp}/update-retry.XXXXXX")" || return 1
   while true; do
-    _update_run "$log" "$@"
+    # Only allow source fallback after repeated cache failures.
+    if [[ $1 == nix && $2 == build ]] && (( attempt == max_attempts )); then
+      _update_run "$log" "$@" --fallback
+    else
+      _update_run "$log" "$@"
+    fi
     rc=$?
     if (( rc == 0 )); then
       rm -f -- "$log"
@@ -128,40 +120,6 @@ _update_sudo_keepalive() {
   while sleep "$interval"; do
     kill -0 "$parent" 2>/dev/null || return 0
     sudo -n -v 2>/dev/null || return 1
-  done
-}
-
-# Rebuild and switch this host with the same transient-network retry. `--fallback`
-# is added on the last attempt only. Without it a substituter miss (a DNS blip
-# that survived the retries) aborts the switch with "no substituter that can
-# build it"; with it on every attempt, an unreachable cache would instead start
-# compiling the whole system from source instead of failing fast and retrying.
-_rebuild_host() {
-  local flake="$1"
-  local attempt=1 max_attempts=4 logdir log rc
-  local -a flags
-
-  # A private directory (mode 700, owned by the user) for the root-written log;
-  # see _update_run_root.
-  logdir="$(mktemp -d "${TMPDIR:-/tmp}/update-rebuild.XXXXXX")" || return 1
-  log="$logdir/log"
-  : >"$log" || { rm -rf -- "$logdir"; return 1; }
-  while true; do
-    flags=(switch --flake "$flake")
-    (( attempt >= max_attempts )) && flags+=(--fallback)
-    _update_run_root "$log" nixos-rebuild "${flags[@]}"
-    rc=$?
-    if (( rc == 0 )); then
-      rm -rf -- "$logdir"
-      return 0
-    fi
-    if (( attempt >= max_attempts )) || ! _update_is_transient <"$log"; then
-      rm -rf -- "$logdir"
-      return "$rc"
-    fi
-    echo "Transient network error; retrying ($attempt/$max_attempts)..." >&2
-    sleep 5
-    (( attempt++ ))
   done
 }
 
@@ -198,19 +156,75 @@ _update_finish() {
   return 0
 }
 
-# Update the flake via Jujutsu, rebuild this host, then commit and push flake.lock.
-update() (
-  if (( $# )); then
-    _update_report query "$@"
+# Keep the derivation as the single source for preview, build and activation.
+_apply_host() {
+  local host target_drv target_system state_dir pending profile
+  stage='System evaluation'
+  host="$(hostname)" || return $?
+  target_drv="$(nix path-info --derivation --no-update-lock-file \
+    ".#nixosConfigurations.${host}.config.system.build.toplevel")" || return $?
+  if [[ $mode == preview ]]; then
+    _update_report preview "$target_drv"
     return $?
   fi
+  target_system="$(nix-store -q --outputs "$target_drv")" || return $?
+  active_system="$(readlink -f -- /run/current-system)" || return $?
+  profile="$(readlink -f -- /nix/var/nix/profiles/system)" || return $?
+  state_dir="${XDG_STATE_HOME:-$HOME/.local/state}/nixos-setup"
+  pending="$state_dir/update-${host}.pending"
+  _update_step "$stage · $host"
+  if [[ $lock_changed == 0 && $target_system == "$active_system" &&
+        $profile == "$target_system" && ! -e $pending ]]; then
+    print -r -- "└─ System is up to date · ${SECONDS}s"
+    return 0
+  fi
+
+  stage=Build
+  mkdir -p -- "$state_dir" || return $?
+  local root="$state_dir/build-$host"
+  _update_retry nix build --out-link "$root" "${target_drv}^*" || return $?
+  _update_step "$stage"
+  stage=Activation
+  before_gen=$(_update_report generation "$active_system") || before_gen='?'
+  # Activation can move /run/current-system even on failure. Keep the marker
+  # until both the command and the active path confirm success.
+  : >"$pending" || return $?
+  sudo -- nixos-rebuild switch --store-path "$target_system" || return $?
+  switched_system="$(readlink -f -- /run/current-system)" || return $?
+  if [[ $switched_system != "$target_system" ]]; then
+    print -u2 'Active system differs from the requested build.'
+    switched_system=''
+    return 1
+  fi
+  if (( lock_changed )); then publication='not committed'; fi
+  _update_step "$stage"
+  stage='Clearing pending marker'
+  rm -f -- "$pending" "$root"
+}
+
+switch() {
+  (( $# == 0 )) || { print -u2 'Usage: switch'; return 2; }
+  _update_main switch
+}
+
+update() {
+  case "$#:${1-}" in
+    0:) _update_main update ;;
+    1:--preview) _update_main preview ;;
+    1:--prepare) systemctl --user start --no-block nixos-prepare.service ;;
+    *) _update_report query "$@" ;;
+  esac
+}
+
+_update_main() (
+  local mode=$1
   # Keep the caller's directory/stack unchanged on every exit path. Interactive
   # shells do not use errexit, so each fallible step must be checked explicitly.
   cd -- "$HOME/Nixos-Setup" || return 1
 
   local remote_bookmark="master@origin"
-  local host host_flake target_system target_drv active_system state_dir pending update_log changes commit_msg
-  local conflicts lock_diff lock_changed
+  local active_system update_log changes commit_msg
+  local conflicts lock_diff lock_changed=0
   local github_token nix_config_extra update_status update_pid keepalive_pid
   local -i SECONDS=0 stage_start=0
   local stage=Preflight switched_system='' before_gen='?' publication='lock unchanged'
@@ -221,6 +235,12 @@ update() (
     echo "Unresolved Jujutsu conflicts: update stopped before fetching." >&2
     echo "Inspect with: jj log -r '::@ & conflicts()'" >&2
     return 1
+  fi
+
+  if [[ $mode != update ]]; then
+    publication='local switch'
+    _apply_host
+    return $?
   fi
 
   # Everything that can need a person happens here, before the first network
@@ -276,8 +296,6 @@ update() (
     return 1
   fi
 
-  lock_changed=0
-
   _update_step "$stage"
   stage='Flake update'
   echo "│  Updating flake inputs..."
@@ -311,45 +329,7 @@ update() (
     lock_changed=1
   fi
 
-  # Fetch and activation are independent. A previous fetch (even one made
-  # outside update) says nothing about which generation is active on this Host.
-  host="$(hostname)" || return $?
-  host_flake=".#${host}"
-  # Reuse this evaluation for the preview: re-evaluating the whole flake
-  # can consume the entire dry-run timeout before it even queries a cache.
-  echo "│  Evaluating $host..."
-  target_system="$(nix eval --raw ".#nixosConfigurations.${host}.config.system.build.toplevel" \
-    --apply 's: s.outPath + "\n" + s.drvPath')" || return $?
-  target_drv="${target_system#*$'\n'}"
-  target_system="${target_system%%$'\n'*}"
-  active_system="$(readlink -f -- /run/current-system)" || return $?
-  state_dir="${XDG_STATE_HOME:-$HOME/.local/state}/nixos-setup"
-  pending="$state_dir/update-${host}.pending"
-  _update_step "$stage · $host"
-  if [[ "$lock_changed" -eq 1 || "$target_system" != "$active_system" || -e "$pending" ]]; then
-    stage='Activation'
-    before_gen=$(_update_report generation "$active_system") || before_gen='?'
-    echo "│  Estimating downloads and builds..."
-    _update_report preview "$target_drv" || echo '│  Estimate unknown'
-    stage_start=$SECONDS
-    # Activation can move /run/current-system and still exit unsuccessfully.
-    # Record the attempt before invoking sudo; only success clears it.
-    mkdir -p -- "$state_dir" || return $?
-    : >"$pending" || return $?
-    echo "│  Rebuilding and switching $host..."
-    if ! _rebuild_host "$host_flake"; then
-      echo "nixos-rebuild failed: flake.lock left uncommitted and unpushed." >&2
-      return 1
-    fi
-    switched_system="$(readlink -f -- /run/current-system)" || switched_system=''
-    [[ -n $switched_system ]] || print -u2 'Activated · cannot read active system for report'
-    if (( lock_changed )); then publication='not committed'; fi
-    _update_step "$stage"
-    stage='Clearing pending marker'
-    rm -f -- "$pending" || return $?
-  else
-    print -r -- "└─ System is up to date · ${SECONDS}s"
-  fi
+  _apply_host || return $?
 
   if [[ "$lock_changed" -eq 1 ]]; then
     stage='Commit'

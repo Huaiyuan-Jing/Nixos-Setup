@@ -1,6 +1,7 @@
 {
   config,
   lib,
+  osConfig,
   pkgs,
   ...
 }: let
@@ -9,7 +10,48 @@
     src = "${pkgs.oh-my-zsh}/share/oh-my-zsh/plugins/${name}";
     file = "${name}.plugin.zsh";
   };
+  host = osConfig.networking.hostName;
+  prepare = pkgs.writeShellApplication {
+    name = "nixos-prepare";
+    runtimeInputs = [pkgs.git pkgs.coreutils osConfig.nix.package];
+    text = ''
+      cache="''${XDG_CACHE_HOME:-$HOME/.cache}/nixos-setup"
+      mkdir -p "$cache"
+      work=$(mktemp -d "$cache/prepare.XXXXXXXX")
+      trap 'rm -rf -- "$work"' EXIT
+      export GIT_TERMINAL_PROMPT=0
+      git clone --quiet --depth 1 --branch master \
+        https://github.com/Huaiyuan-Jing/Nixos-Setup.git "$work"
+      cd "$work"
+      nix flake update
+      nix flake check --no-build --no-update-lock-file
+      nix build --no-update-lock-file --out-link "$cache/prepared-${host}" \
+        '.#nixosConfigurations.${host}.config.system.build.toplevel'
+    '';
+  };
 in {
+  systemd.user.services.nixos-prepare = {
+    Unit = {
+      Description = "Prebuild the next NixOS update";
+      ConditionACPower = true;
+    };
+    Service = {
+      Type = "oneshot";
+      ExecStart = lib.getExe prepare;
+      Nice = 15;
+      TimeoutStartSec = "3h";
+    };
+  };
+  systemd.user.timers.nixos-prepare = {
+    Unit.Description = "Prepare NixOS updates daily on AC power";
+    Timer = {
+      OnCalendar = "daily";
+      RandomizedDelaySec = "30min";
+      Persistent = true;
+    };
+    Install.WantedBy = ["timers.target"];
+  };
+
   programs.zsh = {
     enable = true;
     enableCompletion = true;

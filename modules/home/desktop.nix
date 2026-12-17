@@ -1,4 +1,4 @@
-{inputs, pkgs, ...}: let
+{config, inputs, pkgs, ...}: let
   lock = "${pkgs.noctalia}/bin/noctalia msg session lock";
   display = status: "${pkgs.niri}/bin/niri msg action power-${status}-monitors";
   lockScreen = display "off" + "; " + lock;
@@ -10,7 +10,8 @@ in {
     (import ./calibre.nix pkgs)
   ];
   home.sessionVariables.BROWSER = "helium";
-  xdg.configFile."fastfetch/config.jsonc".source = ../fastfetch/config.jsonc;
+  xdg.configFile."fastfetch/config.jsonc".source =
+    config.lib.file.mkOutOfStoreSymlink "${config.home.homeDirectory}/Nixos-Setup/modules/fastfetch/config.jsonc";
   programs.ghostty = {
     enable = true;
     settings = {
