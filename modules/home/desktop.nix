@@ -55,15 +55,14 @@ in {
     enable = true;
     themes = {
       Ember-Light = terminalTheme palette.light.terminal;
-      Ember-Dark = terminalTheme palette.dark.terminal;
+      Ember-Dark = terminalTheme palette.dark.terminal // {background-opacity = 0.93;};
     };
     settings = {
       working-directory = "home";
       window-inherit-working-directory = false;
       copy-on-select = "clipboard";
       font-family = "JetBrainsMono Nerd Font";
-      # JetBrains Mono's native ~1.3em cells become ~1.68em.
-      adjust-cell-height = "30%";
+      background-opacity-cells = true; # Include OpenCode's painted backgrounds.
       theme = "light:Ember-Light,dark:Ember-Dark";
       window-padding-x = 12;
       window-padding-y = 8;
