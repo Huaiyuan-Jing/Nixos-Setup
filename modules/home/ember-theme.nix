@@ -43,7 +43,8 @@ in
 
       # Niri has no native scheme switch. Only write the generated include,
       # never the live repository config or the per-host layout.
-      case "$(noctalia msg theme-mode-get)" in
+      mode=$(noctalia msg theme-mode-get)
+      case "$mode" in
         light) src=${border palette.light} ;;
         dark) src=${border palette.dark} ;;
         *) exit 1 ;;
@@ -57,6 +58,13 @@ in
         if [[ -n ''${NIRI_SOCKET:-} ]]; then
           ${niri}/bin/niri msg action load-config-file
         fi
+      fi
+
+      # Documents syncs separately; keep the current wallpaper until the
+      # matching Paper Snow image is available on this host.
+      wallpaper="$HOME/Documents/Wallpaper/Ink-Clay-04-Paper-Snow-''${mode^}.jpg"
+      if [[ -r "$wallpaper" && $(noctalia msg wallpaper-get) != "$wallpaper" ]]; then
+        noctalia msg wallpaper-set "$wallpaper"
       fi
     '';
   }
