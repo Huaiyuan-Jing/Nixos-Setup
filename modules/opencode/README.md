@@ -2,7 +2,9 @@
 
 Edit `opencode.nix` for shared settings, plugin pins and skill directories.
 Use `opencode auth login` and select a model separately on each host. Keep
-credentials and CLI preferences local. `oc` and `opencode` set `TERM` for
+credentials and CLI preferences local. Home Manager installs `claude-ember.json`
+and sets `OPENCODE_CLI_CONFIG_CONTENT` to select its dark theme on both hosts.
+This overrides only the theme in `cli.json` after login. `oc` and `opencode` set `TERM` for
 the TUI. If shells log `process daemon unavailable`, check that `nix-ld`
 can run the unpacked `opencode-pty` daemon.
 

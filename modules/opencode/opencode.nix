@@ -65,6 +65,16 @@ in {
   # Skip global and project .claude/skills discovery, retaining CLAUDE.md.
   home.sessionVariables.OPENCODE_DISABLE_CLAUDE_CODE_SKILLS = "1";
 
+  # Share the theme without taking ownership of the CLI's writable preferences.
+  xdg.configFile."opencode/themes/claude-ember.json".source = ./claude-ember.json;
+  # Home Manager places session variable values inside double quotes.
+  home.sessionVariables.OPENCODE_CLI_CONFIG_CONTENT = lib.escape ["\""] (builtins.toJSON {
+    theme = {
+      name = "claude-ember";
+      mode = "dark";
+    };
+  });
+
   xdg.configFile."opencode/opencode.jsonc" = {
     text = builtins.toJSON {
       "$schema" = "https://opencode.ai/config.json";

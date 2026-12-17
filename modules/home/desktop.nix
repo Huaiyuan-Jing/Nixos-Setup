@@ -18,8 +18,28 @@ in {
       window-inherit-working-directory = false;
       copy-on-select = "clipboard";
       font-family = "JetBrainsMono Nerd Font";
-      theme = "Ayu Mirage";
-      background-opacity = 0.95;
+      theme = "Claude Dark";
+      foreground = "#c5bfb4";
+      # Starship uses cyan for directories and magenta for branches.
+      palette = [
+        "0=#484640"
+        "1=#c97065"
+        "2=#94a58b"
+        "3=#c7ad69"
+        "4=#8da5b8"
+        "5=#c5a477"
+        "6=#d97757"
+        "7=#c5bfb4"
+        "8=#888681"
+        "9=#df897d"
+        "10=#acbd9e"
+        "11=#ddc486"
+        "12=#a6bdce"
+        "13=#dbbc92"
+        "14=#e79374"
+        "15=#d8d2c7"
+      ];
+      background-opacity = 0.93;
       background-opacity-cells = true; # Include painted backgrounds in TUIs.
     };
   };

@@ -21,6 +21,17 @@ output "eDP-1" {
 }
 include "./cfg/layout.kdl"
 
+layout {
+    // Keep focus visible even when the local layout sets gaps to zero.
+    focus-ring { off; }
+    border {
+        on
+        width 2
+        active-color "#d97757"
+        inactive-color "#e8e6dc"
+    }
+}
+
 prefer-no-csd
 screenshot-path null
 hotkey-overlay { skip-at-startup; }

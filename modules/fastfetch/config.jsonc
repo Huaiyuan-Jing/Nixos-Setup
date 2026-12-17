@@ -4,13 +4,12 @@
     "type": "builtin",
     "source": "nixos",
     "color": {
-      "1": "magenta",
-      "2": "blue",
-      "3": "cyan",
-      "4": "green",
-      "5": "black",
-      "6": "white",
-      "7": "red"
+      "1": "#d97757",
+      "2": "#c5a477",
+      "3": "#94a58b",
+      "4": "#d97757",
+      "5": "#c5a477",
+      "6": "#94a58b"
     },
     "padding": {
       "top": 2,
@@ -18,8 +17,11 @@
     }
   },
   "display": {
+    "color": { "keys": "#d97757" },
+    "temp": { "color": { "green": "#94a58b" } },
     "separator": "  ",
     "bar": {
+      "color": { "elapsed": "#c5a477", "border": "#888681" },
       "char": {
         "elapsed": "■",
         "total": " "
@@ -34,85 +36,72 @@
     {
       "type": "title",
       "color": {
-        "user": "magenta",
-        "at": "white",
-        "host": "cyan"
+        "user": "#d97757",
+        "at": "#888681",
+        "host": "#94a58b"
       }
     },
     "separator",
     {
       "type": "os",
       "key": "╭─{icon}",
-      "keyColor": "green",
       "format": "{pretty-name} ({arch})"
     },
     {
       "type": "kernel",
-      "key": "├─{icon}",
-      "keyColor": "green"
+      "key": "├─{icon}"
     },
     {
       "type": "shell",
-      "key": "├─{icon}",
-      "keyColor": "green"
+      "key": "├─{icon}"
     },
     {
       "type": "packages",
-      "key": "├─{icon}",
-      "keyColor": "green"
+      "key": "├─{icon}"
     },
     {
       "type": "uptime",
-      "key": "╰─{icon}",
-      "keyColor": "green"
+      "key": "╰─{icon}"
     },
     "break",
     {
       "type": "host",
       "key": "╭─{icon}",
-      "keyColor": "blue",
       "format": "{name}"
     },
     {
       "type": "cpu",
       "key": "├─{icon}",
-      "keyColor": "blue",
       "showPeCoreCount": true,
       "temp": true
     },
     {
       "type": "gpu",
-      "key": "├─{icon}",
-      "keyColor": "blue"
+      "key": "├─{icon}"
     },
     {
       "type": "sound",
       "key": "├─{icon}",
-      "keyColor": "blue",
       "format": "{name}"
     },
     {
       "type": "memory",
       "key": "├─{icon}",
-      "keyColor": "blue",
       "format": "{percentage-bar} {used} / {total}"
     },
     {
       "type": "swap",
       "key": "├─{icon}",
-      "keyColor": "blue",
       "format": "{percentage-bar} {used} / {total}"
     },
     {
       "type": "disk",
       "key": "├─{icon}",
-      "keyColor": "blue",
       "format": "{size-percentage-bar} {size-used} / {size-total} - {filesystem} ({mountpoint})"
     },
     {
       "type": "localip",
       "key": "╰─{icon}",
-      "keyColor": "blue",
       "showIpv6": false,
       "showMac": false,
       "compact": true
@@ -121,51 +110,35 @@
     {
       "type": "display",
       "key": "╭─{icon}",
-      "keyColor": "yellow",
       "compactType": "original-with-refresh-rate"
     },
     {
       "type": "de",
-      "key": "├─{icon}",
-      "keyColor": "yellow"
+      "key": "├─{icon}"
     },
     {
       "type": "wm",
-      "key": "├─{icon}",
-      "keyColor": "yellow"
+      "key": "├─{icon}"
     },
     {
       "type": "theme",
-      "key": "├─{icon}",
-      "keyColor": "yellow"
+      "key": "├─{icon}"
     },
     {
       "type": "icons",
-      "key": "├─{icon}",
-      "keyColor": "yellow"
+      "key": "├─{icon}"
     },
     {
       "type": "cursor",
-      "key": "├─{icon}",
-      "keyColor": "yellow"
+      "key": "├─{icon}"
     },
     {
       "type": "font",
-      "key": "├─{icon}",
-      "keyColor": "yellow"
+      "key": "├─{icon}"
     },
     {
       "type": "terminal",
-      "key": "╰─{icon}",
-      "keyColor": "yellow"
-    },
-    "break",
-    {
-      "type": "colors",
-      "paddingLeft": 2,
-      "block": {
-        "width": 3
-      }
+      "key": "╰─{icon}"
     }
   ]
 }
