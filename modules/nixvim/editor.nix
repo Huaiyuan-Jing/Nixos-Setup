@@ -37,13 +37,29 @@ in {
     splitbelow = true;
   };
 
-  colorschemes.catppuccin = {
-    enable = true;
-    settings = {
-      flavour = "mocha";
-      transparent_background = false;
-    };
-  };
+  # Neovim reloads the named scheme when Ghostty changes 'background'.
+  colorscheme = "claude-ember";
+  extraFiles."colors/claude-ember.lua".source = ./claude-ember.lua;
+  extraFiles."lua/ember_palette.lua".text =
+    "return " + lib.nixvim.toLuaObject (lib.importJSON ../home/claude-ember.json);
+  extraFiles."lua/lualine/themes/claude-ember.lua".text = ''
+    local p = require('ember_palette')[vim.o.background]
+    local function mode(bg, fg)
+      return {
+        a = { fg = fg, bg = bg, gui = 'bold' },
+        b = { fg = p.on_surface, bg = p.surface_container },
+        c = { fg = p.on_surface_variant, bg = p.surface },
+      }
+    end
+    return {
+      normal = mode(p.primary, p.on_primary),
+      insert = mode(p.secondary, p.on_secondary),
+      visual = mode(p.tertiary, p.on_tertiary),
+      replace = mode(p.error, p.on_error),
+      command = mode(p.hover, p.on_hover),
+      inactive = mode(p.surface_container, p.on_surface_variant),
+    }
+  '';
 
   extraPackages = with pkgs; [ripgrep fd wl-clipboard];
   # Neo-tree opens its log during setup, including on the very first launch.
@@ -71,7 +87,17 @@ in {
       };
     };
     nvim-autopairs.enable = true;
-    web-devicons.enable = true;
+    web-devicons = {
+      enable = true;
+      settings = {
+        color_icons = false;
+        # Let the colorscheme own DevIconDefault in both modes.
+        override.default_icon = {
+          icon = "";
+          name = "Default";
+        };
+      };
+    };
     telescope.enable = true;
     neo-tree = {
       enable = true;
@@ -82,6 +108,7 @@ in {
       };
     };
     bufferline.enable = true;
+    bufferline.settings.options.color_icons = false;
     which-key.enable = true;
     gitsigns.enable = true;
     trouble.enable = true;
@@ -92,7 +119,7 @@ in {
     lualine = {
       enable = true;
       settings.options = {
-        theme = "catppuccin-mocha";
+        theme = "claude-ember";
         globalstatus = true;
         component_separators = "";
         section_separators = "";
