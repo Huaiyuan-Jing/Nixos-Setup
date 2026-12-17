@@ -279,6 +279,149 @@ class Memory(unittest.TestCase):
         route(db, dict(topic, action="dismiss", ticket=note["ticket"]))
         self.assertFalse(db.execute("SELECT * FROM suggestions").fetchall())
 
+    def proposal(self, **changes):
+        text = "Code 放源码，同步数据放 Documents。"
+        req = dict(
+            self.topic,
+            action="propose",
+            session="one",
+            message="u1",
+            learn=True,
+            kind="decision",
+            text=text,
+            quote=text,
+            query=text,
+        )
+        return {**req, **changes}
+
+    def test_agent_review_and_encrypted_boundary(self):
+        from engine import route
+
+        self.pair()
+        db = self.nodes["A"][0]
+        req = self.proposal(
+            kind="experience",
+            text="Retries fail; check the header flag",
+            check_id="read:tool_42",
+            query="这个导入器总丢第一条，帮忙排查。",
+            quote="这个导入器总丢第一条",
+            verification="Both fixtures passed",
+        )
+        with db:
+            self.assertEqual(route(db, req)["status"], "candidate")
+            self.assertEqual(route(db, req)["status"], "already processed")
+            self.assertFalse(route(db, dict(req, action="recall", learn=False, query="header flag")))
+            route(db, dict(req, session="two"))
+            self.assertEqual(route(db, {"action": "dream"})["promoted"], 0)
+        self.transfer("A", "B")
+        self.assertFalse(store.inspect(self.nodes["B"][0], self.topic))
+        note = route(db, dict(self.topic, action="detail"))
+        self.assertEqual(note["candidates"][0]["check_id"], "read:tool_42")
+        with db:
+            route(db, dict(self.topic, action="approve", ticket=note["ticket"]))
+        self.assertEqual(self.read("A")["versions"][0]["session"], "one")
+        self.assertEqual(self.read("A")["versions"][0]["check_id"], "read:tool_42")
+        self.assertFalse(db.execute("SELECT * FROM proposals").fetchall())
+        self.transfer("A", "B")
+        peer = self.read("B")["versions"][0]
+        self.assertTrue(peer["agent_reviewed"])
+        self.assertIn("Both fixtures passed", peer["text"])
+        self.assertNotIn("session", peer)
+        for private in (req["quote"], req["check_id"]):
+            self.assertNotIn(private, json.dumps(peer, ensure_ascii=False))
+
+    def test_agent_evidence_constraints(self):
+        from engine import route
+
+        db = self.nodes["A"][0]
+        req = self.proposal()
+        for change in [
+            {"scope": "personal"},
+            {"learn": False},
+            {"quote": "Invented"},
+            {"kind": "experience", "verification": "passed"},
+            {"text": "token=synthetic"},
+            {"query": "不要记录：" + req["query"]},
+            {"query": req["query"] + " password=sample"},
+        ]:
+            with self.subTest(change=change), self.assertRaises(ValueError):
+                route(db, self.proposal(**change))
+        route(db, dict(req, action="pause"))
+        self.assertEqual(route(db, req), {"paused": True})
+        route(db, dict(req, action="resume"))
+        route(db, req)
+        route(db, dict(req, message="u2"))
+        self.assertEqual(route(db, {"action": "dream"})["promoted"], 0)
+        route(db, dict(req, session="two"))
+        self.assertEqual(route(db, {"action": "dream"})["promoted"], 1)
+        self.assertEqual(len(self.read("A")["versions"][0]["evidence"]), 2)
+        self.write("A", "forget")
+        with self.assertRaises(ValueError):
+            route(db, dict(req, session="three"))
+
+    @unittest.skipUnless(os.getenv("MEMORY_MODEL"), "requires MiniLM")
+    def test_approved_semantic_recall_before_worker_refresh(self):
+        from engine import route
+
+        db, folder, _ = self.nodes["A"]
+        encoder = retrieval.Encoder(folder / "state")
+        self.assertTrue(encoder.ready.wait(15))
+        req = self.proposal(text="现场经常断网，最终采用本地队列而不是远端队列。")
+        route(db, req)
+        note = route(db, dict(self.topic, action="detail"))
+        route(db, dict(self.topic, action="approve", ticket=note["ticket"]))
+        query = dict(self.topic, action="context", query="现场队列为什么没有选远端队列？")
+        self.assertFalse(route(db, query)["notes"])
+        encoder.prime_approval(db, self.topic)
+        self.assertEqual(route(db, query, encoder)["notes"][0]["text"], req["text"])
+        self.write("A", "forget")
+        self.assertFalse(route(db, query, encoder)["notes"])
+
+    def test_proposal_does_not_promote_model_inferences(self):
+        from engine import route
+
+        db = self.nodes["A"][0]
+        for session in ["one", "two"]:
+            route(db, self.proposal(session=session, text="A model embellishment"))
+        self.assertEqual(route(db, {"action": "dream"})["promoted"], 1)
+        self.assertEqual(self.read("A")["versions"][0]["text"], self.proposal()["query"])
+
+    def test_correction_and_dismissal_do_not_duplicate_evidence(self):
+        from engine import route
+
+        db = self.nodes["A"][0]
+        route(db, self.proposal())
+        revised = self.proposal(
+            message="u2", query="改用新目录处理共享资料", text="Sync to new folder", quote="改用新目录"
+        )
+        route(db, revised)
+        note = route(db, dict(self.topic, action="detail"))
+        self.assertEqual([c["message"] for c in note["candidates"]], ["u2"])
+        self.assertEqual(route(db, {"action": "dream"})["promoted"], 0)
+        route(db, dict(self.topic, action="dismiss", ticket=note["ticket"]))
+        self.assertEqual(route(db, revised)["status"], "already processed")
+        self.assertFalse(db.execute("SELECT * FROM proposals").fetchall())
+
+    def test_agent_conflicting_drafts_need_selection(self):
+        from engine import route
+
+        db = self.nodes["A"][0]
+        for session, text in [("one", "Use queue A"), ("two", "Use queue B")]:
+            route(db, self.proposal(session=session, text=text, quote=text, query=text))
+        self.assertEqual(route(db, {"action": "dream"})["promoted"], 0)
+        self.assertEqual(route(db, dict(self.topic, action="dashboard"))["conflicts"], 1)
+        self.assertEqual(
+            route(db, dict(self.topic, action="browse", view="conflicts"))["rows"][0]["state"], "conflict"
+        )
+        note = route(db, dict(self.topic, action="detail"))
+        approval = dict(self.topic, action="approve", ticket=note["ticket"])
+        with self.assertRaises(ValueError):
+            route(db, approval)
+        route(db, dict(approval, text="Use queue B"))
+        self.assertEqual(self.read("A")["versions"][0]["session"], "two")
+        route(db, self.proposal(session="three", text="Use queue C"))
+        self.assertEqual(self.read("A")["state"], "disputed")
+
     def test_only_user_evidence(self):
         for query in [
             "我喜欢暂时用蓝色",

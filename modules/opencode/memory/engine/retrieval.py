@@ -79,6 +79,7 @@ class Encoder:
         self.database = database
         self.state = "lexical"
         self.vectors = {}
+        self.approved = {}
         self.refresh = threading.Event()
         self.ready = threading.Event()
         if os.getenv("MEMORY_MODEL"):
@@ -133,12 +134,30 @@ class Encoder:
         vector = self.net.run(None, feeds)[0][0].mean(axis=0)
         return vector / self.np.linalg.norm(vector)
 
+    def prime_approval(self, db, req):
+        """Bridge the worker snapshot gap without delaying ordinary recall."""
+        if self.state != "ready":
+            return
+        row = next(store.visible(db, req["scope"], req["key"]), None)
+        if row and row["state"] == "active":
+            try:
+                vector = self.encode(row["data"][0]["text"])
+            except Exception:  # noqa: BLE001 - optional indexing cannot undo a committed approval
+                return
+            # Only the socket thread writes this bounded overlay. Never retain
+            # text; scores still require the current, eligible revision.
+            if len(self.approved) >= 8:
+                self.approved.pop(next(iter(self.approved)))
+            self.approved[row["revision"]] = vector
+
     def scores(self, query, allowed):
-        vectors = self.vectors
-        ids = [key for key in allowed if key in vectors]
-        if self.state != "ready" or not ids:
+        if self.state != "ready":
             return {}
-        result = self.np.stack([vectors[key] for key in ids]) @ self.encode(query)
+        vectors = self.vectors
+        ids = [key for key in allowed if key in vectors or key in self.approved]
+        if not ids:
+            return {}
+        result = self.np.stack([vectors.get(key, self.approved.get(key)) for key in ids]) @ self.encode(query)
         return dict(zip(ids, result, strict=True))
 
 

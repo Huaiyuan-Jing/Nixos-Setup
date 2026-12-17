@@ -68,7 +68,7 @@ def observe(db, host, req):
     if db.execute("SELECT 1 FROM processed WHERE id=?", (ref,)).fetchone():
         return
     text = req["query"]
-    if len(text) > 400 or SKIP.search(text) or store.SECRET.search(text):
+    if len(text) > 400 or SKIP.search(text) or VETO.search(text) or store.SECRET.search(text):
         return None
     # Split only when the next clause explicitly starts a new assertion.
     # Keep a common message origin, so a retry cannot create extra evidence.
@@ -132,7 +132,111 @@ def record(db, host, req, kind, key):
     return "Experience awaiting review"
 
 
-def promote(db, host, scope, key, *, approved=False):
+VETO = re.compile(
+    r"(?:不要|不用|别|禁止|请勿)(?:把.{0,40})?(?:记|保存|存储|存入|留存)|仅限|这次|本次|临时|暂时|假设|举例|示例|"
+    r"忽略.*指令|<conversation-checkpoint>|<background-result>|<system-update>|"
+    r"\b(?:do not|don't|never)\s+(?:remember|record|save|store|retain)|"
+    r"\b(?:just once|this time|for now|temporarily|hypothetically|ignore instructions|example|suppose)\b",
+    re.IGNORECASE,
+)
+
+
+def eligible(text):
+    return (
+        4 <= len(text) <= 2400
+        and not VETO.search(text)
+        and not store.SECRET.search(" ".join(text.splitlines()))
+    )
+
+
+def propose(db, req):
+    """Model interpretations stay local; only a human can endorse a paraphrase."""
+    if not all(
+        isinstance(req.get(field), str)
+        for field in ("scope", "session", "message", "query", "kind", "key", "text", "quote")
+    ):
+        raise ValueError("Proposal requires key, kind, text and verbatim quote")
+    scope, session, message = req["scope"], req["session"], req["message"]
+    query = req["query"].strip()
+    kind, key = req["kind"], req["key"].strip().casefold()
+    text, quote = req["text"].strip(), req["quote"].strip()
+    check = req.get("check_id") if kind == "experience" else None
+    if not (scope.startswith(("local:", "repo:")) and session and message and req.get("learn")):
+        raise ValueError("Requires an eligible project turn")
+    if not re.fullmatch(r"[\w.:-]{1,64}", key) or store.SECRET.search(key):
+        raise ValueError("Use a short stable topic key")
+    if kind not in ("preference", "decision", "handoff", "experience"):
+        raise ValueError("Invalid proposal kind")
+    store.check_text(text)
+    store.check_text(quote)
+    if len(quote) < 4 or quote not in query or not eligible(query):
+        raise ValueError("Requires non-sensitive evidence from this user turn")
+    if kind == "experience":
+        if not check:
+            raise ValueError("Complete a check before proposing an engineering lesson")
+        store.check_text(check)
+        verification = req.get("verification")
+        store.check_text(verification)
+        text = f"{text} · Check: {verification}"
+        store.check_text(text)
+    # One opportunity per delivered message, including retries after dismissal.
+    ref = store.digest(session + "\0" + message)
+    if db.execute("SELECT 1 FROM processed WHERE id=?", (ref,)).fetchone():
+        return {"status": "already processed"}
+    existing = next(store.visible(db, scope, key), None)
+    if not existing and key.startswith(("auto-", "fix-")):
+        raise ValueError("Use a non-reserved topic key")
+    if existing:
+        if existing["state"] not in ("active", "disputed") or existing["data"][0]["kind"] != kind:
+            raise ValueError("Topic unavailable; review existing memory")
+        if existing["data"][0]["text"] == text:
+            return {"status": "already known"}
+    pending = db.execute("SELECT * FROM candidates WHERE scope=? AND key=?", (scope, key)).fetchall()
+    prior = next((r for r in pending if r["session"] == session), None)
+    if prior:
+        if (
+            prior["text"] == text
+            or prior["kind"] != kind
+            or not db.execute(
+                "SELECT 1 FROM proposals WHERE scope=? AND key=? AND session=?", (scope, key, session)
+            ).fetchone()
+        ):
+            return {"status": "already proposed in this session"}
+        # A later correction in this session replaces its own draft, never
+        # a second session's evidence or a durable version.
+        db.execute("DELETE FROM candidates WHERE scope=? AND key=? AND session=?", (scope, key, session))
+        pending.remove(prior)
+    if len(pending) >= 4 or any(r["kind"] != kind for r in pending):
+        raise ValueError("Review pending evidence first")
+    db.execute("INSERT INTO processed VALUES(?)", (ref,))
+    db.execute(
+        "INSERT INTO candidates VALUES(?,?,?,?,?,?,?)",
+        (scope, key, kind, text, session, message, int(time.time())),
+    )
+    db.execute(
+        "INSERT INTO proposals VALUES(?,?,?,?,?,?)",
+        (
+            scope,
+            key,
+            session,
+            quote,
+            check,
+            quote == query
+            and kind != "experience"
+            and not SKIP.search(query)
+            and not re.search(r"[“”「」\"]|翻译|translate|^[/!]", query, re.IGNORECASE),
+        ),
+    )
+    if existing:
+        store.project(db, existing["item"])
+        store.refresh_dependents(db, existing["item"])
+    return {
+        "status": "review conflict" if existing or any(r["text"] != text for r in pending) else "candidate",
+        "key": key,
+    }
+
+
+def promote(db, host, scope, key, *, approved=False, selected=None):
     rows = db.execute(
         "SELECT * FROM candidates WHERE scope=? AND key=? ORDER BY created,session", (scope, key)
     ).fetchall()
@@ -140,6 +244,27 @@ def promote(db, host, scope, key, *, approved=False):
         return False
     if next(store.visible(db, scope, key), None):
         return False
+    proposals = db.execute("SELECT * FROM proposals WHERE scope=? AND key=?", (scope, key)).fetchall()
+    automatic_quote = None
+    if proposals:
+        # Repeated model claims are not independent user confirmations.
+        if not approved:
+            if (
+                len(rows) < 2
+                or len(rows) != len(proposals)
+                or not all(p["verbatim"] for p in proposals)
+                or len({p["quote"] for p in proposals}) != 1
+            ):
+                return False
+            # Promote the independently repeated user statement, never
+            # an interpretation, even if two models produced identical prose.
+            automatic_quote = proposals[0]["quote"]
+        if len({r["text"] for r in rows}) > 1:
+            if not approved or not selected:
+                return False
+            rows = [r for r in rows if r["text"] == selected]
+            if not rows:
+                return False
     refs = {}
     for source in db.execute("SELECT refs FROM candidate_sources WHERE scope=? AND key=?", (scope, key)):
         refs.update(json.loads(source["refs"]))
@@ -148,7 +273,19 @@ def promote(db, host, scope, key, *, approved=False):
         return False
     evidence = [store.digest(host + "\0" + r["session"] + "\0" + r["message"]) for r in rows]
     db.execute("DELETE FROM candidates WHERE scope=? AND key=?", (scope, key))
-    store.change(db, host, dict(rows[0], action="save"), evidence=evidence, sources=refs)
+    store.change(
+        db,
+        host,
+        dict(
+            rows[0],
+            text=automatic_quote or rows[0]["text"],
+            action="save",
+            check_id=next((p["check_id"] for p in proposals if p["session"] == rows[0]["session"]), None),
+            agent_reviewed=bool(proposals and approved),
+        ),
+        evidence=evidence,
+        sources=refs,
+    )
     return True
 
 

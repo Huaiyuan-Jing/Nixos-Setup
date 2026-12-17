@@ -117,10 +117,42 @@ subagents, avoids learning from forks and file attachments, and does not
 mine old conversations. Direct short statements such as “我喜欢用中文回答”,
 “我们决定使用本地缓存” or “Next time continue the migration” can create
 project notes. This is conservative pattern matching, not a second LLM.
-For other wording use explicit saves. Qualify one-off requests with “这次”
+For guaranteed capture use an explicit save and check its result. Qualify one-off requests with “这次”
 or “this time”. Pause before entering a private conversation. A pause
 blocks future memory requests for this session; it cannot remove text the
 model has already seen. Secret detection is best effort.
+
+### Agent proposals
+
+The working model can call `memory` with `action: propose` before it finishes
+an eligible turn. No separate summarizer reads the transcript. A short hint
+and the tool schema use context; a proposal normally adds a tool round trip.
+Models may skip a lesson or choose a different topic key. Keep explicit
+saves for information that must survive.
+
+- Prefer durable preferences, corrections, rationale behind decisions and
+  handoffs that can't be inferred from the repository. For troubleshooting,
+  capture the failure, cause, failed alternative, fix and verification.
+- The plugin supplies the project, current message and session. A proposal
+  needs an exact supporting quote from that message (up to 2,400 characters
+  for the turn, 400 for the quote and 400 for the resulting note). An
+  experience also requires a verification summary and a reference to a
+  completed inspection or shell tool in the same turn. This is a locator,
+  not proof the command succeeded or that the explanation is correct.
+- `/memory-pending` shows the summary, quote and source. Approve a version
+  or dismiss the group. Candidates are local and excluded from automatic
+  recall and replication. The model already sees its own tool inputs.
+  Approval publishes only the note through the normal event path, never the
+  separate quote, session ID or tool locator. Global scope still requires
+  an explicit request.
+- A message can supply one agent proposal. A later correction replaces its
+  own session's draft. Different texts for the same key require selection;
+  a competing proposal suspends an active note locally until resolution.
+  Use `/memory-conflicts`. Changing keys can defeat conflict detection.
+- Dream may promote matching proposals from independent sessions only when
+  the full user statements match and pass the conservative filters. It saves
+  the **user statement**, not a generated interpretation. Partial quotes and
+  agent-generated engineering lessons need review even when repeated.
 
 Local Dream runs daily or after a backlog of candidates; `memoryctl dream`
 forces it. Short “Verified fix:” / “验证通过：” statements require matching

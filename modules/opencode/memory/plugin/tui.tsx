@@ -130,14 +130,18 @@ export default Plugin.define({
       }
       for (const [index, v] of [...versions, ...candidates].entries()) {
         const candidate = index >= versions.length;
-        const label = candidate ? "Candidate" : v.host;
+        const label = candidate ? (v.quote ? "Agent proposal" : "Candidate") : v.host;
         const origin = candidate
           ? "Awaiting review"
-          : v.evidence?.length
-            ? `${v.evidence.length} user statement(s)`
-            : "Explicit change";
+          : v.agent_reviewed
+            ? "Reviewed agent proposal"
+            : v.evidence?.length
+              ? `${v.evidence.length} user statement(s)`
+              : "Explicit change";
         const info = [
           v.text,
+          v.quote && `User: ${v.quote}`,
+          v.check_id && `Tool reference (not proof of success): ${v.check_id}`,
           `${label} · ${date(v.time ?? v.created)}`,
           `${personal ? "Personal" : "Project"} · ${v.kind} · ${origin}`,
           v.target_host && `Target: ${v.target_host}`,
@@ -172,26 +176,25 @@ export default Plugin.define({
             description: "Resolve",
             run: () => edit(v.text, v),
           });
-      }
-      if (data.state === "candidate") {
-        actions.push(
-          {
-            title: "Approve as project experience",
+        if (data.state === "candidate" && !candidates.slice(0, index).some((p: any) => p.text === v.text))
+          actions.push({
+            title: `Approve ${v.kind} · ${v.text}`,
             run: async () => {
-              if (await dialog.confirm({ title: "Promote candidate?", message: candidates[0].text })) {
-                await call("approve", base);
+              if (await dialog.confirm({ title: "Approve this version and close review?", message: info })) {
+                await call("approve", { ...base, text: v.text });
                 toast("Approved locally");
               }
             },
+          });
+      }
+      if (data.state === "candidate") {
+        actions.push({
+          title: "Dismiss candidate",
+          run: async () => {
+            if (await dialog.confirm({ title: "Discard candidate?", message: key }))
+              await call("dismiss", base);
           },
-          {
-            title: "Dismiss candidate",
-            run: async () => {
-              if (await dialog.confirm({ title: "Discard candidate?", message: key }))
-                await call("dismiss", base);
-            },
-          },
-        );
+        });
       } else {
         if (versions.length)
           actions.push({

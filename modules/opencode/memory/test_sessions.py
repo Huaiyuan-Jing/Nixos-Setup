@@ -132,11 +132,25 @@ def run(root):
             results = [m["content"] for m in server.calls[-1] if m["role"] == "tool"]
             if denied:
                 assert results and "explicit current user request" in str(results), results
+            elif action == "propose":
+                assert results and '"status":"candidate"' in str(results), results
             else:
                 assert results and '"local":true' in str(results), results
         return str([m for m in server.calls[0] if m["role"] == "system"])
 
     try:
+        prompt = "Code 放源码，如果你要同步请使用 Documents 目录。"
+        first = ask(
+            prompt,
+            "propose",
+            "Sync via Documents",
+            key="sync-location",
+            kind="decision",
+            quote="如果你要同步请使用 Documents 目录",
+        )
+        assert "memory propose" in first
+        assert "Sync via Documents" not in ask("Where should I sync?")
+        print("OpenCode V2: proactive tool visible; unapproved summary excluded from new session")
         ask("Remember flower: orchid", "save", "orchid")
         assert "orchid" in ask("which flower?")
         assert "orchid" not in ask("which flower?", project="other")

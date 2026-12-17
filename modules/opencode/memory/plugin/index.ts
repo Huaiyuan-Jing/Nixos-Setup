@@ -109,12 +109,26 @@ export default Plugin.define({
       const messages = await ctx.session.context({ sessionID });
       const user = messages.findLast((m) => m.type === "user");
       if (!user || user.type !== "user") return;
+      // Link to an actual tool in this turn without persisting its arguments or output.
+      let check_id: string | undefined;
+      for (const m of messages.slice(messages.lastIndexOf(user) + 1)) {
+        if (m.type !== "assistant") continue;
+        for (const part of m.content) {
+          if (
+            part.type === "tool" &&
+            part.state.status === "completed" &&
+            ["shell", "bash", "read", "grep", "glob"].includes(part.name)
+          )
+            check_id = `${part.name}:${part.id}`;
+        }
+      }
       return {
         session: sessionID,
         message: user.id,
         directory: ctx.location.directory,
         query: user.text,
         learn: !session.fork && !user.files?.length,
+        check_id,
       };
     }
 
@@ -129,8 +143,22 @@ export default Plugin.define({
         }
         const previous = turns.get(current.session);
         turns.delete(current.session);
-        const { notes, activity } = await request({ ...current, scope, query, action: "context" }, 350);
+        const { notes, activity, can_propose } = await request(
+          { ...current, scope, query, action: "context" },
+          350,
+        );
         if (!Array.isArray(notes)) return;
+        if (
+          can_propose &&
+          current.query.length <= 2400 &&
+          !(previous?.message === current.message && previous.activity)
+        )
+          event.system.push({
+            type: "text",
+            text: current.check_id
+              ? "Before reporting a verified troubleshooting result, call memory propose (experience) for a transferable lesson: failure, cause, fix, verification. Also capture durable user corrections or decisions. Skip routine work and repo-obvious facts."
+              : "Before finishing, use memory propose for durable preferences, corrections or decisions. Include why and when applicable. After debugging, propose a tested lesson. Skip routine, quoted, temporary or duplicate information.",
+          });
         const trace = {
           message: current.message,
           activity: activity ?? (previous?.message === current.message ? previous.activity : "") ?? "",
@@ -165,7 +193,7 @@ export default Plugin.define({
       editor.add({
         name: "memory",
         description:
-          "Local persistent memory. Search/list/show (key) or status. Only on explicit user request: save a short verbatim user statement with a stable topic key, correct/forget/restore by key, pause/resume this session or run dream. Personal scope only when explicitly global. Never save secrets or tool output. Clarify ambiguous edits. Local success is not sync confirmation.",
+          "Local memory. Proactively propose one project candidate: stable key (reuse on corrections), kind, concise text (prefer full user statement), quote an exact current user excerpt. For experience summarize problem, cause, failed approach and fix; supply verification after checking. Not a save. Search/list/show or status. Only by explicit request: save verbatim, correct/forget/restore by key, pause/resume or dream. Personal only if explicitly global. Never store secrets or tool output. Clarify ambiguous edits. Local success isn't sync confirmation.",
         input: {
           type: "object",
           additionalProperties: false,
@@ -179,6 +207,7 @@ export default Plugin.define({
                 "show",
                 "search",
                 "save",
+                "propose",
                 "correct",
                 "forget",
                 "restore",
@@ -190,7 +219,16 @@ export default Plugin.define({
             key: { type: "string" },
             text: {
               type: "string",
-              description: "Search query or exact excerpt from current user message",
+              description: "Search query, proposal or verbatim user text",
+            },
+            quote: {
+              type: "string",
+              description:
+                "Propose: copy 4+ exact characters from the current user request (for debugging quote the problem, NOT tool results)",
+            },
+            verification: {
+              type: "string",
+              description: "Experience only: how the fix was checked, no logs",
             },
             personal: { type: "boolean" },
             anchor: {
@@ -204,7 +242,7 @@ export default Plugin.define({
               description:
                 "For a derived note, list its source keys in this scope. Revoking a source withdraws the note.",
             },
-            kind: { type: "string", enum: ["preference", "decision", "handoff", "fact"] },
+            kind: { type: "string", enum: ["preference", "decision", "handoff", "fact", "experience"] },
           },
         },
         options: { codemode: false },
@@ -213,6 +251,31 @@ export default Plugin.define({
           if (!current) throw new Error("No eligible user turn");
           const { action, key, text, personal, kind, depends_on, target_host } = input as any;
           const { session, message, query } = current;
+          if (action === "propose") {
+            if (
+              !current.learn ||
+              personal ||
+              target_host ||
+              depends_on?.length ||
+              (input as any).anchor ||
+              query.length > 2400
+            )
+              throw new Error("Only short, eligible project turns can support a proposal");
+            const result = await request({
+              ...current,
+              action,
+              scope,
+              key,
+              kind,
+              text,
+              quote: (input as any).quote,
+              verification: (input as any).verification,
+            });
+            const trace = turns.get(session);
+            if (trace?.message === message && ["candidate", "review conflict"].includes(result.status))
+              trace.activity = result.status === "candidate" ? "Agent proposal" : "Review conflict";
+            return { content: JSON.stringify(result) };
+          }
           const body: any = {
             session,
             message,

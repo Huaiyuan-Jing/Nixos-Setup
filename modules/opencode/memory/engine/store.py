@@ -56,6 +56,7 @@ def connect(path):
         CREATE INDEX IF NOT EXISTS by_scope ON current(scope, state);
         CREATE VIRTUAL TABLE IF NOT EXISTS search USING fts5(item UNINDEXED, words);
         CREATE TABLE IF NOT EXISTS origins(source TEXT PRIMARY KEY, session TEXT, message TEXT);
+        CREATE TABLE IF NOT EXISTS check_origins(source TEXT PRIMARY KEY, check_id TEXT);
         CREATE TABLE IF NOT EXISTS anchors(source TEXT PRIMARY KEY, locator TEXT, digest TEXT);
         CREATE TABLE IF NOT EXISTS paused(session TEXT PRIMARY KEY);
         CREATE TABLE IF NOT EXISTS received(file TEXT PRIMARY KEY, revision TEXT);
@@ -64,6 +65,12 @@ def connect(path):
           scope TEXT, key TEXT, kind TEXT, text TEXT, session TEXT, message TEXT,
           created INTEGER, PRIMARY KEY(scope,key,session));
         CREATE TABLE IF NOT EXISTS processed(id TEXT PRIMARY KEY);
+        CREATE TABLE IF NOT EXISTS proposals(
+          scope TEXT, key TEXT, session TEXT, quote TEXT, check_id TEXT, verbatim INTEGER,
+          PRIMARY KEY(scope,key,session));
+        CREATE TRIGGER IF NOT EXISTS cleanup_proposal AFTER DELETE ON candidates
+          BEGIN DELETE FROM proposals
+            WHERE scope=old.scope AND key=old.key AND session=old.session; END;
         CREATE TABLE IF NOT EXISTS maintenance(name TEXT PRIMARY KEY, at INTEGER);
         CREATE TABLE IF NOT EXISTS reports(name TEXT PRIMARY KEY, data TEXT);
         CREATE TABLE IF NOT EXISTS suggestions(scope TEXT, key TEXT, related TEXT, score INTEGER,
@@ -170,6 +177,8 @@ def project(db, item):
             if "text" in e:
                 e["redacted"] = forgotten or min(unseen)
                 db.execute("DELETE FROM anchors WHERE source=?", (e["source"],))
+                db.execute("DELETE FROM check_origins WHERE source=?", (e["source"],))
+                db.execute("DELETE FROM origins WHERE source=?", (e["source"],))
                 for field in ("text", "key", "source", "evidence"):
                     e.pop(field, None)
                 db.execute(
@@ -331,6 +340,10 @@ def change(db, host, req, *, evidence=None, sources=None):
         )
         if evidence:
             event["evidence"] = evidence
+        if req.get("agent_reviewed"):
+            event["agent_reviewed"] = True
+            if req.get("check_id"):
+                db.execute("INSERT INTO check_origins VALUES(?,?)", (event["source"], req["check_id"]))
     apply(db, event, True)
     db.execute("INSERT INTO operations VALUES(?,?,?)", (op, event["id"], fingerprint))
     return {"id": event["id"], "action": action, "local": True}
@@ -372,8 +385,11 @@ def inspect(db, req):
                 detail["parents"] = e["parents"]
                 detail["requires"] = [r["revision"] for r in e.get("requires", {}).values()]
                 detail["evidence"] = e.get("evidence", [])
+                if e.get("agent_reviewed"):
+                    detail["agent_reviewed"] = True
                 origin = db.execute(
-                    "SELECT session,message FROM origins WHERE source=?", (e["source"],)
+                    "SELECT session,message,check_id FROM origins LEFT JOIN check_origins USING(source) WHERE source=?",
+                    (e["source"],),
                 ).fetchone()
                 if origin and origin["session"]:
                     detail.update(origin)

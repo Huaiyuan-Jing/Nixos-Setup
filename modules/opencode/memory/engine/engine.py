@@ -47,6 +47,8 @@ def route(db, req, encoder=None):
         return browser.dashboard(db, req["scope"], route(db, {"action": "status"}, encoder), paused)
     if paused:
         return {"paused": True}
+    if action == "propose":
+        return learning.propose(db, req)
     if action == "browse":
         return browser.browse(db, req)
     if action == "detail":
@@ -67,7 +69,11 @@ def route(db, req, encoder=None):
         if action != "search" and req.get("learn") and session:
             activity = learning.observe(db, HOST, req)
         if action == "context":
-            return {"notes": retrieval.recall(db, req, encoder, explain=True), "activity": activity}
+            return {
+                "notes": retrieval.recall(db, req, encoder, explain=True),
+                "activity": activity,
+                "can_propose": bool(req.get("learn") and not activity and learning.eligible(req["query"])),
+            }
         return retrieval.recall(db, req, encoder)
     raise ValueError("Unknown action")
 
@@ -89,6 +95,7 @@ class Handler(socketserver.StreamRequestHandler):
                     "context",
                     "dream",
                     "approve",
+                    "propose",
                     "dismiss",
                     "pause",
                     "resume",
@@ -98,6 +105,8 @@ class Handler(socketserver.StreamRequestHandler):
                     db.execute("BEGIN")
                 result = route(db, request, self.server.encoder)
             if db.total_changes != before:
+                if request["action"] == "approve":
+                    self.server.encoder.prime_approval(db, request)
                 self.server.encoder.refresh.set()
             response = {"result": result}
         except sqlite3.Error:
