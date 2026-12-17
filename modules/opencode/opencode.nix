@@ -51,11 +51,6 @@
     version = "0.2.4";
     hash = "sha256-gyNxhWRV2rnsoT9NoycYfCHdwU40X+DEsyOz7+oN/kk=";
   };
-  sessionsSidebar = npmPlugin {
-    pname = "opencode-sessions-sidebar";
-    version = "0.2.0";
-    hash = "sha256-huxW10qX7TKowIM9U2xFiLYx7FwYWfNFBlI238kmpAg=";
-  };
   vela = pkgs.callPackage ./vela.nix {};
   discovery = pkgs.runCommand "opendesign-discovery-plugin" {} ''
     mkdir -p "$out/opendesign" "$out/usage"
@@ -94,7 +89,6 @@ in {
       "$schema" = "https://opencode.ai/config.json";
       plugins = [
         "${userTimeline}"
-        "${sessionsSidebar}"
         "${usage}"
         "${discovery}/opendesign"
         "${./memory/plugin}"
