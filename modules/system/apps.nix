@@ -1,4 +1,6 @@
 {pkgs, ...}: {
+  imports = [./thunar.nix];
+
   programs.niri.enable = true;
   programs.xwayland.enable = true;
   programs.zsh = {

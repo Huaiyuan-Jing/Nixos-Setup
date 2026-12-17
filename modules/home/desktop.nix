@@ -12,6 +12,27 @@
 in {
   imports = [./helium.nix];
 
+  # Thunar reads the user's existing GTK bookmarks, including GVfs locations.
+  xfconf.settings.thunar = {
+    last-side-pane = "THUNAR_SIDEPANE_TYPE_SHORTCUTS";
+    last-view = "ThunarDetailsView";
+    last-location-bar = "ThunarLocationButtons";
+    last-menubar-visible = false;
+    last-show-hidden = false;
+    last-separator-position = 241;
+    last-details-view-visible-columns = "THUNAR_COLUMN_NAME,THUNAR_COLUMN_SIZE,THUNAR_COLUMN_DATE_MODIFIED";
+    last-details-view-zoom-level = "THUNAR_ZOOM_LEVEL_38_PERCENT";
+    last-compact-view-zoom-level = "THUNAR_ZOOM_LEVEL_38_PERCENT";
+    shortcuts-icon-size = "THUNAR_ICON_SIZE_16";
+    tree-icon-size = "THUNAR_ICON_SIZE_16";
+    misc-tree-lines-in-tree-sidepane = true;
+    misc-small-toolbar-icons = true;
+    misc-date-style = "THUNAR_DATE_STYLE_CUSTOM";
+    misc-date-custom-style = "%Y-%m-%d   %H:%M";
+    misc-folder-item-count = "THUNAR_FOLDER_ITEM_COUNT_ONLY_LOCAL";
+    misc-compact-view-max-chars = 24;
+  };
+
   home.packages = [
     pkgs.fastfetch
     pkgs.librewolf

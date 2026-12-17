@@ -76,6 +76,7 @@ in {
 
   xdg.configFile."mimeapps.list".text = ''
     [Default Applications]
+    inode/directory=thunar.desktop
     ${lib.concatMapStringsSep "\n" (mime: "${mime}=${archiveManager}") archiveMimeTypes}
     ${lib.concatMapStringsSep "\n" (mime: "${mime}=${browser}") browserMimeTypes}
     ${lib.concatMapStringsSep "\n" (mime: "${mime}=nvim.desktop") textMimeTypes}
