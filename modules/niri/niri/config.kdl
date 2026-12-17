@@ -50,6 +50,7 @@ cursor {
     xcursor-size 24
 }
 animations {
+    slowdown 0.5
     workspace-switch { spring damping-ratio=1.0 stiffness=1000 epsilon=0.0001; }
     window-open { duration-ms 200; curve "ease-out-quad"; }
     window-close { duration-ms 200; curve "ease-out-cubic"; }

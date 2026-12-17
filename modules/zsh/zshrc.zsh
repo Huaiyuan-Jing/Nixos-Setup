@@ -2,7 +2,8 @@
 # non-interactive zsh (sourcing this file must not run fastfetch or touch the
 # GPG agent).
 if [[ -o interactive ]]; then
-  fastfetch
+  # Avoid walking Nix profiles on every shell start. Plain fastfetch still counts them.
+  fastfetch --structure-disabled packages
 
   # Set GPG_TTY before refreshing the agent: Home Manager exports it later in
   # .zshrc, and services.gpg-agent only refreshes the startup TTY when SSH

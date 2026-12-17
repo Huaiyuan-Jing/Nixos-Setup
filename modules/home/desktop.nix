@@ -46,7 +46,6 @@ in {
   home.packages = [
     ember
     pkgs.fastfetch
-    pkgs.librewolf
     (import ./calibre.nix pkgs)
   ];
   xdg.configFile."fastfetch/config.jsonc".source =

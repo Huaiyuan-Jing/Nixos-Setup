@@ -37,6 +37,15 @@ in {
     autoEnrollKeys.enable = false;
   };
   services.displayManager.defaultSession = "niri";
+  environment.gnome.excludePackages = with pkgs; [
+    gnome-calendar gnome-contacts gnome-maps gnome-music gnome-weather
+  ];
+  networking.modemmanager.enable = false;
+
+  # Speech Dispatcher and Calibre share eSpeak; keep its built-in voices.
+  nixpkgs.overlays = [
+    (_: prev: {espeak-ng = prev.espeak-ng.override {mbrolaSupport = false;};})
+  ];
 
   # A registered security key is an alternative to a password for sudo only.
   security.pam = {

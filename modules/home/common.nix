@@ -33,7 +33,6 @@
   };
 in {
   imports = [
-    ../librewolf/librewolf.nix
     ../niri/niri.nix
     ../zsh/zsh.nix
     ./desktop.nix
@@ -56,7 +55,6 @@ in {
     sshfs
     tree
     zellij
-    tor-browser
     obsidian
     prismlauncher
     lutris
