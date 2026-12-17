@@ -4,7 +4,7 @@
   pkgs,
   ...
 }: {
-  imports = [./apps.nix ./fcitx5.nix ./security.nix ./peer-cache.nix];
+  imports = [./apps.nix ./fcitx5.nix ./rime.nix ./security.nix ./peer-cache.nix];
 
   # nyx-registry would also manage nix.nixPath.
   nix.registry.chaotic.flake = inputs.chaotic;
