@@ -4,7 +4,7 @@
   pkgs,
   ...
 }: {
-  imports = [./apps.nix ./security.nix ./peer-cache.nix];
+  imports = [./apps.nix ./fcitx5.nix ./security.nix ./peer-cache.nix];
 
   # nyx-registry would also manage nix.nixPath.
   nix.registry.chaotic.flake = inputs.chaotic;
@@ -26,14 +26,6 @@
     "LC_NUMERIC" "LC_PAPER" "LC_TELEPHONE" "LC_TIME"
   ] (_: "en_US.UTF-8");
 
-  i18n.inputMethod = {
-    enable = true;
-    type = "fcitx5";
-    fcitx5.addons = with pkgs; [
-      qt6Packages.fcitx5-chinese-addons
-      fcitx5-gtk
-    ];
-  };
   services.scx-loader = {
     enable = true;
     config = {
