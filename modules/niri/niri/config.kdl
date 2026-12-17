@@ -28,7 +28,7 @@ layout {
         on
         width 2
         active-color "#d97757"
-        inactive-color "#e8e6dc"
+        inactive-color "#5c564e"
     }
 }
 

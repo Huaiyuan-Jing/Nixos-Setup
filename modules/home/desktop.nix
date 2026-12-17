@@ -1,6 +1,5 @@
 {
   config,
-  inputs,
   lib,
   pkgs,
   ...
@@ -11,13 +10,13 @@
   display = status: "${pkgs.niri}/bin/niri msg action power-${status}-monitors";
   lockScreen = display "off" + "; " + lock;
 in {
+  imports = [./helium.nix];
+
   home.packages = [
     pkgs.fastfetch
     pkgs.librewolf
-    inputs.helium.packages.${pkgs.stdenv.hostPlatform.system}.default
     (import ./calibre.nix pkgs)
   ];
-  home.sessionVariables.BROWSER = "helium";
   xdg.configFile."fastfetch/config.jsonc".source =
     config.lib.file.mkOutOfStoreSymlink "${config.home.homeDirectory}/Nixos-Setup/modules/fastfetch/config.jsonc";
   programs.ghostty = {
