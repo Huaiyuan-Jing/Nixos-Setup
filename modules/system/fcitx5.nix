@@ -57,10 +57,25 @@
     ln -s ${pkgs.fcitx5-pinyin-zhwiki}/share/fcitx5/pinyin/dictionaries/{zhwiki,web-slang}.dict "$dir/"
   '';
 in {
+  # Keep the redraw fix local to the input-method bundle.
+  nixpkgs.overlays = [
+    (_: prev: {
+      qt6Packages = prev.qt6Packages // {
+        fcitx5-with-addons = prev.qt6Packages.fcitx5-with-addons.override {
+          fcitx5 = prev.fcitx5.overrideAttrs (old: {
+            patches = (old.patches or []) ++ [./fcitx5-redraw-panel.patch];
+          });
+        };
+      };
+    })
+  ];
   i18n.inputMethod = {
     enable = true;
     type = "fcitx5";
     fcitx5 = {
+      # GTK's client-side popup reads only Theme, ignoring the portal's
+      # DarkTheme selection. Let Niri route text input to ClassicUI instead.
+      waylandFrontend = true;
       addons = [pkgs.qt6Packages.fcitx5-chinese-addons pkgs.fcitx5-gtk assets];
       settings.addons = {
         classicui.globalSection = {

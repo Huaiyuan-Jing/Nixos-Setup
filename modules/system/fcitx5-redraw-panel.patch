@@ -1,0 +1,12 @@
+--- a/src/ui/classic/classicui.cpp
++++ b/src/ui/classic/classicui.cpp
+@@ -122,6 +122,9 @@
+     deferedReloadTheme_ =
+         instance_->eventLoop().addDeferEvent([this](EventSource *) {
+             reloadTheme();
++            if (auto *ic = instance_->lastFocusedInputContext()) {
++                ic->updateUserInterface(UserInterfaceComponent::InputPanel);
++            }
+             return true;
+         });
+     deferedReloadTheme_->setEnabled(false);
