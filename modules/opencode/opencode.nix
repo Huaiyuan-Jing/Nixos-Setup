@@ -84,7 +84,7 @@ in {
   home.sessionVariables.OPENCODE_CLI_CONFIG_CONTENT = lib.escape ["\""] (builtins.toJSON {
     theme = {
       name = "claude-ember";
-      mode = "dark";
+      mode = "system";
     };
   });
 

@@ -4,12 +4,12 @@
     "type": "builtin",
     "source": "nixos",
     "color": {
-      "1": "#d97757",
-      "2": "#c5a477",
-      "3": "#94a58b",
-      "4": "#d97757",
-      "5": "#c5a477",
-      "6": "#94a58b"
+      "1": "36",
+      "2": "35",
+      "3": "32",
+      "4": "36",
+      "5": "35",
+      "6": "32"
     },
     "padding": {
       "top": 2,
@@ -17,11 +17,11 @@
     }
   },
   "display": {
-    "color": { "keys": "#d97757" },
-    "temp": { "color": { "green": "#94a58b" } },
+    "color": { "keys": "36" },
+    "temp": { "color": { "green": "32" } },
     "separator": "  ",
     "bar": {
-      "color": { "elapsed": "#c5a477", "border": "#888681" },
+      "color": { "elapsed": "35", "border": "90" },
       "char": {
         "elapsed": "■",
         "total": " "
@@ -36,9 +36,9 @@
     {
       "type": "title",
       "color": {
-        "user": "#d97757",
-        "at": "#888681",
-        "host": "#94a58b"
+        "user": "36",
+        "at": "90",
+        "host": "32"
       }
     },
     "separator",

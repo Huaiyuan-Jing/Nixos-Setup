@@ -22,7 +22,7 @@ output "eDP-1" {
 include "./cfg/layout.kdl"
 
 layout {
-    // Keep focus visible even when the local layout sets gaps to zero.
+    // Dark fallback until Noctalia resolves the first sunrise/sunset.
     focus-ring { off; }
     border {
         on
@@ -31,6 +31,7 @@ layout {
         inactive-color "#5c564e"
     }
 }
+include optional=true "~/.local/state/claude-ember/border.kdl"
 
 prefer-no-csd
 screenshot-path null

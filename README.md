@@ -75,6 +75,26 @@ If the anonymous GitHub quota is exhausted, input resolution retries once
 with the token from `pass` when available.
 See [signed peer caching](docs/runbooks/peer-cache.md) to connect the hosts.
 
+## Claude Ember appearance
+
+Both hosts use Noctalia's local sunrise and sunset. Set the city or coordinates
+in Noctalia → Location on each host and turn off the custom clock schedule.
+Location and manual overrides stay local. After switching from the old fixed
+theme, sign out and back in for the terminal environment, then run
+`ember-theme auto` to replace any saved dark-only override.
+
+Helium picks the light or dark Claude Ember pack when the browser starts.
+Fully quit and reopen it to pick up a change; opening links in a running
+session keeps its current colors. Existing Claude Ember profiles migrate
+automatically. To opt in on a new Default profile, open Helium once, quit it
+and run `helium-claude-ember`. Selecting another theme in Helium opts out.
+
+- `Mod+Shift+T` toggles light/dark; `Mod+Ctrl+T` returns to automatic mode.
+- `ember-theme light`, `ember-theme dark` and `ember-theme auto` select a mode.
+  `ember-theme status` shows the configured mode and the current appearance.
+- Noctalia updates the desktop color preference and Niri border. Thunar and
+  Fcitx5 follow desktop appearance; OpenCode and Fastfetch follow Ghostty.
+
 ## Operational notes
 
 - [Credentials and campus Wi-Fi](docs/runbooks/security-rotation.md) · [Desktop GPU and LocalLLM](docs/runbooks/desktop-gpu.md) · [OpenCode](modules/opencode/README.md) · [Design decisions](docs/adr/README.md)

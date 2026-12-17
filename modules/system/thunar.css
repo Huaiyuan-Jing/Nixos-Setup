@@ -1,14 +1,14 @@
 @define-color theme_bg_color @ember_surface_container;
 @define-color theme_base_color @ember_surface;
 @define-color theme_fg_color @ember_on_surface;
-@define-color theme_text_color #d6cec0;
+@define-color theme_text_color @ember_on_surface;
 @define-color theme_selected_bg_color @ember_hover;
 @define-color theme_selected_fg_color @ember_on_hover;
-@define-color borders #48443d;
+@define-color borders mix(@ember_surface_container, @ember_outline_variant, 0.55);
 
 * { outline-color: @ember_primary; -gtk-icon-shadow: none; text-shadow: none; }
 window, box, toolbar, statusbar, menubar, menu, notebook, notebook header, paned, frame {
-  background-color: #302f2c;
+  background-color: @ember_surface_container;
   color: @ember_on_surface;
   border-color: @borders;
 }
@@ -16,19 +16,19 @@ toolbar { padding: 7px 9px; background-image: none; }
 button {
   background: none;
   box-shadow: none;
-  color: #d6cab7;
+  color: @ember_on_surface;
   border: 1px solid transparent;
   border-radius: 7px;
   padding: 5px;
 }
-button:hover, menuitem:hover { background: #484139; color: @ember_on_hover; }
-button:disabled { color: #766e62; }
-entry { background: @ember_surface; color: #d9cdbd; border: 1px solid @ember_outline_variant; }
+button:hover, menuitem:hover { background: @ember_hover; color: @ember_on_hover; }
+button:disabled { color: mix(@ember_surface, @ember_on_surface, 0.5); }
+entry { background: @ember_surface; color: @ember_on_surface; border: 1px solid @ember_outline_variant; }
 entry:focus { border-color: @ember_primary; }
 .view, treeview, iconview, scrolledwindow {
   background: @ember_surface;
-  color: #d5cfc3;
-  border-color: #433f39;
+  color: @ember_on_surface;
+  border-color: @borders;
 }
 treeview.view {
   -GtkTreeView-vertical-separator: 6;
@@ -36,24 +36,24 @@ treeview.view {
   -GtkTreeView-expander-size: 13;
 }
 treeview.view header button {
-  background: #2c2b28;
+  background: mix(@ember_surface, @ember_surface_container, 0.55);
   color: @ember_secondary;
   font-size: 10pt;
   font-weight: 600;
   border-radius: 0;
-  border-bottom: 1px solid #47423b;
+  border-bottom: 1px solid @borders;
   padding: 7px 9px;
 }
 treeview.view header button label, toolbar button label, toolbar button box {
   background: transparent;
   color: inherit;
 }
-treeview.view header button:hover { background: #403a32; }
+treeview.view header button:hover { background: @ember_hover; }
 treeview.view.sidebar, .sidebar treeview.view, .sidebar .view {
   background: @ember_surface_container;
   color: @ember_on_surface;
 }
-treeview.view:hover, iconview.view:hover { background: #38352f; }
+treeview.view:hover, iconview.view:hover { background: mix(@ember_surface, @ember_hover, 0.4); }
 button:checked, button:active, treeview.view:selected, .sidebar treeview.view:selected,
 iconview.view:selected, .view.cell:selected, selection {
   background: @ember_hover;
@@ -63,7 +63,7 @@ treeview.view:selected:focus { box-shadow: none; }
 treeview.view:drop(active) { color: @ember_tertiary; }
 treeview.view expander { color: @ember_on_surface_variant; }
 treeview.view expander:checked { color: @ember_primary; }
-paned separator { background: #50493e; min-width: 1px; }
-scrollbar, scrollbar trough { background: #282724; }
+paned separator { background: @borders; min-width: 1px; }
+scrollbar, scrollbar trough { background: @ember_surface; }
 scrollbar slider { background: @ember_outline_variant; border: 0; min-width: 6px; }
 statusbar { padding: 3px 9px; font-size: 10pt; color: @ember_on_surface_variant; }

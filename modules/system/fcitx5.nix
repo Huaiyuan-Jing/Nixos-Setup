@@ -1,12 +1,12 @@
 {lib, pkgs, ...}: let
-  colors = (lib.importJSON ../home/claude-ember.json).dark;
+  palette = lib.importJSON ../home/claude-ember.json;
   margin = horizontal: vertical: {
     Left = horizontal;
     Right = horizontal;
     Top = vertical;
     Bottom = vertical;
   };
-  panel = name: {
+  panel = colors: name: {
     ${name} = {
       NormalColor = colors.on_surface;
       HighlightCandidateColor = colors.on_primary;
@@ -22,9 +22,11 @@
     "${name}/Highlight".Color = colors.primary;
     "${name}/Highlight/Margin" = margin 8 5;
   };
-  theme = lib.generators.toINI {} (lib.recursiveUpdate (panel "InputPanel" // panel "Menu") {
+  theme = mode: let
+    colors = palette.${mode};
+  in lib.generators.toINI {} (lib.recursiveUpdate (panel colors "InputPanel" // panel colors "Menu") {
     Metadata = {
-      Name = "Claude Ember";
+      Name = "Claude Ember ${mode}";
       Version = 1;
       ScaleWithDPI = "True";
     };
@@ -39,11 +41,15 @@
     "Menu/SubMenu".Image = "arrow.svg";
     "Menu/Separator".Color = colors.outline_variant;
   });
-  assets = pkgs.runCommand "fcitx5-claude-ember" {} ''
-    dir=$out/share/fcitx5/themes/claude-ember
+  installTheme = mode: ''
+    dir=$out/share/fcitx5/themes/claude-ember-${mode}
     mkdir -p "$dir"
-    cp ${pkgs.fcitx5}/share/fcitx5/themes/default-dark/*.svg "$dir/"
-    cp ${pkgs.writeText "theme.conf" theme} "$dir/theme.conf"
+    cp ${pkgs.fcitx5}/share/fcitx5/themes/default${lib.optionalString (mode == "dark") "-dark"}/*.svg "$dir/"
+    cp ${pkgs.writeText "theme.conf" (theme mode)} "$dir/theme.conf"
+  '';
+  assets = pkgs.runCommand "fcitx5-claude-ember" {} ''
+    ${installTheme "light"}
+    ${installTheme "dark"}
 
     # Keep literary and historical entries out of everyday suggestions.
     dir=$out/share/fcitx5/pinyin/dictionaries
@@ -58,8 +64,9 @@ in {
       addons = [pkgs.qt6Packages.fcitx5-chinese-addons pkgs.fcitx5-gtk assets];
       settings.addons = {
         classicui.globalSection = {
-          Theme = "claude-ember";
-          DarkTheme = "claude-ember";
+          Theme = "claude-ember-light";
+          DarkTheme = "claude-ember-dark";
+          UseDarkTheme = true;
           UseAccentColor = false;
         };
         # Cloud lookup remains opt-in per user.

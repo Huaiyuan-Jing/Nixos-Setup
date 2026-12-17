@@ -2,6 +2,8 @@ binds {
     // Noctalia
     Mod+Space { spawn-sh "noctalia msg panel-toggle launcher"; }
     Mod+S { spawn-sh "noctalia msg panel-toggle control-center"; }
+    Mod+Shift+T hotkey-overlay-title="Toggle Light/Dark" { spawn "ember-theme" "toggle"; }
+    Mod+Ctrl+T hotkey-overlay-title="Follow Sunrise/Sunset" { spawn "ember-theme" "auto"; }
     Mod+Comma { spawn-sh "noctalia msg settings-toggle"; }
     Mod+Shift+ESCAPE { show-hotkey-overlay; }
 
