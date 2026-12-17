@@ -1,0 +1,64 @@
+"""Exercise candidate publication and rejection without fetching or switching."""
+
+import contextlib
+import io
+import json
+import os
+from pathlib import Path
+import subprocess
+import sys
+import tempfile
+from unittest.mock import patch
+
+repo = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(repo / "modules/zsh"))
+import candidate
+
+
+with tempfile.TemporaryDirectory() as scratch, contextlib.chdir(scratch):
+    subprocess.run(["git", "clone", "--quiet", "--shared", str(repo), "checkout"], check=True)
+    os.chdir("checkout")
+    candidate.ROOT = Path(scratch) / "root"
+    candidate.MANIFEST = Path(scratch) / "manifest"
+    candidate.ROOT.symlink_to("/run/current-system")
+    original = candidate.LOCK.read_bytes()
+    updated = original + b"\n"
+    calls = []
+    run = subprocess.run
+
+    def command(args, **kwargs):
+        if args[0] == "git":
+            return run(args, **kwargs)
+        calls.append(args[1])
+        if args[1] == "flake" and args[2] == "update":
+            candidate.LOCK.write_bytes(updated)
+
+    with patch.object(subprocess, "run", command):
+        candidate.prepare("builder")
+        candidate.prepare("builder")
+    assert calls == ["flake", "flake", "build", "flake"]
+    candidate.LOCK.write_bytes(original)
+    with contextlib.redirect_stdout(io.StringIO()) as out:
+        assert candidate.reuse(False)
+        assert out.getvalue().strip() == str(candidate.ROOT.resolve())
+        assert candidate.LOCK.read_bytes() == updated
+        assert candidate.reuse(True)
+        candidate.LOCK.write_bytes(b"edited")
+        assert not candidate.reuse(False) and not candidate.reuse(True)
+        assert candidate.LOCK.read_bytes() == b"edited"
+        candidate.LOCK.write_bytes(original)
+        with patch.object(candidate.time, "time", return_value=10**10):
+            assert not candidate.reuse(False)
+        Path("flake.nix").write_text("edited")
+        assert not candidate.reuse(False)
+        assert candidate.LOCK.read_bytes() == original
+        subprocess.run(["git", "restore", "flake.nix"], check=True)
+        manifest = json.loads(candidate.MANIFEST.read_bytes())
+        candidate.MANIFEST.write_text(json.dumps(dict(manifest, host="other")))
+        assert not candidate.reuse(False)
+        candidate.MANIFEST.write_text(json.dumps(dict(manifest, lock="corrupt")))
+        assert not candidate.reuse(False)
+        candidate.MANIFEST.write_text(json.dumps(manifest))
+        candidate.ROOT.unlink()
+        assert not candidate.reuse(False)
+print("PASS: unchanged, matching, stale, locally modified, foreign, corrupt and missing candidates")

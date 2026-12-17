@@ -26,17 +26,30 @@ before switching. Reboot to load a new kernel or initrd.
 The Zsh `update` function also fetches, rebases and updates dependencies. It
 switches **this host only**, then publishes the lockfile on success. After a
 lock update, check both hosts with `nix flake check --no-build`. `update --last`,
-`--history` and `--diff` inspect reports without updating. See `update --help`.
+`--history` and `--diff` inspect reports without updating. `update helium`
+refreshes one named input instead of all inputs. See `update --help`.
+
+`nixos-warm.service` watches `.nix` and `.lock` edits, debounces for five
+seconds, then asks Nix for the local derivation offline. It does not write
+the lockfile. New files still need a `jj status` snapshot. Inspect recent
+stage durations with `update --timings` (last 15 of 100 local runs). `store`
+means the output already existed, `miss` means no local output was found,
+and `candidate` / `verified` indicate direct reuse before / after refreshing
+inputs. These are not Nix evaluator hit counters.
 
 On AC power, `nixos-prepare.timer` starts a daily background build. Run
 `update --prepare` to queue it manually; inspect it with
 `journalctl --user -u nixos-prepare.service`. It clones public `master` into
 a temporary directory, updates inputs anonymously, checks both hosts and
 builds this host only. It never switches or publishes. The latest successful
-build is pinned by `~/.cache/nixos-setup/prepared-$(hostname)`. Foreground
-`update` still syncs and resolves current inputs: Nix reuses matching store
-paths even when the checkout differs. If the anonymous GitHub quota is
-exhausted, run `update` as usual with the token from `pass`.
+build is pinned by `~/.cache/nixos-setup/prepared-$(hostname)`. The same
+commit and resolved lock reuse the previous successful check and build.
+After syncing, `update` can apply a candidate resolved less than **one hour**
+ago to a clean checkout at that exact commit. `update --fresh` always
+refreshes inputs. After a refresh an older build is usable only when host,
+commit, sources and lock still match. Otherwise normal evaluation runs.
+If the anonymous GitHub quota is exhausted, `update --fresh` uses `pass`.
+See [signed peer caching](docs/runbooks/peer-cache.md) to connect the hosts.
 
 ## Operational notes
 
@@ -61,5 +74,6 @@ bash tests/syncthing/pairing.sh
 zsh -f tests/zsh/update.zsh
 zsh -f tests/zsh/update-helpers.zsh
 python3 -B tests/zsh/update-report.py
+python3 -B tests/zsh/candidate.py
 node --test modules/opencode/{usage,opendesign}/*.test.mjs
 ```

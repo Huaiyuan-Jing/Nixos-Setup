@@ -7,6 +7,7 @@ scratch=$(mktemp -d)
 trap 'rm -r -- "$scratch"' EXIT
 HOME=$scratch
 XDG_STATE_HOME=$scratch/state
+XDG_CACHE_HOME=$scratch/cache
 mkdir "$HOME/Nixos-Setup"
 trace=$scratch/trace
 remote=$scratch/remote
@@ -39,7 +40,8 @@ pass() { print -r -- "pass $*" >>"$trace"; return 1; }
 hostname() { print desktop; }
 nix() {
   case "$*" in
-    ('flake update') ;;
+    ('flake update') [[ ${no_refresh-no} != yes ]] || return 99 ;;
+    ('flake update helium') print targeted >>"$trace" ;;
     ('path-info --derivation --no-update-lock-file .#nixosConfigurations.desktop.config.system.build.toplevel')
       print /nix/store/target-system.drv ;;
     (*) print -u2 -r -- "Unexpected nix command: $*"; return 99 ;;
@@ -130,6 +132,7 @@ print 'PASS: queries cannot fall through to update'
 _update_report() {
   print -r -- "$*" >>"$scratch/reports"
   case $1 in
+    query) "${_update_report_cmd[@]}" "$@" ;;
     generation) print 33 ;;
     preview) return 0 ;;
     record) return 1 ;; # Reporting failures must never alter update's result.
@@ -197,3 +200,24 @@ if build_ok=no switch; then exit 1; fi
 switch
 [[ $(<"$trace") == switch ]]
 print 'PASS: local switch skips unchanged systems and only activates successful builds'
+
+dirty=no push_ok=yes
+print '{"root":"root","nodes":{"root":{"inputs":{"helium":"helium"}}}}' >"$HOME/Nixos-Setup/flake.lock"
+update helium >"$scratch/log" 2>&1
+grep -q '^targeted$' "$trace"
+mkdir -p "$XDG_CACHE_HOME/nixos-setup"
+: >"$XDG_CACHE_HOME/nixos-setup/candidate-desktop.json"
+_update_candidate_cmd=(mock_candidate)
+mock_candidate() {
+  print -r -- "$1" >>"$scratch/attempts"
+  print /nix/store/target-system
+}
+no_refresh=yes
+check_update 'fresh candidate skips input resolution' 0 "$prelude"
+[[ $(<"$scratch/attempts") == reuse ]]
+no_refresh=no
+update --fresh >"$scratch/log" 2>&1
+[[ $(<"$scratch/attempts") == $'reuse\nmatch' ]]
+XDG_STATE_HOME=$scratch/state update --timings >"$scratch/timings"
+grep -q 'reuse=verified' "$scratch/timings"
+print 'PASS: targeted update, force refresh and timing history'

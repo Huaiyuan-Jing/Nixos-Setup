@@ -11,25 +11,59 @@
     file = "${name}.plugin.zsh";
   };
   host = osConfig.networking.hostName;
+  mesh = import ../mesh/mesh.nix;
+  peer = mesh.cachePeers.${host} or null;
+  builder = pkgs.writeShellApplication {
+    name = "nixos-build";
+    runtimeInputs = [osConfig.nix.package pkgs.curl];
+    text = lib.optionalString (peer != null) ''
+      key=/var/lib/nix-peer-cache/${peer}.pub
+      url=http://${mesh.hosts.${peer}.tailnetIP}:${toString mesh.ports.nixCache}
+      if [[ -r "$key" ]] && curl --noproxy '*' -fs --max-time 1 "$url/nix-cache-info" >/dev/null; then
+        public=$(<"$key")
+        if [[ "$public" =~ ^${peer}-1:[A-Za-z0-9+/]{43}=$ ]]; then
+          echo "Using signed ${peer} cache" >&2
+          exec nix --extra-trusted-public-keys "$public" --extra-substituters "$url?priority=50" "$@"
+        fi
+      fi
+    '' + ''
+      exec nix "$@"
+    '';
+  };
   prepare = pkgs.writeShellApplication {
     name = "nixos-prepare";
-    runtimeInputs = [pkgs.git pkgs.coreutils osConfig.nix.package];
+    runtimeInputs = [pkgs.git pkgs.coreutils osConfig.nix.package pkgs.python3];
     text = ''
       cache="''${XDG_CACHE_HOME:-$HOME/.cache}/nixos-setup"
       mkdir -p "$cache"
       work=$(mktemp -d "$cache/prepare.XXXXXXXX")
       trap 'rm -rf -- "$work"' EXIT
       export GIT_TERMINAL_PROMPT=0
-      git clone --quiet --depth 1 --branch master \
+      git clone --quiet --single-branch --branch master \
         https://github.com/Huaiyuan-Jing/Nixos-Setup.git "$work"
       cd "$work"
-      nix flake update
-      nix flake check --no-build --no-update-lock-file
-      nix build --no-update-lock-file --out-link "$cache/prepared-${host}" \
-        '.#nixosConfigurations.${host}.config.system.build.toplevel'
+      python3 ${./candidate.py} prepare ${lib.getExe builder}
     '';
   };
 in {
+  systemd.user.services.nixos-warm = {
+    Unit = {
+      Description = "Warm the local NixOS evaluation cache after edits";
+      ConditionPathExists = "%h/Nixos-Setup/flake.nix";
+    };
+    Service = {
+      WorkingDirectory = "%h/Nixos-Setup";
+      ExecStart = lib.concatStringsSep " " [
+        "${lib.getExe pkgs.watchexec} --postpone --debounce 5s --on-busy-update queue"
+        "--ignore .jj --ignore .git --exts nix,lock --shell=none --"
+        "${lib.getExe' osConfig.nix.package "nix"} path-info --offline --derivation --no-update-lock-file"
+        ".#nixosConfigurations.${host}.config.system.build.toplevel"
+      ];
+      Nice = 15;
+      Restart = "on-failure";
+    };
+    Install.WantedBy = ["default.target"];
+  };
   systemd.user.services.nixos-prepare = {
     Unit = {
       Description = "Prebuild the next NixOS update";
@@ -125,6 +159,8 @@ in {
       '')
       (builtins.readFile ./zshrc.zsh + ''
         _update_report_cmd=(${pkgs.python3}/bin/python3 ${./update_report.py})
+        _update_candidate_cmd=(${pkgs.python3}/bin/python3 ${./candidate.py})
+        _update_builder=${lib.getExe builder}
       '')
     ];
   };

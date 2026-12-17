@@ -168,6 +168,9 @@ FIELDS = ("before", "after", "date", "duration", "publication", "reboot",
           "changes", "sizes", "replaced", "largest")
 HELP = """Usage:
   update                         Sync, update inputs, switch and publish
+  update --fresh                 Always refresh all inputs before switching
+  update INPUT                   Refresh one named input, e.g. helium
+  update --timings               Show recent stage durations and reuse
   switch                         Apply local configuration only
   update --preview               Estimate local downloads/builds without switching
   update --prepare               Start a background build of upstream master
@@ -261,7 +264,13 @@ def kernel_status(system):
 
 
 def record(old, new, before, duration, publication):
-    event = compare(closure(old), closure(new))
+    if old == new:
+        paths = closure(old)
+        event = compare(paths, paths)
+    else:
+        from concurrent.futures import ThreadPoolExecutor
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            event = compare(*pool.map(closure, (old, new)))
     event.update(before=int(before) if before.isdigit() else "?", after=generation(Path(new)),
                  date=datetime.now().strftime("%Y-%m-%d %H:%M"), duration=int(duration),
                  reboot=kernel_status(Path(new)), publication=publication)
@@ -308,7 +317,26 @@ def history(number, listing, full, command):
         print(f"No saved updates for {HOST} yet.")
 
 
+def timings():
+    state = Path(os.environ.get("XDG_STATE_HOME") or Path.home() / ".local/state")
+    log = state / "nixos-setup/timings.tsv"
+    if not log.exists():
+        print("No switch or update timings yet.")
+        return
+    for row in reversed(log.read_text().splitlines()[-15:]):
+        fields = row.split("\t")
+        if len(fields) != 6:
+            continue
+        stamp, mode, outcome, total, reuse, stages = fields
+        date = datetime.fromtimestamp(int(stamp)).strftime("%m-%d %H:%M")
+        print(f"{date}  {mode}  {total}s  {outcome}  reuse={reuse}")
+        print(f"  {stages}")
+
+
 def main(argv: list[str]) -> int:
+    if argv == ["--timings"]:
+        timings()
+        return 0
     if argv in (["--help"], ["-h"]):
         print(HELP)
         return 0

@@ -88,7 +88,7 @@ _update_retry() {
   log="$(mktemp "${TMPDIR:-/tmp}/update-retry.XXXXXX")" || return 1
   while true; do
     # Only allow source fallback after repeated cache failures.
-    if [[ $1 == nix && $2 == build ]] && (( attempt == max_attempts )); then
+    if [[ $1 == "$_update_builder" && $2 == build ]] && (( attempt == max_attempts )); then
       _update_run "$log" "$@" --fallback
     else
       _update_run "$log" "$@"
@@ -125,12 +125,16 @@ _update_sudo_keepalive() {
 
 # Resolve before update changes directory. Home Manager overrides with store paths.
 typeset -ga _update_report_cmd=(python3 "${${(%):-%x}:A:h}/update_report.py")
+typeset -ga _update_candidate_cmd=(python3 "${${(%):-%x}:A:h}/candidate.py")
+typeset -g _update_builder=nix
 _update_report() {
   "${_update_report_cmd[@]}" "$@"
 }
 
 _update_step() {
-  local line="✓ $1  ·  $(( SECONDS - stage_start ))s"
+  local -F 3 elapsed=$(( SECONDS - stage_start ))
+  timings+=("$1=${elapsed}s")
+  local line="✓ $1  ·  ${elapsed}s"
   if [[ -t 1 && -z ${NO_COLOR+x} && ${TERM-} != dumb ]]; then
     print -r -- $'\e[32m'"$line"$'\e[0m'
   else
@@ -148,7 +152,17 @@ _update_finish() {
   fi
   if [[ -n $switched_system ]]; then
     _update_report record "$active_system" "$switched_system" "$before_gen" \
-      "$SECONDS" "$publication" || print -u2 -r -- "Activated · $publication · report unavailable"
+      "${SECONDS%%.*}" "$publication" || print -u2 -r -- "Activated · $publication · report unavailable"
+    _update_step Report
+  fi
+  if [[ $mode != preview ]]; then
+    local log="$state_dir/timings.tsv"
+    local outcome=ok
+    (( result == 0 )) || outcome="failed:$stage"
+    print -r -- "$EPOCHSECONDS"$'\t'"$mode"$'\t'"$outcome"$'\t'"$SECONDS"$'\t'"$reuse"$'\t'"${(j: | :)timings}" >>"$log" || :
+    if [[ -s $log && $(wc -l <"$log") -gt 100 ]]; then
+      tail -100 "$log" >"$log.tmp" && mv -f -- "$log.tmp" "$log"
+    fi
   fi
   if (( result != 0 )); then
     print -u2 -r -- "✗ $stage failed · ${SECONDS}s"
@@ -158,19 +172,23 @@ _update_finish() {
 
 # Keep the derivation as the single source for preview, build and activation.
 _apply_host() {
-  local host target_drv target_system state_dir pending profile
+  local target_drv target_system pending profile
   stage='System evaluation'
-  host="$(hostname)" || return $?
-  target_drv="$(nix path-info --derivation --no-update-lock-file \
-    ".#nixosConfigurations.${host}.config.system.build.toplevel")" || return $?
-  if [[ $mode == preview ]]; then
-    _update_report preview "$target_drv"
-    return $?
+  if [[ -n $prepared ]]; then
+    target_system=$prepared
+    print -r -- "│  Reusing checked candidate · $reuse"
+  else
+    target_drv="$(nix path-info --derivation --no-update-lock-file \
+      ".#nixosConfigurations.${host}.config.system.build.toplevel")" || return $?
+    if [[ $mode == preview ]]; then
+      _update_report preview "$target_drv"
+      return $?
+    fi
+    target_system="$(nix-store -q --outputs "$target_drv")" || return $?
+    [[ ! -d $target_system ]] || reuse=store
   fi
-  target_system="$(nix-store -q --outputs "$target_drv")" || return $?
   active_system="$(readlink -f -- /run/current-system)" || return $?
   profile="$(readlink -f -- /nix/var/nix/profiles/system)" || return $?
-  state_dir="${XDG_STATE_HOME:-$HOME/.local/state}/nixos-setup"
   pending="$state_dir/update-${host}.pending"
   _update_step "$stage · $host"
   if [[ $lock_changed == 0 && $target_system == "$active_system" &&
@@ -180,9 +198,10 @@ _apply_host() {
   fi
 
   stage=Build
-  mkdir -p -- "$state_dir" || return $?
   local root="$state_dir/build-$host"
-  _update_retry nix build --out-link "$root" "${target_drv}^*" || return $?
+  if [[ -z $prepared ]]; then
+    _update_retry "$_update_builder" build --out-link "$root" "${target_drv}^*" || return $?
+  fi
   _update_step "$stage"
   stage=Activation
   before_gen=$(_update_report generation "$active_system") || before_gen='?'
@@ -210,8 +229,17 @@ switch() {
 update() {
   case "$#:${1-}" in
     0:) _update_main update ;;
+    1:--fresh) _update_main update --fresh ;;
     1:--preview) _update_main preview ;;
     1:--prepare) systemctl --user start --no-block nixos-prepare.service ;;
+    1:[a-zA-Z]*)
+      if [[ -f $HOME/Nixos-Setup/flake.lock ]] &&
+          (cd "$HOME/Nixos-Setup" && "${_update_candidate_cmd[@]}" input "$1"); then
+        _update_main update "$1"
+      else
+        print -u2 "Unknown flake input: $1"
+        return 2
+      fi ;;
     *) _update_report query "$@" ;;
   esac
 }
@@ -222,11 +250,25 @@ _update_main() (
   # shells do not use errexit, so each fallible step must be checked explicitly.
   cd -- "$HOME/Nixos-Setup" || return 1
 
+  local state_dir="${XDG_STATE_HOME:-$HOME/.local/state}/nixos-setup"
+  local host lock_fd prepared='' reuse=miss
+  local -a timings=() inputs=()
+  [[ -z ${2-} || $2 == --fresh ]] || inputs=("$2")
+  host="$(hostname)" || return $?
+  local manifest="${XDG_CACHE_HOME:-$HOME/.cache}/nixos-setup/candidate-${host}.json"
+  zmodload zsh/system zsh/datetime || return $?
+  mkdir -p -- "$state_dir" || return $?
+  : >>"$state_dir/update.lock" || return $?
+  zsystem flock -t 0 -f lock_fd "$state_dir/update.lock" || {
+    print -u2 "Another switch or update is running."
+    return 1
+  }
   local remote_bookmark="master@origin"
   local active_system update_log changes commit_msg
   local conflicts lock_diff lock_changed=0
   local github_token nix_config_extra update_status update_pid keepalive_pid
-  local -i SECONDS=0 stage_start=0
+  local -F 3 SECONDS=0
+  local -F 9 stage_start=0
   local stage=Preflight switched_system='' before_gen='?' publication='lock unchanged'
   trap '_update_finish $?' EXIT
 
@@ -251,7 +293,6 @@ _update_main() (
     echo "sudo authorization failed: update stopped before fetching." >&2
     return 1
   fi
-  zmodload zsh/system || return $?
   # Read the pid before forking: zsh expands the arguments of `cmd … &` in the
   # child, where $sysparams[pid] would be the keepalive's own pid.
   update_pid=$sysparams[pid]
@@ -299,12 +340,20 @@ _update_main() (
   _update_step "$stage"
   stage='Flake update'
   echo "│  Updating flake inputs..."
-  if [[ -n "$nix_config_extra" ]]; then
-    update_log="$(NIX_CONFIG="${NIX_CONFIG:+$NIX_CONFIG$'\n'}${nix_config_extra}" nix flake update 2>&1)"
+  if [[ -z ${2-} && -f $manifest ]] && prepared="$("${_update_candidate_cmd[@]}" reuse)"; then
+    reuse=candidate
+    update_status=0
   else
-    update_log="$(nix flake update 2>&1)"
+    if [[ -n "$nix_config_extra" ]]; then
+      update_log="$(NIX_CONFIG="${NIX_CONFIG:+$NIX_CONFIG$'\n'}${nix_config_extra}" nix flake update "${inputs[@]}" 2>&1)"
+    else
+      update_log="$(nix flake update "${inputs[@]}" 2>&1)"
+    fi
+    update_status=$?
+    if [[ $update_status == 0 && -f $manifest ]] && prepared="$("${_update_candidate_cmd[@]}" match)"; then
+      reuse=verified
+    fi
   fi
-  update_status=$?
 
   if [[ "$update_status" -ne 0 ]]; then
     printf '%s\n' "$update_log"
@@ -332,6 +381,10 @@ _update_main() (
   _apply_host || return $?
 
   if [[ "$lock_changed" -eq 1 ]]; then
+    if [[ $(jj diff -- flake.lock) != "$lock_diff" ]]; then
+      print -u2 'flake.lock changed during activation; leaving it unpublished.'
+      return 1
+    fi
     stage='Commit'
     publication='commit failed, not pushed'
     # Extract the "Updated input" lines and their surrounding version lines.
