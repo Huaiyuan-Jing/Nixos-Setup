@@ -24,7 +24,7 @@ in {
   imports = [
     ./hardware-configuration.nix
     ./encrypted-pool.nix
-    inputs.aagl.nixosModules.default
+    ../../modules/system/game-launchers.nix
     ./localllm-swift.nix
   ];
 
@@ -88,10 +88,6 @@ in {
     nvtop
   ];
 
-  programs.sleepy-launcher.enable = true;
-  programs.honkers-railway-launcher.enable = true;
-  # aagl tracks unstable but still advertises 26.11. Skip only for 27.05.
-  aagl.enableNixpkgsReleaseBranchCheck = lib.trivial.release != "27.05";
   virtualisation.podman.enable = true;
   virtualisation.libvirtd.enable = true;
   # XeStrata runs as a transient user service; allow its API only over Tailscale.
