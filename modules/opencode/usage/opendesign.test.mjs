@@ -19,7 +19,7 @@ test("uses the 7d allowance, not the wallet, for the sidebar meter", () => {
   const quota = parse(snapshot);
   assert.deepEqual(quota, { remainingPercent: 25, resetsAt: 1893640200000 });
   const formatted = formatWindow(quotaWindow(quota), now);
-  assert.equal(formatted.fill, "█████████");
+  assert.equal(formatted.fill, "━━━━━━━━━");
   assert.equal(formatted.percent, "75% used");
   assert.equal(formatted.tone, "warning");
   assert.match(formatted.reset, /2d 3h/);

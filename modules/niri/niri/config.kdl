@@ -28,7 +28,7 @@ layout {
         on
         width 2
         active-color "#d97757"
-        inactive-color "#5c564e"
+        inactive-color "#605c56"
     }
 }
 include optional=true "~/.local/state/claude-ember/border.kdl"

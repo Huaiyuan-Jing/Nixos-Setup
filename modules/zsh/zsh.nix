@@ -162,6 +162,7 @@ in {
   programs.starship = {
     enable = true;
     enableZshIntegration = true;
+    settings.character.success_symbol = "[❯](bold)";
   };
 
   programs.fzf = {

@@ -7,23 +7,22 @@
     (lib.filter (name: builtins.isString colors.${name}) (builtins.attrNames colors))
     + builtins.readFile ./thunar.css
   );
-  folder = color: pkgs.writeText "folder.svg" ''
+  folder = colors: color: pkgs.writeText "folder.svg" ''
     <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="24" height="24">
-      <path fill="#896544" d="M1 6Q1 4 3 4H9L12 7H21Q23 7 23 9V18Q23 20 21 20H3Q1 20 1 18Z"/>
-      <path fill="#f0d7ae" d="M3 8H21V11H3Z"/>
+      <path fill="${colors.secondary}" d="M1 6Q1 4 3 4H9L12 7H21Q23 7 23 9V18Q23 20 21 20H3Q1 20 1 18Z"/>
+      <path fill="${colors.surface}" d="M3 8H21V11H3Z"/>
       <path fill="${color}" d="M1 10H10L13 8H21Q23 8 23 10V18Q23 20 21 20H3Q1 20 1 18Z"/>
     </svg>
   '';
-  document = color: pkgs.writeText "document.svg" ''
+  document = colors: pkgs.writeText "document.svg" ''
     <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24">
-      <path fill="${color}" d="M4 2H14L20 8V22H4Z"/>
-      <path fill="#596656" d="M14 2V8H20Z"/>
-      <path stroke="#404a3d" stroke-width="1.4" d="M7 12H17M7 15H17M7 18H13"/>
+      <path fill="${colors.outline_variant}" d="M4 2H14L20 8V22H4Z"/>
+      <path fill="${colors.on_surface_variant}" d="M14 2V8H20Z"/>
+      <path stroke="${colors.on_surface}" stroke-width="1.4" d="M7 12H17M7 15H17M7 18H13"/>
     </svg>
   '';
   iconTheme = mode: let
     colors = palette.${mode};
-    light = mode == "light";
   in ''
     mkdir -p "$out/Ember-${mode}/scalable"
     cd "$out/Ember-${mode}"
@@ -40,13 +39,13 @@
     EOF
     for name in folder inode-directory folder-remote user-home user-desktop \
       folder-{desktop,documents,download,pictures,videos,music,publicshare,templates}; do
-      ln -s ${folder (if light then "#b98b4f" else colors.secondary)} "scalable/$name.svg"
-      ln -s ${folder (if light then "#c35d39" else colors.primary)} "scalable/$name-open.svg"
+      ln -s ${folder colors colors.on_surface_variant} "scalable/$name.svg"
+      ln -s ${folder colors colors.terminal.cursor} "scalable/$name-open.svg"
     done
     for name in application-x-zerosize text-x-generic text-plain application-octet-stream \
       application-x-generic application-x-shellscript text-x-script application-json \
       text-markdown image-x-generic video-x-generic audio-x-generic; do
-      ln -s ${document (if light then "#738568" else colors.tertiary)} "scalable/$name.svg"
+      ln -s ${document colors} "scalable/$name.svg"
     done
   '';
   icons = pkgs.runCommand "thunar-ember-icons" {} (iconTheme "light" + iconTheme "dark");

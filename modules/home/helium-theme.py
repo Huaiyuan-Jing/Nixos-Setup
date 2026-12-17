@@ -95,7 +95,7 @@ known_packs = {
 }
 native_ember = (
     current.get("id") == "user_color_theme_id"
-    and colors.get("user_color2") == seed(dark)
+    and colors.get("user_color2") == seed("#c5a477")
     and colors.get("color_variant2") == 2
     and colors.get("color_scheme2", 0) == 0
 )

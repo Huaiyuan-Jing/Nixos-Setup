@@ -6,8 +6,8 @@ test("separates filled and empty cells for theme colors at both status boundarie
   for (const [usedPercent, tone, filled] of [[0, "success", 0], [69, "success", 8], [70, "warning", 8], [90, "error", 11], [100, "error", 12]]) {
     const meter = formatWindow({ label: "5h", usedPercent, resetsAt: null }, 0);
     assert.equal(meter.tone, tone);
-    assert.equal(meter.fill, "█".repeat(filled));
-    assert.equal(meter.empty, "░".repeat(12 - filled));
+    assert.equal(meter.fill, "━".repeat(filled));
+    assert.equal(meter.empty, "─".repeat(12 - filled));
     assert.equal(meter.percent, `${usedPercent}% used`);
   }
 });

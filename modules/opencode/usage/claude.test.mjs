@@ -70,12 +70,12 @@ test("keeps a row with an invalid reset, without a countdown", () => {
 
 test("formats used percentage with bar and tone", () => {
   const warn = formatWindow({ label: "weekly", usedPercent: 75, resetsAt: resetMs }, now);
-  assert.equal(warn.fill, "█████████");
+  assert.equal(warn.fill, "━━━━━━━━━");
   assert.equal(warn.percent, "75% used");
   assert.equal(warn.tone, "warning");
   assert.match(warn.reset, /2d 3h/);
   const zero = formatWindow({ label: "weekly", usedPercent: 0, resetsAt: null }, now);
-  assert.equal(zero.empty, "░░░░░░░░░░░░");
+  assert.equal(zero.empty, "────────────");
   assert.equal(zero.tone, "success");
   assert.equal(formatWindow({ label: "5h", usedPercent: 95, resetsAt: null }, now).tone, "error");
 });

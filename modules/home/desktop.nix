@@ -12,7 +12,7 @@
     cursor-text = terminal.cursor_text;
     selection-background = terminal.selection_bg;
     selection-foreground = terminal.selection_fg;
-    # Starship and Fastfetch use these ANSI slots in both modes.
+    # Fastfetch's six lambdas use SGR 96, 95, 37 and 90 in both modes.
     palette = lib.imap0 (i: color: "${toString i}=${color}") (ansi terminal.normal ++ ansi terminal.bright);
   };
   ember = pkgs.callPackage ./ember-theme.nix {inherit palette;};
@@ -55,7 +55,7 @@ in {
     enable = true;
     themes = {
       Ember-Light = terminalTheme palette.light.terminal;
-      Ember-Dark = terminalTheme palette.dark.terminal // {background-opacity = 0.93;};
+      Ember-Dark = terminalTheme palette.dark.terminal;
     };
     settings = {
       working-directory = "home";
@@ -65,7 +65,8 @@ in {
       # JetBrains Mono's native ~1.3em cells become ~1.68em.
       adjust-cell-height = "30%";
       theme = "light:Ember-Light,dark:Ember-Dark";
-      background-opacity-cells = true; # Include painted backgrounds in TUIs.
+      window-padding-x = 12;
+      window-padding-y = 8;
     };
   };
   services.easyeffects.enable = true;

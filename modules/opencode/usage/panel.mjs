@@ -40,8 +40,8 @@ export function formatWindow(window, now) {
   const filled = used > 0 ? Math.max(1, Math.round(used * 12 / 100)) : 0;
   return {
     label: window.label,
-    fill: "█".repeat(filled),
-    empty: "░".repeat(12 - filled),
+    fill: "━".repeat(filled),
+    empty: "─".repeat(12 - filled),
     percent: `${percentFormat.format(used)}% used`,
     reset: window.resetsAt === null ? "" : resetLabel(window.resetsAt, now, window.label),
     tone: used >= 90 ? "error" : used >= 70 ? "warning" : "success",

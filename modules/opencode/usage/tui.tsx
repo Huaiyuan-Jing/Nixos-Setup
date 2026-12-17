@@ -59,7 +59,7 @@ export default Plugin.define({
           </box>
           <Show when={!collapsed[id]}>
             <Show when={reading().status !== "ready"}>
-              <text fg={text().feedback.error.base}>
+              <text fg={text().muted}>
                 {reading().status === "login" ? "  Login required" : "  Usage unavailable"}
               </text>
             </Show>
@@ -70,8 +70,11 @@ export default Plugin.define({
                   <text fg={text().base}>
                     {"  "}<b>{meter.label}</b><span style={{ fg: text().muted }}>{meter.reset}</span>
                   </text>
-                  <text fg={text().feedback[meter.tone].base}>
-                    {"  ["}{meter.fill}<span style={{ fg: text().faint }}>{meter.empty}</span>{"] "}{meter.percent}
+                  <text fg={text().base}>
+                    {"  "}<span style={{ fg: meter.tone === "success" ? text().muted : theme().hue.accent[400] }}>{meter.fill}</span>
+                    <span style={{ fg: theme().hue.gray[600] }}>{meter.empty}</span>{"  "}
+                    <span style={{ fg: meter.tone === "error" ? text().feedback.error.base :
+                      meter.tone === "warning" ? theme().hue.accent[400] : text().base }}>{meter.percent}</span>
                   </text>
                 </box>
               )}
