@@ -126,6 +126,7 @@ _update_sudo_keepalive() {
 # Resolve before update changes directory. Home Manager overrides with store paths.
 typeset -ga _update_report_cmd=(python3 "${${(%):-%x}:A:h}/update_report.py")
 typeset -ga _update_candidate_cmd=(python3 "${${(%):-%x}:A:h}/candidate.py")
+typeset -ga _update_eval_cmd=(python3 "${${(%):-%x}:A:h}/evaluate.py")
 typeset -g _update_builder=nix
 _update_report() {
   "${_update_report_cmd[@]}" "$@"
@@ -140,7 +141,7 @@ _update_step() {
   else
     print -r -- "$line"
   fi
-  stage_start=$SECONDS
+  (( stage_start = SECONDS )) || :
 }
 
 # Called from update's EXIT trap: even a failed commit or push follows a real
@@ -178,8 +179,10 @@ _apply_host() {
     target_system=$prepared
     print -r -- "│  Reusing checked candidate · $reuse"
   else
-    target_drv="$(nix path-info --derivation --no-update-lock-file \
-      ".#nixosConfigurations.${host}.config.system.build.toplevel")" || return $?
+    local evaluation
+    evaluation="$("${_update_eval_cmd[@]}")" || return $?
+    target_drv="${evaluation%%$'\n'*}"
+    timings+=("eval=${evaluation##*$'\n'}")
     if [[ $mode == preview ]]; then
       _update_report preview "$target_drv"
       return $?

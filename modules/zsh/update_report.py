@@ -171,6 +171,7 @@ HELP = """Usage:
   update --fresh                 Always refresh all inputs before switching
   update INPUT                   Refresh one named input, e.g. helium
   update --timings               Show recent stage durations and reuse
+  update --activation            Break down the last completed switch this boot
   switch                         Apply local configuration only
   update --preview               Estimate local downloads/builds without switching
   update --prepare               Start a background build of upstream master
@@ -317,13 +318,59 @@ def history(number, listing, full, command):
         print(f"No saved updates for {HOST} yet.")
 
 
+def activation(rows):
+    # systemd manager messages use INVOCATION_ID, process output uses
+    # _SYSTEMD_INVOCATION_ID. Match one switch even when another failed later.
+    completed = next((r for r in reversed(rows) if str(r.get("MESSAGE")).startswith(
+        "finished switching to system configuration ")), None)
+    if not completed or not completed.get("_SYSTEMD_INVOCATION_ID"):
+        return "No completed activation in the current boot journal."
+    invocation = completed["_SYSTEMD_INVOCATION_ID"]
+    marks = {}
+    for row in rows:
+        stamp = int(row["__MONOTONIC_TIMESTAMP"])
+        msg = str(row.get("MESSAGE"))
+        if row.get("_SYSTEMD_INVOCATION_ID", row.get("INVOCATION_ID")) == invocation:
+            for prefix, key in (
+                ("Starting [systemd-run]", "start"),
+                ("Installing Lanzaboote", "boot"),
+                ("Successfully installed Lanzaboote", "signed"),
+                ("activating the configuration", "activate"),
+                ("restarting sysinit-reactivation.target", "restart"),
+                ("finished switching to system configuration", "finish"),
+            ):
+                if msg.startswith(prefix):
+                    marks[key] = stamp
+        if "activate" in marks and "finish" not in marks:
+            if msg.startswith("Starting Home Manager environment for hyjing"):
+                marks["hm"] = stamp
+            if msg.startswith("Finished Home Manager environment for hyjing"):
+                marks["home"] = stamp
+    lines = [completed["MESSAGE"].split("/")[-1]]
+    for name, first, last in (
+        ("Switch unit", "start", "finish"),
+        ("Lanzaboote install", "boot", "signed"),
+        ("Activation and reload", "activate", "restart"),
+        ("Service changes", "restart", "finish"),
+        ("Home Manager (overlaps)", "hm", "home"),
+    ):
+        if first in marks and last in marks and marks[last] >= marks[first]:
+            lines.append(f"{name:25} {(marks[last] - marks[first]) / 1e6:.3f}s")
+    return "\n".join(lines)
+
+
 def timings():
     state = Path(os.environ.get("XDG_STATE_HOME") or Path.home() / ".local/state")
     log = state / "nixos-setup/timings.tsv"
     if not log.exists():
         print("No switch or update timings yet.")
         return
-    for row in reversed(log.read_text().splitlines()[-15:]):
+    rows = log.read_text().splitlines()
+    samples = [row for row in rows if "\tok\t" in row and "eval=" in row]
+    if samples:
+        hits = sum("eval=hit" in row for row in samples)
+        print(f"Local derivation reuse: {hits}/{len(samples)} ({hits / len(samples):.0%})")
+    for row in reversed(rows[-15:]):
         fields = row.split("\t")
         if len(fields) != 6:
             continue
@@ -334,6 +381,15 @@ def timings():
 
 
 def main(argv: list[str]) -> int:
+    if argv == ["--activation"]:
+        data = subprocess.check_output([
+            "journalctl", "-b", "-n", "1000", "--no-pager", "-o", "json",
+            "--output-fields=MESSAGE,INVOCATION_ID,_SYSTEMD_INVOCATION_ID",
+            "-u", "nixos-rebuild-switch-to-configuration.service",
+            "-u", "home-manager-hyjing.service",
+        ], text=True)
+        print(activation([json.loads(line) for line in data.splitlines()]))
+        return 0
     if argv == ["--timings"]:
         timings()
         return 0

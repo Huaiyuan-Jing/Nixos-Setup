@@ -13,6 +13,13 @@
   host = osConfig.networking.hostName;
   mesh = import ../mesh/mesh.nix;
   peer = mesh.cachePeers.${host} or null;
+  evaluator = pkgs.writeShellApplication {
+    name = "nixos-evaluate";
+    runtimeInputs = [pkgs.git osConfig.nix.package pkgs.python3];
+    text = ''
+      exec python3 ${./evaluate.py} "$@"
+    '';
+  };
   builder = pkgs.writeShellApplication {
     name = "nixos-build";
     runtimeInputs = [osConfig.nix.package pkgs.curl];
@@ -32,17 +39,10 @@
   };
   prepare = pkgs.writeShellApplication {
     name = "nixos-prepare";
-    runtimeInputs = [pkgs.git pkgs.coreutils osConfig.nix.package pkgs.python3];
+    runtimeInputs = [pkgs.git osConfig.nix.package pkgs.python3];
     text = ''
-      cache="''${XDG_CACHE_HOME:-$HOME/.cache}/nixos-setup"
-      mkdir -p "$cache"
-      work=$(mktemp -d "$cache/prepare.XXXXXXXX")
-      trap 'rm -rf -- "$work"' EXIT
       export GIT_TERMINAL_PROMPT=0
-      git clone --quiet --single-branch --branch master \
-        https://github.com/Huaiyuan-Jing/Nixos-Setup.git "$work"
-      cd "$work"
-      python3 ${./candidate.py} prepare ${lib.getExe builder}
+      exec python3 ${./candidate.py} prepare ${lib.getExe builder}
     '';
   };
 in {
@@ -55,9 +55,8 @@ in {
       WorkingDirectory = "%h/Nixos-Setup";
       ExecStart = lib.concatStringsSep " " [
         "${lib.getExe pkgs.watchexec} --postpone --debounce 5s --on-busy-update queue"
-        "--ignore .jj --ignore .git --exts nix,lock --shell=none --"
-        "${lib.getExe' osConfig.nix.package "nix"} path-info --offline --derivation --no-update-lock-file"
-        ".#nixosConfigurations.${host}.config.system.build.toplevel"
+        "--ignore .jj --ignore .git --ignore docs --ignore tests --exts nix,lock --shell=none --"
+        "${lib.getExe evaluator} --offline"
       ];
       Nice = 15;
       Restart = "on-failure";
@@ -77,10 +76,10 @@ in {
     };
   };
   systemd.user.timers.nixos-prepare = {
-    Unit.Description = "Prepare NixOS updates daily on AC power";
+    Unit.Description = "Refresh NixOS candidates on AC power";
     Timer = {
-      OnCalendar = "daily";
-      RandomizedDelaySec = "30min";
+      OnCalendar = "*:00,30";
+      RandomizedDelaySec = "3min";
       Persistent = true;
     };
     Install.WantedBy = ["timers.target"];
@@ -160,6 +159,7 @@ in {
       (builtins.readFile ./zshrc.zsh + ''
         _update_report_cmd=(${pkgs.python3}/bin/python3 ${./update_report.py})
         _update_candidate_cmd=(${pkgs.python3}/bin/python3 ${./candidate.py})
+        _update_eval_cmd=(${lib.getExe evaluator})
         _update_builder=${lib.getExe builder}
       '')
     ];

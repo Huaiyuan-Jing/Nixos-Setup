@@ -37,6 +37,21 @@ with tempfile.TemporaryDirectory() as scratch, contextlib.chdir(scratch):
         candidate.prepare("builder")
         candidate.prepare("builder")
     assert calls == ["flake", "flake", "build", "flake"]
+    item = json.loads(candidate.MANIFEST.read_bytes())
+    with patch.object(candidate, "tip", return_value=item["rev"]), \
+            patch.object(candidate, "unchanged", return_value=True):
+        assert candidate.renew()
+        with patch.object(candidate.time, "time", return_value=item["full_check"] + 86400):
+            assert not candidate.renew()
+    with patch.object(candidate, "tip", return_value=item["rev"]), \
+            patch.object(candidate, "unchanged", return_value=False):
+        assert not candidate.renew()
+    with patch.object(candidate, "tip", side_effect=subprocess.TimeoutExpired("git", 20)):
+        assert not candidate.renew()
+    with patch.object(os, "getloadavg", return_value=(100000, 0, 0)), \
+            patch.object(candidate, "renew") as renew:
+        candidate.schedule("builder")
+        renew.assert_not_called()
     candidate.LOCK.write_bytes(original)
     with contextlib.redirect_stdout(io.StringIO()) as out:
         assert candidate.reuse(False)

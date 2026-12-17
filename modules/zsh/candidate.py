@@ -1,6 +1,7 @@
 """Prepare and consume one host-local, GC-rooted NixOS candidate."""
 
 import hashlib
+from concurrent.futures import ThreadPoolExecutor
 import json
 import os
 from pathlib import Path
@@ -16,6 +17,7 @@ ROOT = CACHE / f"prepared-{HOST}"
 MANIFEST = CACHE / f"candidate-{HOST}.json"
 LOCK = Path("flake.lock")
 MAX_AGE = 3600
+UPSTREAM = "https://github.com/Huaiyuan-Jing/Nixos-Setup.git"
 
 
 def git(*args):
@@ -33,18 +35,77 @@ def atomic_write(path, data):
         Path(tmp.name).unlink(missing_ok=True)
 
 
-def candidate():
+def candidate(check_head=True):
     try:
         item = json.loads(MANIFEST.read_bytes())
         system = ROOT.resolve(strict=True)
         if (system.parent == Path("/nix/store") and str(system) == item["system"]
                 and (system / "bin/switch-to-configuration").is_file()
-                and item["host"] == HOST and git("rev-parse", "HEAD").decode() == item["rev"]
+                and item["host"] == HOST and isinstance(item["rev"], str)
+                and (not check_head or git("rev-parse", "HEAD").decode() == item["rev"])
                 and hashlib.sha256(item["lock"].encode()).hexdigest() == item["digest"]):
             return item
     except (OSError, ValueError, KeyError, TypeError, AttributeError, subprocess.CalledProcessError):
         pass
     return None
+
+
+def tip(url, ref):
+    result = subprocess.check_output(
+        ["git", "ls-remote", "--exit-code", url, ref], timeout=20)
+    return result.decode().split("\t", 1)[0]
+
+
+def unchanged(node):
+    src = node["original"]
+    if "rev" in src:
+        return src["rev"] == node["locked"]["rev"]
+    if src["type"] == "github":
+        url = f'https://github.com/{src["owner"]}/{src["repo"]}.git'
+    elif src["type"] == "git" and src["url"].startswith("https://"):
+        url = src["url"]
+    else:
+        return False
+    ref = "refs/heads/" + src["ref"] if "ref" in src else "HEAD"
+    return tip(url, ref) == node["locked"]["rev"]
+
+
+def renew():
+    """Skip cloning and Nix resolution only after checking every moving ref."""
+    item = candidate(check_head=False)
+    now = int(time.time())
+    if (not item or not isinstance(item.get("full_check"), int)
+            or not 0 <= now - item["full_check"] < 86400):
+        return False
+    try:
+        if tip(UPSTREAM, "refs/heads/master") != item["rev"]:
+            return False
+        lock = json.loads(item["lock"])
+        nodes = lock["nodes"]
+        roots = nodes[lock["root"]]["inputs"].values()
+        with ThreadPoolExecutor(max_workers=4) as pool:
+            if not all(pool.map(unchanged, [nodes[key] for key in roots])):
+                return False
+    except (OSError, KeyError, ValueError, TypeError, subprocess.SubprocessError):
+        return False
+    item["resolved"] = now
+    atomic_write(MANIFEST, json.dumps(item).encode())
+    print("Upstream references unchanged; renewed checked candidate.")
+    return True
+
+
+def schedule(builder):
+    if os.getloadavg()[0] > 0.75 * len(os.sched_getaffinity(0)):
+        print("High CPU load; deferring preparation until next timer.")
+        return
+    CACHE.mkdir(parents=True, exist_ok=True)
+    if renew():
+        return
+    with tempfile.TemporaryDirectory(dir=CACHE, prefix="prepare.") as work:
+        subprocess.run(["git", "clone", "--quiet", "--single-branch", "--branch",
+                        "master", UPSTREAM, work], check=True, timeout=120)
+        os.chdir(work)
+        prepare(builder)
 
 
 def prepare(builder):
@@ -60,7 +121,7 @@ def prepare(builder):
                         f".#nixosConfigurations.{HOST}.config.system.build.toplevel"], check=True)
     else:
         print("Unchanged candidate; retaining checked build.")
-    item = dict(host=HOST, rev=git("rev-parse", "HEAD").decode(), resolved=started,
+    item = dict(host=HOST, rev=git("rev-parse", "HEAD").decode(), resolved=started, full_check=started,
                 lock=lock, digest=hashlib.sha256(lock.encode()).hexdigest(),
                 system=str(ROOT.resolve(strict=True)))
     atomic_write(MANIFEST, json.dumps(item).encode())
@@ -93,7 +154,7 @@ def reuse(fresh):
 if __name__ == "__main__":
     match sys.argv[1:]:
         case ["prepare", builder]:
-            prepare(builder)
+            schedule(builder)
         case ["reuse" | "match" as mode]:
             sys.exit(0 if reuse(mode == "match") else 1)
         case ["input", name]:

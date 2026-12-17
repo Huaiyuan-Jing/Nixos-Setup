@@ -17,6 +17,10 @@
       "syncthingId": "HKX5YMH-WV2KX4Q-SKG5E2O-5YMXMFT-WWWL75D-QL37TBK-KB32FMQ-YQV6OQB"
     }
   },
+  "cachePeers": {
+    "desktop": "framework",
+    "framework": "desktop"
+  },
   "ports": {
     "ssh": 22,
     "nixCache": 5000

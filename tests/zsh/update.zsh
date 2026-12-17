@@ -42,11 +42,11 @@ nix() {
   case "$*" in
     ('flake update') [[ ${no_refresh-no} != yes ]] || return 99 ;;
     ('flake update helium') print targeted >>"$trace" ;;
-    ('path-info --derivation --no-update-lock-file .#nixosConfigurations.desktop.config.system.build.toplevel')
-      print /nix/store/target-system.drv ;;
     (*) print -u2 -r -- "Unexpected nix command: $*"; return 99 ;;
   esac
 }
+_update_eval_cmd=(mock_eval)
+mock_eval() { print -rl -- /nix/store/target-system.drv hit; }
 nix-store() {
   [[ $* == '-q --outputs /nix/store/target-system.drv' ]] || return 99
   print /nix/store/target-system

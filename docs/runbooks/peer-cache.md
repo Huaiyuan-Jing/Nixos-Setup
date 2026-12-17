@@ -6,6 +6,18 @@ address on TCP 5000. The firewall only accepts the paired address on
 `tailscale0`. The peer can read store paths and supply executable system
 packages, so verify the public key on the sending host before trusting it.
 
+## Pair with an existing SSH trust relationship
+
+From the checkout, first run `python3 scripts/peer-cache.py init` on **both**
+machines, then `python3 scripts/peer-cache.py pair` on **each**. `init` keeps
+existing keys. `pair` uses the pinned SSH host key for the peer's Tailscale
+IP to read its public key and active system path. It verifies that path's
+cache signature before installing the public key, and refuses changed keys.
+If the SSH host key is not already known, verify it on the other console
+first or use the manual steps below.
+
+## Manual pairing
+
 1. On **each** host, generate its own key once:
 
    ```sh

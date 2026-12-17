@@ -30,17 +30,27 @@ lock update, check both hosts with `nix flake check --no-build`. `update --last`
 refreshes one named input instead of all inputs. See `update --help`.
 
 `nixos-warm.service` watches `.nix` and `.lock` edits, debounces for five
-seconds, then asks Nix for the local derivation offline. It does not write
-the lockfile. New files still need a `jj status` snapshot. Inspect recent
-stage durations with `update --timings` (last 15 of 100 local runs). `store`
+seconds, then asks Nix for the local derivation offline. It shares one
+per-host derivation memo with the foreground command. The memo covers
+Git-visible contents and executable bits except `README.md`, `docs/` and
+`tests/`. Keep those paths and Git revision metadata out of system inputs;
+if that changes, adjust `modules/zsh/evaluate.py` first. New files still
+need a `jj status` snapshot. `update --activation` reads the latest completed
+switch in this boot's journal; Home Manager overlaps the service phase.
+Inspect recent stage durations with `update --timings` (last 15 of 100 runs). `store`
 means the output already existed, `miss` means no local output was found,
 and `candidate` / `verified` indicate direct reuse before / after refreshing
-inputs. These are not Nix evaluator hit counters.
+inputs. `eval=hit` counts local memo hits, `eval=native` includes both
+cold evaluation and Nix's own cache hits.
 
-On AC power, `nixos-prepare.timer` starts a daily background build. Run
+On AC power, `nixos-prepare.timer` checks every half hour with up to three
+minutes of jitter. It defers when one-minute load exceeds 75% of available
+CPU count. A disconnected host retries on the next tick. Run
 `update --prepare` to queue it manually; inspect it with
-`journalctl --user -u nixos-prepare.service`. It clones public `master` into
-a temporary directory, updates inputs anonymously, checks both hosts and
+`journalctl --user -u nixos-prepare.service`. With a recent candidate it checks
+public `master` and moving input refs via `git ls-remote` before cloning.
+Changed or uncertain refs, or a day since full resolution, trigger a temporary
+clone and anonymous input update. For a new candidate it checks both hosts and
 builds this host only. It never switches or publishes. The latest successful
 build is pinned by `~/.cache/nixos-setup/prepared-$(hostname)`. The same
 commit and resolved lock reuse the previous successful check and build.
@@ -75,5 +85,6 @@ zsh -f tests/zsh/update.zsh
 zsh -f tests/zsh/update-helpers.zsh
 python3 -B tests/zsh/update-report.py
 python3 -B tests/zsh/candidate.py
+python3 -B tests/zsh/evaluate.py
 node --test modules/opencode/{usage,opendesign}/*.test.mjs
 ```
