@@ -7,7 +7,8 @@ scratch=$(mktemp -d)
 trap 'rm -r -- "$scratch"' EXIT
 HOME=$scratch
 XDG_STATE_HOME=$scratch/state
-XDG_CACHE_HOME=$scratch/cache
+export XDG_CACHE_HOME=$scratch/cache
+real_candidate=("${_update_candidate_cmd[@]}")
 mkdir "$HOME/Nixos-Setup"
 trace=$scratch/trace
 remote=$scratch/remote
@@ -36,11 +37,16 @@ sudo() {
   fi
 }
 gh() { print -r -- "gh $*" >>"$trace"; [[ $gh_ok == yes ]]; }
-pass() { print -r -- "pass $*" >>"$trace"; return 1; }
+pass() { print -r -- "pass $*" >>"$trace"; [[ ${quota-no} == yes ]] && print test; }
 hostname() { print desktop; }
 nix() {
   case "$*" in
-    ('flake update') [[ ${no_refresh-no} != yes ]] || return 99 ;;
+    ('flake update')
+      [[ ${no_refresh-no} != yes ]] || return 99
+      if [[ ${quota-no} == yes && ${NIX_CONFIG-} != *'github.com=test'* ]]; then
+        print -u2 'API rate limit exceeded'
+        return 1
+      fi ;;
     ('flake update helium') print targeted >>"$trace" ;;
     (*) print -u2 -r -- "Unexpected nix command: $*"; return 99 ;;
   esac
@@ -58,7 +64,7 @@ readlink() {
 _update_retry() {
   case "$*" in
     ('jj git fetch') print fetch >>"$trace"; print new >"$remote" ;;
-    ("nix build --out-link $scratch/state/nixos-setup/build-desktop /nix/store/target-system.drv^*")
+    ("nix build --out-link $scratch/state/nixos-setup/build-$host /nix/store/target-system.drv^*")
       [[ ${build_ok-yes} == yes ]] ;;
     ('jj git push') print -r -- "push prompt=${GIT_TERMINAL_PROMPT-unset} askpass=${GIT_ASKPASS-unset}" >>"$trace"
       [[ ${push_ok-yes} == yes ]] ;;
@@ -114,7 +120,7 @@ check_keepalive_stopped() {
   print -r -- "PASS: $label"
 }
 
-prelude=$'sudo -v\npass show nix/github-token\ngh auth token --hostname github.com\nfetch'
+prelude=$'fetch\nsudo -v'
 sudo_ok=yes gh_ok=yes conflicted=no
 dirty=no can_switch=no moves_link_on_failure=no
 
@@ -143,7 +149,7 @@ conflicted=yes
 check_update 'conflicts stop update before asking for sudo' 1 ''
 conflicted=no
 sudo_ok=no
-check_update 'failed sudo authorization stops before reading secrets or fetching' 1 'sudo -v'
+check_update 'failed sudo authorization stops before building or publishing' 1 "$prelude"
 sudo_ok=yes
 
 update --preview
@@ -157,7 +163,7 @@ can_switch=yes
 check_update 'retry still switches an inactive target after the fetch was recorded' 0 "$prelude"$'\nswitch'
 grep -q '^record /nix/store/old-system /nix/store/target-system 33 .*unchanged' "$scratch/reports"
 : >"$scratch/reports"
-check_update 'unchanged active system is not switched' 0 "$prelude"
+check_update 'unchanged active system needs no credentials' 0 fetch
 [[ ! -s "$scratch/reports" ]]
 grep -q 'up to date' "$scratch/log"
 print /nix/store/old-system >"$active"
@@ -165,11 +171,16 @@ can_switch=no moves_link_on_failure=yes
 check_update 'activation can fail after moving the active system link' 1 "$prelude"$'\nswitch'
 can_switch=yes moves_link_on_failure=no
 check_update 'retry switches even if the failed activation already moved the link' 0 "$prelude"$'\nswitch'
-check_update 'successful retry clears the pending activation' 0 "$prelude"
+check_update 'successful retry clears the pending activation' 0 fetch
+quota=yes
+check_update 'only a quota failure requests the per-host token' 0 $'fetch\npass show nix/github-token'
+quota=no
 
 print /nix/store/old-system >"$active"
+dirty=yes
+prelude+=$'\ngh auth token --hostname github.com'
 gh_ok=no
-check_update 'missing gh login warns but does not stop the update' 0 "$prelude"$'\nswitch'
+check_update 'missing gh login warns but does not stop the update' 0 "$prelude"$'\nswitch\ncommit\nbookmark\npush prompt=0 askpass='
 grep -q 'gh auth login' "$scratch/log" || { print -u2 -r -- 'FAIL: gh warning names gh auth login'; cat "$scratch/log" >&2; exit 1; }
 print -r -- 'PASS: gh warning names gh auth login'
 gh_ok=yes
@@ -211,9 +222,11 @@ _update_candidate_cmd=(mock_candidate)
 mock_candidate() {
   print -r -- "$1" >>"$scratch/attempts"
   print /nix/store/target-system
+  if [[ $1 == reuse ]]; then print "$EPOCHSECONDS"; fi
 }
+zmodload zsh/datetime
 no_refresh=yes
-check_update 'fresh candidate skips input resolution' 0 "$prelude"
+check_update 'fresh candidate skips input resolution and authorization' 0 fetch
 [[ $(<"$scratch/attempts") == reuse ]]
 no_refresh=no
 update --fresh >"$scratch/log" 2>&1
@@ -221,3 +234,35 @@ update --fresh >"$scratch/log" 2>&1
 XDG_STATE_HOME=$scratch/state update --timings >"$scratch/timings"
 grep -q 'reuse=verified' "$scratch/timings"
 print 'PASS: targeted update, force refresh and timing history'
+
+# Use a real Git tree for the freshness check, retaining the fetch, Nix and
+# activation stubs. The receipt must be invalidated by changes during sync.
+_update_candidate_cmd=("${real_candidate[@]}")
+unfunction hostname
+repo="${0:A:h:h:h}"
+mv "$HOME/Nixos-Setup" "$HOME/stubs"
+git clone --quiet --shared "$repo" "$HOME/Nixos-Setup"
+receipt="$XDG_CACHE_HOME/nixos-setup/resolved-$(command hostname).json"
+rm -f "$XDG_CACHE_HOME/nixos-setup/candidate-desktop.json"
+check_update 'successful full refresh primes the local cache' 0 fetch
+[[ -s $receipt ]]
+no_refresh=yes
+check_update 'recent full update only fetches and checks the local system' 0 fetch
+grep -q 'recently refreshed' "$scratch/log"
+if update --fresh >"$scratch/log" 2>&1; then exit 1; fi
+no_refresh=no
+rm "$receipt"
+update helium >"$scratch/log" 2>&1
+[[ ! -e $receipt ]]
+print /nix/store/old-system >"$active"
+can_switch=no
+check_update 'failed activation does not prime freshness' 1 $'fetch\nsudo -v\nswitch'
+[[ ! -e $receipt ]]
+can_switch=yes
+check_update 'successful activation primes freshness' 0 $'fetch\nsudo -v\nswitch'
+no_refresh=yes
+check_update 'successful retry allows reuse without a prompt' 0 fetch
+touch "$XDG_STATE_HOME/nixos-setup/update-$(hostname).pending"
+check_update 'recent receipt cannot skip a pending switch' 0 $'fetch\nsudo -v\nswitch'
+print '# change' >>"$HOME/Nixos-Setup/flake.nix"
+check_update 'a changed checkout rejects the receipt' 1 fetch

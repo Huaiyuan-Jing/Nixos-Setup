@@ -15,6 +15,7 @@ HOST = os.uname().nodename
 CACHE = Path(os.environ.get("XDG_CACHE_HOME") or Path.home() / ".cache") / "nixos-setup"
 ROOT = CACHE / f"prepared-{HOST}"
 MANIFEST = CACHE / f"candidate-{HOST}.json"
+RECENT = CACHE / f"resolved-{HOST}.json"
 LOCK = Path("flake.lock")
 MAX_AGE = 3600
 UPSTREAM = "https://github.com/Huaiyuan-Jing/Nixos-Setup.git"
@@ -127,6 +128,34 @@ def prepare(builder):
     atomic_write(MANIFEST, json.dumps(item).encode())
 
 
+def remember(stamp, inputs):
+    """Cache input freshness only. The foreground build is not an all-host check."""
+    if not 0 <= time.time() - stamp < MAX_AGE:
+        return
+    rev = git("rev-parse", "HEAD").decode()
+    if git("diff", "--name-only", rev) or git("hash-object", "flake.nix", "flake.lock").decode() != inputs:
+        return
+    RECENT.parent.mkdir(parents=True, exist_ok=True)
+    atomic_write(RECENT, json.dumps(dict(host=HOST, rev=rev, resolved=stamp)).encode())
+
+
+def recent():
+    """Read-only during fetch. The caller must recheck the tree after rebase."""
+    try:
+        item = json.loads(RECENT.read_bytes())
+        stamp = item["resolved"]
+        if (item["host"] != HOST or not isinstance(stamp, int)
+                or not 0 <= time.time() - stamp < MAX_AGE
+                or git("rev-parse", "HEAD").decode() != item["rev"]):
+            return
+        newer = candidate()
+        if newer and newer.get("resolved", 0) >= stamp and newer["lock"] != LOCK.read_text():
+            return
+        print(item["rev"], stamp + MAX_AGE)
+    except (OSError, KeyError, TypeError, ValueError, subprocess.CalledProcessError):
+        return
+
+
 def reuse(fresh):
     item = candidate()
     if not item:
@@ -148,6 +177,8 @@ def reuse(fresh):
     elif old != new:
         return False
     print(item["system"])
+    if not fresh:
+        print(stamp)
     return True
 
 
@@ -155,6 +186,10 @@ if __name__ == "__main__":
     match sys.argv[1:]:
         case ["prepare", builder]:
             schedule(builder)
+        case ["recent"]:
+            recent()
+        case ["remember", stamp, inputs]:
+            remember(int(stamp), inputs)
         case ["reuse" | "match" as mode]:
             sys.exit(0 if reuse(mode == "match") else 1)
         case ["input", name]:

@@ -29,6 +29,18 @@ lock update, check both hosts with `nix flake check --no-build`. `update --last`
 `--history` and `--diff` inspect reports without updating. `update helium`
 refreshes one named input instead of all inputs. See `update --help`.
 
+`update` fetches anonymously while checking the last successful full input
+refresh. A clean checkout at the same commit can reuse that resolution for
+one hour from the original lookup. This only skips dependency resolution:
+the local target, system profile and pending activation are still checked.
+`update --fresh` and named updates bypass the shortcut. Named updates never
+renew it. A newer prepared lock takes precedence.
+
+Sudo is requested only when a switch is needed, before the build; the GitHub
+login check runs only for a pending lockfile publication. Unlike the original
+preflight in ADR 0021, a cancelled sudo prompt can leave a synced checkout
+and an updated, unpublished lock. Review `jj diff -- flake.lock` before retrying.
+
 `nixos-warm.service` watches `.nix` and `.lock` edits, debounces for five
 seconds, then asks Nix for the local derivation offline. It shares one
 per-host derivation memo with the foreground command. The memo covers
@@ -39,7 +51,8 @@ need a `jj status` snapshot. `update --activation` reads the latest completed
 switch in this boot's journal; Home Manager overlaps the service phase.
 Inspect recent stage durations with `update --timings` (last 15 of 100 runs). `store`
 means the output already existed, `miss` means no local output was found,
-and `candidate` / `verified` indicate direct reuse before / after refreshing
+`recent` means a foreground refresh was reused, and `candidate` / `verified`
+indicate direct reuse before / after refreshing
 inputs. `eval=hit` counts local memo hits, `eval=native` includes both
 cold evaluation and Nix's own cache hits.
 
@@ -58,7 +71,8 @@ After syncing, `update` can apply a candidate resolved less than **one hour**
 ago to a clean checkout at that exact commit. `update --fresh` always
 refreshes inputs. After a refresh an older build is usable only when host,
 commit, sources and lock still match. Otherwise normal evaluation runs.
-If the anonymous GitHub quota is exhausted, `update --fresh` uses `pass`.
+If the anonymous GitHub quota is exhausted, input resolution retries once
+with the token from `pass` when available.
 See [signed peer caching](docs/runbooks/peer-cache.md) to connect the hosts.
 
 ## Operational notes

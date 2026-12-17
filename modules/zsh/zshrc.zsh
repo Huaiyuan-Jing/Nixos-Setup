@@ -108,8 +108,8 @@ _update_retry() {
   done
 }
 
-# Keep the sudo timestamp from update's opening `sudo -v` fresh, so a slow
-# fetch or a long rebuild never brings back a prompt after the user has walked
+# Keep the sudo timestamp from update's pre-build `sudo -v` fresh, so a long
+# rebuild never brings back a prompt after the user has walked
 # away. Usage: _update_sudo_keepalive PARENT_PID [INTERVAL_SECONDS]
 # update's EXIT trap stops this loop on a normal return, but zsh does not run
 # that trap when Ctrl-C kills the subshell; the parent check is what guarantees
@@ -171,6 +171,36 @@ _update_finish() {
   return 0
 }
 
+# Only a real switch needs sudo. Keep all interaction before the long build.
+_update_authorize() {
+  stage=Authorization
+  sudo -v || return 1
+  # Expand the parent PID before forking the keepalive.
+  local update_pid=$sysparams[pid]
+  _update_sudo_keepalive "$update_pid" &
+  keepalive_pid=$!
+  if (( lock_changed )) && ! gh auth token --hostname github.com >/dev/null 2>&1; then
+    echo "gh is not logged in to github.com: the final push will fail. Run: gh auth login && gh auth setup-git" >&2
+  fi
+  _update_step "$stage"
+}
+
+# Public inputs normally need no authentication. Retry a shared-IP quota
+# failure with the per-host token, scoped to that one Nix invocation.
+_update_inputs() {
+  local github_token nix_config_extra
+  update_log="$(nix flake update "$@" 2>&1)"
+  update_status=$?
+  if (( update_status != 0 )) && [[ $update_log == *'API rate limit exceeded'* ]] &&
+      github_token="$(pass show nix/github-token 2>/dev/null)"; then
+    github_token="${github_token%%$'\n'*}"
+    github_token="${github_token//$'\r'/}"
+    nix_config_extra="access-tokens = github.com=${github_token}"
+    update_log="$(NIX_CONFIG="${NIX_CONFIG:+$NIX_CONFIG$'\n'}${nix_config_extra}" nix flake update "$@" 2>&1)"
+    update_status=$?
+  fi
+}
+
 # Keep the derivation as the single source for preview, build and activation.
 _apply_host() {
   local target_drv target_system pending profile
@@ -188,7 +218,7 @@ _apply_host() {
       return $?
     fi
     target_system="$(nix-store -q --outputs "$target_drv")" || return $?
-    [[ ! -d $target_system ]] || reuse=store
+    [[ ! -d $target_system || $reuse == recent ]] || reuse=store
   fi
   active_system="$(readlink -f -- /run/current-system)" || return $?
   profile="$(readlink -f -- /nix/var/nix/profiles/system)" || return $?
@@ -200,6 +230,9 @@ _apply_host() {
     return 0
   fi
 
+  if [[ $mode == update ]]; then
+    _update_authorize || return $?
+  fi
   stage=Build
   local root="$state_dir/build-$host"
   if [[ -z $prepared ]]; then
@@ -258,7 +291,8 @@ _update_main() (
   local -a timings=() inputs=()
   [[ -z ${2-} || $2 == --fresh ]] || inputs=("$2")
   host="$(hostname)" || return $?
-  local manifest="${XDG_CACHE_HOME:-$HOME/.cache}/nixos-setup/candidate-${host}.json"
+  local cache_dir="${XDG_CACHE_HOME:-$HOME/.cache}/nixos-setup"
+  local manifest="$cache_dir/candidate-${host}.json"
   zmodload zsh/system zsh/datetime || return $?
   mkdir -p -- "$state_dir" || return $?
   : >>"$state_dir/update.lock" || return $?
@@ -269,7 +303,7 @@ _update_main() (
   local remote_bookmark="master@origin"
   local active_system update_log changes commit_msg
   local conflicts lock_diff lock_changed=0
-  local github_token nix_config_extra update_status update_pid keepalive_pid
+  local update_status=0 keepalive_pid probe_fd recent_rev expires_at resolved_at input_hashes
   local -F 3 SECONDS=0
   local -F 9 stage_start=0
   local stage=Preflight switched_system='' before_gen='?' publication='lock unchanged'
@@ -288,41 +322,12 @@ _update_main() (
     return $?
   fi
 
-  # Everything that can need a person happens here, before the first network
-  # step: the sudo touch/password, a pinentry for pass, a keyring unlock for gh.
-  # After this block update runs unattended to the end.
-  echo "Authorizing sudo for this update..."
-  if ! sudo -v; then
-    echo "sudo authorization failed: update stopped before fetching." >&2
-    return 1
+  # Overlap the read-only probe with the public fetch. Never rebase or
+  # modify flake.lock in parallel with another workspace writer.
+  if [[ -z ${2-} && -f "$cache_dir/resolved-${host}.json" ]]; then
+    exec {probe_fd}< <("${_update_candidate_cmd[@]}" recent)
   fi
-  # Read the pid before forking: zsh expands the arguments of `cmd … &` in the
-  # child, where $sysparams[pid] would be the keepalive's own pid.
-  update_pid=$sysparams[pid]
-  _update_sudo_keepalive "$update_pid" &
-  keepalive_pid=$!
-
-  # `nix flake update` resolves every branch-tracking GitHub input through
-  # api.github.com. Unauthenticated requests share this public IP's 60/hour
-  # quota, which the campus NAT exhausts, so use the per-host token from pass
-  # when it exists. NIX_CONFIG applies to that command only: the token is never
-  # written outside the pass store.
-  if github_token="$(pass show nix/github-token 2>/dev/null)"; then
-    github_token="${github_token%%$'\n'*}"
-    github_token="${github_token//$'\r'/}"
-    nix_config_extra="access-tokens = github.com=${github_token}"
-  else
-    echo "No nix/github-token in pass: nix flake update uses the shared unauthenticated GitHub quota (60/hour)." >&2
-  fi
-
-  # The final push authenticates through gh's credential helper. Reading the
-  # token now (local keyring, no network) surfaces a logged-out gh or a locked
-  # keyring at the start instead of at the end.
-  if ! gh auth token --hostname github.com >/dev/null 2>&1; then
-    echo "gh is not logged in to github.com: the final push will fail. Run: gh auth login && gh auth setup-git" >&2
-  fi
-
-  _update_step 'Preflight & authorization'
+  _update_step Preflight
   stage='Repository sync'
   echo "│  Fetching changes via Jujutsu..."
   _update_retry jj git fetch || return 1
@@ -342,17 +347,22 @@ _update_main() (
 
   _update_step "$stage"
   stage='Flake update'
-  echo "│  Updating flake inputs..."
-  if [[ -z ${2-} && -f $manifest ]] && prepared="$("${_update_candidate_cmd[@]}" reuse)"; then
+  if [[ -n $probe_fd ]]; then
+    read -r recent_rev expires_at <&$probe_fd || recent_rev=''
+    exec {probe_fd}<&-
+  fi
+  if [[ -n $recent_rev && $expires_at == <-> ]] && (( EPOCHSECONDS < expires_at )) &&
+      [[ $(git rev-parse HEAD) == "$recent_rev" ]] && git diff --quiet "$recent_rev" --; then
+    reuse=recent
+    print '│  Inputs recently refreshed; checking the local system.'
+  elif [[ -z ${2-} && -f $manifest ]] && prepared="$("${_update_candidate_cmd[@]}" reuse)"; then
     reuse=candidate
-    update_status=0
+    resolved_at="${prepared#*$'\n'}"
+    prepared="${prepared%%$'\n'*}"
   else
-    if [[ -n "$nix_config_extra" ]]; then
-      update_log="$(NIX_CONFIG="${NIX_CONFIG:+$NIX_CONFIG$'\n'}${nix_config_extra}" nix flake update "${inputs[@]}" 2>&1)"
-    else
-      update_log="$(nix flake update "${inputs[@]}" 2>&1)"
-    fi
-    update_status=$?
+    echo "│  Updating flake inputs..."
+    resolved_at=$EPOCHSECONDS
+    _update_inputs "${inputs[@]}"
     if [[ $update_status == 0 && -f $manifest ]] && prepared="$("${_update_candidate_cmd[@]}" match)"; then
       reuse=verified
     fi
@@ -372,6 +382,9 @@ _update_main() (
   printf '%s\n' "$update_log" | grep -vE "^([•·] (Updated|Added|Removed) input |  (→ |')|warning: updating lock file )" || :
   _update_step "$stage"
   stage='System evaluation'
+  if (( ! ${#inputs} )) && [[ $resolved_at == <-> && -f flake.nix ]]; then
+    input_hashes="$(git hash-object flake.nix flake.lock)" || input_hashes=''
+  fi
 
   # Check if flake.lock has been modified in Jujutsu.
   lock_diff="$(jj diff -- flake.lock)" || return $?
@@ -419,4 +432,11 @@ _update_main() (
     _update_step 'Commit & push'
   fi
 
+  # Only successful full updates can refresh this receipt. Preserve the
+  # original resolution time even when activation or publication took a while.
+  if [[ -n $input_hashes ]]; then
+    "${_update_candidate_cmd[@]}" remember "$resolved_at" "$input_hashes" ||
+      print -u2 'Update succeeded; could not save input freshness.'
+  fi
+  return 0
 )

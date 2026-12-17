@@ -20,6 +20,7 @@ with tempfile.TemporaryDirectory() as scratch, contextlib.chdir(scratch):
     os.chdir("checkout")
     candidate.ROOT = Path(scratch) / "root"
     candidate.MANIFEST = Path(scratch) / "manifest"
+    candidate.RECENT = Path(scratch) / "receipt"
     candidate.ROOT.symlink_to("/run/current-system")
     original = candidate.LOCK.read_bytes()
     updated = original + b"\n"
@@ -53,9 +54,23 @@ with tempfile.TemporaryDirectory() as scratch, contextlib.chdir(scratch):
         candidate.schedule("builder")
         renew.assert_not_called()
     candidate.LOCK.write_bytes(original)
+    hashes = candidate.git("hash-object", "flake.nix", "flake.lock").decode()
+    candidate.remember(item["resolved"] - 1, hashes)
+    with contextlib.redirect_stdout(io.StringIO()) as probe:
+        candidate.recent()
+        assert not probe.getvalue()  # Newer prepared lock takes precedence.
+        stamp = item["resolved"] + 10
+        with patch.object(candidate.time, "time", return_value=stamp):
+            candidate.remember(stamp, hashes)
+            candidate.recent()
+        assert probe.getvalue().split() == [item["rev"], str(stamp + candidate.MAX_AGE)]
+        probe.truncate(0)
+        with patch.object(candidate.time, "time", return_value=stamp + candidate.MAX_AGE):
+            candidate.recent()
+        assert not probe.getvalue()
     with contextlib.redirect_stdout(io.StringIO()) as out:
         assert candidate.reuse(False)
-        assert out.getvalue().strip() == str(candidate.ROOT.resolve())
+        assert out.getvalue().splitlines() == [str(candidate.ROOT.resolve()), str(item["resolved"])]
         assert candidate.LOCK.read_bytes() == updated
         assert candidate.reuse(True)
         candidate.LOCK.write_bytes(b"edited")
