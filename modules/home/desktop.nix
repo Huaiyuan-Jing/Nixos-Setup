@@ -1,4 +1,12 @@
-{config, inputs, pkgs, ...}: let
+{
+  config,
+  inputs,
+  lib,
+  pkgs,
+  ...
+}: let
+  terminal = (lib.importJSON ./claude-ember.json).dark.terminal;
+  ansi = colors: map (name: colors.${name}) ["black" "red" "green" "yellow" "blue" "magenta" "cyan" "white"];
   lock = "${pkgs.noctalia}/bin/noctalia msg session lock";
   display = status: "${pkgs.niri}/bin/niri msg action power-${status}-monitors";
   lockScreen = display "off" + "; " + lock;
@@ -20,34 +28,27 @@ in {
       copy-on-select = "clipboard";
       font-family = "JetBrainsMono Nerd Font";
       theme = "Claude Dark";
-      foreground = "#c5bfb4";
+      inherit (terminal) foreground;
       # Starship uses cyan for directories and magenta for branches.
-      palette = [
-        "0=#484640"
-        "1=#c97065"
-        "2=#94a58b"
-        "3=#c7ad69"
-        "4=#8da5b8"
-        "5=#c5a477"
-        "6=#d97757"
-        "7=#c5bfb4"
-        "8=#888681"
-        "9=#df897d"
-        "10=#acbd9e"
-        "11=#ddc486"
-        "12=#a6bdce"
-        "13=#dbbc92"
-        "14=#e79374"
-        "15=#d8d2c7"
-      ];
+      palette = lib.imap0 (i: color: "${toString i}=${color}") (ansi terminal.normal ++ ansi terminal.bright);
       background-opacity = 0.93;
       background-opacity-cells = true; # Include painted backgrounds in TUIs.
     };
   };
   services.easyeffects.enable = true;
+  xdg.configFile."noctalia/palettes/Claude-Ember.json".source = ./claude-ember.json;
   programs.noctalia = {
     enable = true;
-    settings.hooks.started = "noctalia msg caffeine-enable";
+    settings = {
+      hooks.started = "noctalia msg caffeine-enable";
+      bar.default.background_opacity = 0.9;
+      theme = {
+        source = "custom";
+        custom_palette = "Claude-Ember";
+        # Keep the shell dark independently of the app color-scheme schedule.
+        shell_mode = "dark";
+      };
+    };
   };
 
   services.swayidle = {
