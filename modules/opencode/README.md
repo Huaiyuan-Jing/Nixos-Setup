@@ -8,6 +8,13 @@ This overrides only the theme in `cli.json` after login. `oc` and `opencode` set
 the TUI. If shells log `process daemon unavailable`, check that `nix-ld`
 can run the unpacked `opencode-pty` daemon.
 
+## Personal memory
+
+The [memory plugin and local engine](memory/README.md) provide cross-session
+recall. After activation run `/reload`, then `/memory-browse` to open the
+native browser or `/memory-toggle` to expand the session sidebar. Pair both
+workstations separately to enable encrypted replication over Documents.
+
 ## Skills and plugins
 
 Change a pinned skill revision in `flake.nix`, run `nix flake lock` and

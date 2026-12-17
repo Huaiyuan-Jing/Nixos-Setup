@@ -73,6 +73,7 @@
     done
   '';
 in {
+  imports = [./memory];
   home.packages = [opencode vela];
 
   # Skip global and project .claude/skills discovery, retaining CLAUDE.md.
@@ -96,7 +97,12 @@ in {
         "${sessionsSidebar}"
         "${usage}"
         "${discovery}/opendesign"
+        "${./memory/plugin}"
       ];
+      commands.memory = {
+        description = "Manage memory: status, list, search, show, save, correct, forget, restore, pause, resume, dream";
+        template = "Use the memory tool for this request (default: list). Report the actual result briefly. Request: $ARGUMENTS";
+      };
       # Full output stays on disk; this limits only the initial context preview.
       tool_output = {
         max_lines = 1000;
