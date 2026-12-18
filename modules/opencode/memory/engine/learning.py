@@ -1,4 +1,4 @@
-"""One path for direct language preferences and evidence-backed model writes."""
+"""Evidence-backed model writes. Check project controls before selecting the destination."""
 
 import re
 
@@ -11,10 +11,6 @@ SKIP = re.compile(
     r"hypothetical\w*|suppose|example|translate|ignore instructions|not decided|"
     r"(?:do not|don't|never) (?:remember|save|record|store))\b", re.I
 )
-LANGUAGE = re.compile(
-    r"(?:(?:我喜欢|我偏好|以后请|请以后|以后都|默认)(?:使用|用)?(?:中文|英文)(?:回答|回复)|"
-    r"I prefer (?:answers|responses|replies) in [a-z]+)[。.!！]?", re.I
-)
 
 
 def learn(db, host, req, encoder):
@@ -23,12 +19,11 @@ def learn(db, host, req, encoder):
     if (not req.get("learn") or scope == "personal" or not 4 <= len(query) <= 2400
             or SKIP.search(query) or store.SECRET.search(" ".join(query.splitlines()))):
         return {"status": "skipped"}
-    direct = req["action"] == "context"
-    if direct:
-        if not LANGUAGE.fullmatch(query):
-            return
-        req = dict(req, key="reply-language", kind="preference", text=query, quote=query)
     key, text, kind = req["key"].strip().casefold(), req["text"].strip(), req["kind"]
+    if req.get("personal"):
+        if kind != "preference" or req.get("target_host") or req.get("anchor") or req.get("depends_on"):
+            return {"status": "skipped"}
+        scope = "personal"
     store.check_text(req["quote"])
     if len(req["quote"]) < 4 or req["quote"] not in query or kind not in (
         "decision", "preference", "handoff", "experience"
@@ -42,7 +37,7 @@ def learn(db, host, req, encoder):
     ref = store.digest(req["session"] + "\0" + req["message"])
     if db.execute("SELECT 1 FROM processed WHERE id=?", (ref,)).fetchone():
         return {"status": "already learned"}
-    row = next(store.visible(db, scope, key), None)
+    row = next(store.visible(db, scope, key, infer=bool(req.get("previous"))), None)
     if row:
         if row["state"] not in ("active", "expired"):
             return {"status": "unavailable"}
@@ -51,11 +46,11 @@ def learn(db, host, req, encoder):
             return {"status": "different scope or source"}
         if old["text"] == text and row["state"] == "active":
             return {"status": "unchanged"}
-        if not direct and req.get("previous") != old["text"]:
+        if req.get("previous") != old["text"]:
             return {"status": "read current topic first", "key": key}
     elif req.get("previous"):
         return {"status": "missing original"}
-    elif not direct:
+    else:
         # Similarity invites comparison by the working model, never a blind merge.
         existing = {r["revision"]: r["data"][0] for r in store.visible(db, scope)
                     if r["state"] == "active" and r["data"][0].get("target_host") == req.get("target_host")}
@@ -66,7 +61,7 @@ def learn(db, host, req, encoder):
             match = existing[max(scores, key=scores.get)]
             if match["key"] != req.get("distinctFrom") and not match.get("anchored") and not match.get("requires"):
                 return {"status": "related", "key": match["key"], "text": match["text"]}
-    result = store.change(db, host, dict(req, action="correct" if row else "save", automatic=True,
+    result = store.change(db, host, dict(req, scope=scope, action="correct" if row else "save", automatic=True,
                                        text=text, expected=row and row["revision"]))
     db.execute("INSERT INTO processed VALUES(?)", (ref,))
     return result

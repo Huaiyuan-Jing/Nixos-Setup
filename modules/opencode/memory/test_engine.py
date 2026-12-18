@@ -60,8 +60,11 @@ class Memory(unittest.TestCase):
         return replica.sync(*self.nodes[dst])
 
     def test_learning_and_exceptions(self):
+        pref = dict(action="learn", key="reply-language", kind="preference", personal=True)
+        old = None
         for query in ["我喜欢用中文回答", "这次用英文回答", "以后请用英文回答"]:
-            self.context(query)
+            if "action" in self.context(query, text=query, quote=query, previous=old, **pref):
+                old = query
         self.assertEqual([n["text"] for n in self.context("hi")["notes"]], ["以后请用英文回答"])
         for query in ["也许改用 Docker", "这次使用 Docker", "不要记录 Docker", "password=fixture", "Maybe use Docker?"]:
             self.assertEqual(self.learn(query)["status"], "skipped")
@@ -77,6 +80,8 @@ class Memory(unittest.TestCase):
             self.context("", action=off)
             self.assertFalse(self.context("我喜欢用中文回答").get("notes"))
             self.assertNotIn("action", self.learn("Use blue"))
+            self.assertNotIn("action", self.context("Prefer blue", action="learn", personal=True,
+                                                    kind="preference", text="Prefer blue", quote="Prefer blue"))
             self.context("", action=on)
         self.assertEqual(self.context("", action="manage")["notes"], [])
         self.write("violet", kind="preference", scope="personal")
@@ -87,6 +92,58 @@ class Memory(unittest.TestCase):
         self.write("red", "correct")
         with self.assertRaises(ValueError):
             route(self.db, dict(self.topic, action="forget", expected=notes[0]["revision"]))
+
+    def test_personal_policy(self):
+        for bad in [dict(kind="decision"), dict(target_host="A"), dict(depends_on=["repo-note"])]:
+            req = dict(action="learn", personal=True, kind="preference", text="concise", quote="keep it short")
+            self.assertEqual(self.context("keep it short", **(req | bad))["status"], "skipped")
+        self.write("Use English", scope="personal", kind="preference")
+        self.write("Use Danish", kind="preference", target_host="elsewhere")
+        self.assertEqual(self.context("hello")["notes"][0]["text"], "Use English")
+        self.assertEqual(self.context("hello elsewhere")["notes"][0]["text"], "Use Danish")
+
+    def test_inference_sync_and_suppression(self):
+        self.pair()
+        key = "shell-preference"
+        pref = dict(scope="personal", key=key)
+        scopes = ["repo:" + c * 64 for c in "abcdef"]
+        for scope in scopes[:2]:
+            self.write(key + "=zsh", key=key, kind="preference", scope=scope)
+        for scope, extra in [(scopes[3], {"target_host": "A"}), ("local:" + "a"*64, {})]:
+            self.write(key + "=zsh", key=key, kind="preference", scope=scope, **extra)
+        self.write(key + "=zsh; unrelated detail", key=key, kind="preference", scope=scopes[4])
+        self.assertEqual(self.context("hello")["notes"], [])
+        self.write(key + "=zsh", key=key, kind="preference", scope=scopes[2])
+        self.transfer()
+        inferred = store.inspect(self.db, pref)[0]
+        self.assertEqual(inferred, store.inspect(self.nodes["B"][0], pref)[0])
+        self.assertEqual(inferred["versions"][0]["projects"], 3)
+        self.assertEqual(self.context("hello")["notes"][0]["scope"], "derived")
+        self.assertEqual(self.context("hello", scope=scopes[0])["notes"][0]["scope"], "project")
+        self.write("", "forget", key=key, scope=scopes[2])
+        self.assertFalse(store.inspect(self.db, pref))
+        with self.assertRaises(ValueError):
+            route(self.db, dict(pref, action="forget", expected=inferred["revision"]))
+        self.write(key + "=zsh", "restore", key=key, kind="preference", scope=scopes[2])
+        self.write("", "forget", **pref)
+        self.transfer()
+        for db, *_ in self.nodes.values():
+            store.rebuild(db)
+            self.assertEqual(store.inspect(db, pref)[0]["state"], "forgotten")
+            self.assertFalse(route(db, dict(self.topic, action="context", query="hello"))["notes"])
+        self.write(key + "=bash", "restore", kind="preference", **pref)
+        self.assertEqual(self.context("hello")["notes"][0]["scope"], "personal")
+
+    def test_competing_defaults_and_pin(self):
+        key = "response-detail"
+        for c in "abcdef":
+            value = "concise" if c < "d" else "detailed"
+            self.write(f"{key}={value}", scope="repo:" + c*64, kind="preference", key=key)
+        self.assertFalse(store.inspect(self.db, {"scope": "personal"}))
+        self.write("", "forget", key=key, scope="repo:" + "d"*64)
+        self.write("Prefer short replies", "correct", scope="personal", key=key)
+        note = self.context("hello", scope="repo:" + "d"*64)["notes"][0]
+        self.assertEqual((note["scope"], note["text"]), ("personal", "Prefer short replies"))
 
     def test_evidence_and_tombstone(self):
         req = dict(self.topic, action="learn", session="a", message="u", learn=True, query="Importer dropped first row",
@@ -116,6 +173,7 @@ class Memory(unittest.TestCase):
         self.transfer("B", "A")
         self.transfer()
         self.assertEqual(store.inspect(self.db, self.topic)[0]["state"], "conflict")
+        self.write("default color", scope="personal", kind="preference")
         self.assertFalse(self.context("color")["notes"])
         self.write("yellow", "correct")
         self.transfer()
@@ -194,6 +252,7 @@ class Memory(unittest.TestCase):
             self.assertFalse(self.context(q)["notes"])
         self.write("Monitor runs at 144 Hz", key="monitor")
         self.assertTrue(self.context("monitor refresh rate")["notes"])
+        self.assertFalse(self.context("desktop monitor refresh rate")["notes"])
         self.write("Release titles use NOVA:", key="titles")
         for i in range(4):
             self.write("Preference " + str(i), key=f"style-{i}", kind="preference")

@@ -49,9 +49,8 @@ def route(db, req, encoder=None):
     if action in ("context", "learn"):
         if not enabled:
             return {"notes": [], "status": "disabled"}
-        result = learning.learn(db, HOST, req, encoder) if req.get("learn") else None
         if action == "learn":
-            return result or {"status": "skipped"}
+            return learning.learn(db, HOST, req, encoder)
         return {"notes": retrieval.recall(db, dict(req, host=HOST), encoder)}
     if action == "search":
         return retrieval.recall(db, req, encoder)
@@ -126,8 +125,6 @@ def main():
                     db.execute("BEGIN IMMEDIATE")
                     store.rebuild(db)
                 else:
-                    db.execute("DELETE FROM search WHERE item IN (SELECT item FROM current WHERE expires BETWEEN 1 AND unixepoch())")
-                    db.commit()
                     result = replica.sync(db, ROOT, Path.home() / "Documents")
                     if result.get("received") or result.get("rejected") or sys.stdout.isatty():
                         print(json.dumps(result))

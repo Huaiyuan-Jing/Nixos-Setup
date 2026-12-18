@@ -12,7 +12,7 @@ export default Plugin.define({
         const { enabled, notes } = await call({ action: "manage" });
         const personal = notes.filter((n: any) => n.personal).length;
         const rows = notes.map((n: any, i: number) => ({
-          title: n.versions[0].key, value: String(i), category: n.personal ? "Personal" : "Project",
+          title: n.versions[0].key, value: String(i), category: n.state === "derived" ? "Personal · inferred" : n.personal ? "Personal" : "Project",
           description: n.versions.map((v: any) => v.text).join(" · "),
         })).filter((r: any) => `${r.title} ${r.description}`.toLowerCase().includes(query.toLowerCase()));
         const pick = await dialog.select({
@@ -31,15 +31,15 @@ export default Plugin.define({
           const { key, kind, text, anchor } = versions[0];
           const edit = { personal, key, expected: revision };
           const action = await dialog.select({
-            title: `${key} · ${kind} · ${state}`,
+            title: `${key} · ${kind} · ${state === "derived" ? `inferred from ${versions[0].projects} projects` : state}`,
             options: [
               { title: "Read", value: "read" },
-              ...(!anchor ? [{ title: "Edit", value: "edit" }] : []),
+              ...(!anchor ? [{ title: state === "derived" ? "Edit as Personal" : "Edit", value: "edit" }] : []),
               { title: "Forget", value: "forget" },
             ],
           });
           if (action === "read") await dialog.alert({
-            title: key, message: versions.map((v: any) => `${v.host}: ${v.text}`).join("\n\n"),
+            title: key, message: versions.map((v: any) => `${v.host ?? "inferred"}: ${v.text}`).join("\n\n"),
           });
           if (action === "edit") {
             const updated = await dialog.prompt({ title: key, value: text });

@@ -4,48 +4,23 @@ import json
 import os
 import re
 import threading
-import time
 
 import anchors
 import store
 
-# High similarity to the *subject* is not evidence for a requested property.
-# These conservative checks affect unsolicited recall only, never manual search.
+# A subject match alone cannot answer a property question. Most fields can
+# use the same aliases on both sides; also accept literal values in answers.
 FIELDS = [
-    (
-        r"\b(?:compression|quality|debug|log(?:ging)?) level\b|(?:压缩|质量|日志)(?:等级|级别)",
-        r"\blevel\s*[:=]?\s*(?:\d+|low|medium|high|debug|info|warn|error)\b|(?:等级|级别)[为是:： ]*\w+|-\d+\b",
-    ),
-    (
-        r"\b(?:how often|interval|cadence|every (?:\d+ )?(?:second|minute|hour|day|week)s?|sampling rate)\b|多久一次|每(?:隔|秒|分钟|小时|天|周)|采样率|间隔",
-        r"\b(?:every|per|interval|hourly|daily|weekly|monthly|cadence)\b|\d\s*(?:hz|/s)\b|每(?:隔|秒|分钟|小时|天|周)|采样率|间隔",
-    ),
-    (
-        r"\b(?:what time|time of day|start time|at what hour)\b|几点|开始时间",
-        r"\b(?:[01]?\d|2[0-3]):[0-5]\d\b|\d+\s*(?:am|pm|点|时)|\b(?:noon|midnight)\b|午夜|中午",
-    ),
-    (
-        r"\b(?:resolution|pixel dimensions)\b|分辨率|解析度",
-        r"\d{3,5}\s*[x×]\s*\d{3,5}|\b(?:[248]k|uhd|fhd|720p|1080p|1440p|2160p)\b",
-    ),
-    (
-        r"\b(?:user ?name|login name|account name)\b|用户名|账号名|登录名",
-        r"\b(?:user ?name|login name|account name|user)\s*(?:[:=]|\bis\b)\s*\S+|用户名|账号名|登录名|[\w-]+@[\w.-]+",
-    ),
-    (
-        r"\b(?:disk space|storage size|file size|memory size)\b|磁盘空间|内存大小|文件大小",
-        r"\d(?:\.\d+)?\s*(?:[kmgt]i?b|bytes?|字节|兆|吉)\b",
-    ),
-    (
-        r"\b(?:name of|what is .+ named)\b|名称|叫什么",
-        r"\b(?:named|called|name[:=])\s*\S+|名称[是为:：]|名为|[\"“‘'][^\"”’']+[\"”’']|(?-i:\b[A-Z][a-z]+[A-Z]\w+\b)",
-    ),
+    (r"\blevel\b|等级|级别", r"\blevel\b|等级|级别|-\d+\b"),
+    (r"how often|interval|cadence|sampling rate|多久一次|每隔|采样率|间隔", r"every|interval|hourly|daily|weekly|monthly|cadence|hz|/s|每|采样率|间隔"),
+    (r"what time|time of day|start time|at what hour|几点|开始时间", r"\d:\d\d|\d\s*(?:am|pm|点|时)|noon|midnight|午夜|中午"),
+    (r"resolution|pixel dimensions|分辨率|解析度", r"\d\s*[x×]\s*\d|\b(?:[248]k|uhd|fhd|\d{3,4}p)\b"),
+    (r"user ?name|login name|account name|用户名|账号名|登录名", r"user|login name|account name|用户名|账号名|登录名|@"),
+    (r"disk space|(?:storage|file|memory) size|磁盘空间|内存大小|文件大小", r"\d\s*(?:[kmgt]i?b|bytes?|字节|兆|吉)"),
+    (r"name of|what is .+ named|名称|叫什么", r"named|called|name[:=]|名称|名为|[\"“‘']|(?-i:\b[A-Z][a-z]+[A-Z]\w+)"),
     (r"\b(?:who|owns|owner)\b|谁|负责人|归属", r"\b(?:by|owner|author|maintainer)\b|负责|作者|维护者|由|@\w"),
     (r"\b(?:signed|signature)\b|签名|验签", r"\b(?:sign(?:ed|ing)?|signature|ed25519|gpg)\b|签名|验签"),
-    (
-        r"\b(?:frequency|refresh rate|clock speed)\b|频率|刷新率|主频",
-        r"\d\s*[kmg]?hz\b|频率|刷新率|主频|赫兹",
-    ),
+    (r"frequency|refresh rate|clock speed|频率|刷新率|主频", r"\d\s*[kmg]?hz\b|频率|刷新率|主频|赫兹"),
     (r"\bhostname\b|主机名", r"\bhostname\b|主机名|[\w-]+\.[a-z]{2,}\b"),
     (r"\bport\b|端口", r"\bport\b|端口|:\d{2,5}\b"),
     (r"\bversion\b|版本号", r"\bversion\b|版本号|\d+\.\d+"),
@@ -54,10 +29,7 @@ FIELDS = [
     (r"\b(?:encryption|cipher)\b|加密", r"\b(?:encrypt\w*|cipher|aes|rsa|age|gpg|tls)\b|加密"),
     (r"\b(?:price|cost)\b|多少钱|价格", r"\b(?:price|cost|free|usd|eur)\b|免费|价格|[$€¥]|\d+元"),
     (r"\b(?:date|deadline)\b|日期|截止时间", r"\d{4}|\d+月|\b(?:deadline|date)\b|日期|截止"),
-    (
-        r"\b(?:how many|how much|percentage|capacity|quantity)\b|几个|几年|多少岁|多大",
-        r"\d|[一二三四五六七八九十百千万]|\b(?:one|two|three|four|five|six|seven|eight|nine|ten|hundred|thirty|twenty)\b",
-    ),
+    (r"how many|how much|percentage|capacity|quantity|几个|几年|多少岁|多大", r"\d|[一二三四五六七八九十百千万]|\b(?:one|two|three|four|five|six|seven|eight|nine|ten|hundred|thirty|twenty)\b"),
 ]
 
 
@@ -101,18 +73,10 @@ class Encoder:
             db = store.connect(self.database)
             while True:
                 self.refresh.clear()
-                active = db.execute(
-                    """SELECT revision,data FROM current WHERE state='active'
-                                    AND (expires=0 OR expires>?)""",
-                    (time.time(),),
-                ).fetchall()
-                vectors = {}
-                for revision, data in active:
-                    if revision in self.vectors:
-                        vectors[revision] = self.vectors[revision]
-                    else:
-                        vectors[revision] = self.encode(json.loads(data)[0]["text"])
-                self.vectors = vectors
+                active = db.execute("""SELECT revision, json_extract(data,'$[0].text') FROM current
+                                      WHERE state='active' AND (expires=0 OR expires>unixepoch())""").fetchall()
+                self.vectors = {rev: self.vectors[rev] if rev in self.vectors else self.encode(text)
+                                for rev, text in active}
                 self.state = "ready"
                 self.ready.set()
                 self.refresh.wait(60)
@@ -149,19 +113,20 @@ def recall(db, req, encoder=None):
     manual = req["action"] == "search"
     words = set(store.terms(query)[:64])
     scopes = [req["scope"]] if manual or req["scope"] == "personal" else [req["scope"], "personal"]
-    rows = [r for scope in scopes for r in store.visible(db, scope) if r["state"] == "active"]
+    # Reserve a conflicted project key too: silently falling back would pick a side.
+    selected = {}
+    for scope in scopes:
+        for row in store.visible(db, scope, infer=True):
+            if row["state"] not in ("active", "conflict"):
+                continue
+            for e in row["data"]:
+                target = e.get("target_host")
+                if manual or not target or target == req.get("host") or target.casefold() in query.casefold():
+                    selected.setdefault(e["key"], row)
+                    break
+    rows = [r for r in selected.values() if r["state"] == "active"]
     if not rows:
         return []
-    hits = set()
-    if words:
-        hits = {
-            r[0]
-            for r in db.execute(
-                """SELECT search.item FROM search JOIN current USING(item)
-                     WHERE search MATCH ? AND scope IN (?,?)""",
-                (" OR ".join(sorted(words)), req["scope"], "personal"),
-            )
-        }
     scores = encoder.scores(query, [r["revision"] for r in rows]) if encoder else {}
     resume = re.search(r"上次|接着|继续|resume|continue|left off", query, re.IGNORECASE)
     live = re.search(r"\b(?:right now|current|currently|at present)\b|当前|现在|实时", query, re.IGNORECASE)
@@ -172,15 +137,8 @@ def recall(db, req, encoder=None):
     if not manual:
         subjects += re.findall(r"\b(?:ipv[46]|http[23]|tls|quic|udp|tcp|dnssec|mtls)\b", query, re.I)
     ranked = []
-    seen = set()
     for row in rows:
         e = row["data"][0]
-        target = e.get("target_host")
-        if not manual and target and target != req.get("host") and target.casefold() not in query.casefold():
-            continue
-        if e["key"] in seen:
-            continue
-        seen.add(e["key"])
         if e["kind"] == "handoff" and not (manual or resume):
             continue
         if not manual and (e["kind"] == "observation" or (e["kind"] == "fact" and not e.get("anchored"))):
@@ -188,14 +146,10 @@ def recall(db, req, encoder=None):
             continue
         if live and not manual and e["kind"] not in ("preference", "handoff"):
             continue
-        lexical = 0
-        if row["item"] in hits:
-            lexical = len(words.intersection(store.terms(e["key"] + " " + e["text"]))) / len(words)
+        lexical = len(words.intersection(store.terms(e["key"] + " " + e["text"]))) / max(1, len(words))
         semantic = float(scores.get(row["revision"], 0))
         standing = not manual and e["kind"] in ("preference", "handoff")
-        if any(not re.search(s, e["text"] + " " + (target or ""), re.I) for s in subjects):
-            continue
-        if any(not re.search(f, e["text"], re.I) for f in fields):
+        if not standing and any(not re.search(s, e["text"] + " " + e.get("target_host", ""), re.I) for s in subjects + fields):
             continue
         relevant = bool(fields and e["key"] in words) or lexical >= (0.01 if manual else 0.5) or semantic >= threshold
         if relevant or standing:
@@ -207,7 +161,7 @@ def recall(db, req, encoder=None):
         if not manual and results and e["kind"] not in ("handoff", "preference") and max(score[2:4]) < 0.5:
             continue
         note = {k: e[k] for k in ("key", "kind", "text", "host", "time", "target_host") if k in e}
-        note["scope"] = "personal" if e["scope"] == "personal" else "project"
+        note["scope"] = "project" if ":" in e["scope"] else e["scope"]
         size = len(json.dumps(note, ensure_ascii=False).encode()) + 1
         if size <= budget and all(anchors.verified(db, h, req.get("directory")) for h in row["data"]):
             results.append(note)

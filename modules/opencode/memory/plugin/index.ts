@@ -17,22 +17,15 @@ function project(directory: string) {
   return "local:" + hash(directory);
 }
 
-function request(body: object, timeout = 2500): Promise<any> {
-  return new Promise((resolve, reject) => {
-    const client = connect(join(process.env.XDG_RUNTIME_DIR!, "opencode-memory/engine.sock"));
-    let data = "";
-    client.setEncoding("utf8").setTimeout(timeout, () => client.destroy(new Error("Memory timeout")));
-    client.on("error", reject);
-    client.on("data", (chunk) => { data += chunk; });
-    client.on("end", () => {
-      try {
-        const response = JSON.parse(data);
-        if (response.error) reject(new Error(response.error));
-        else resolve(response.result);
-      } catch (error) { reject(error); }
-    });
-    client.on("connect", () => client.write(JSON.stringify(body) + "\n"));
-  });
+async function request(body: object, timeout = 2500) {
+  const client = connect(join(process.env.XDG_RUNTIME_DIR!, "opencode-memory/engine.sock"));
+  client.setEncoding("utf8").setTimeout(timeout, () => client.destroy(new Error("Memory timeout")));
+  client.write(JSON.stringify(body) + "\n");
+  let data = "";
+  for await (const chunk of client) data += chunk;
+  const response = JSON.parse(data);
+  if (response.error) throw new Error(response.error);
+  return response.result;
 }
 
 export default Plugin.define({
@@ -77,11 +70,15 @@ export default Plugin.define({
     const string = { type: "string" } as const;
     await ctx.tool.transform((editor) => editor.add({
       name: "memory",
-      description: "Quietly learn durable project preferences, feedback, decisions and non-obvious verified lessons. " +
+      description: "Quietly learn durable preferences, project decisions and verified lessons. " +
+        "For clearly general user preferences (e.g. reply language/style), learn kind=preference personal=true, no project details. " +
+        "Otherwise default to project. Reuse the same key for project exceptions. For simple portable preferences use exact text " +
+        "key=value: reply-language=zh-CN|zh-TW|en|ja|ko, response-detail=concise|balanced|detailed, shell-preference=zsh|bash|fish|pwsh, " +
+        "vcs-tool=git|jj (one value). Project requirements are decisions, not portable preferences. " +
         "Skip uncertain, one-off, quoted, secret, repo-obvious or redundant content. Reuse topic keys: search/show if needed. " +
-        "For corrections supply exact previous text; merge exceptions without losing defaults. If related, skip duplicates, " +
+        "For corrections supply exact previous text from the same scope. Never replace a global default with a project exception. If related, skip duplicates, " +
         "update the existing key or pass distinctFrom with its key for a truly separate topic. No maintenance questions. " +
-        "Only by explicit request: save verbatim, forget, restore, pause/resume or global personal scope.",
+        "Only by explicit request: save verbatim, forget, restore, pause/resume.",
       input: {
         type: "object", required: ["action"], additionalProperties: false,
         properties: {
@@ -105,11 +102,11 @@ export default Plugin.define({
           restore: /恢复|restore/i, pause: /暂停|别用记忆|pause/i, resume: /恢复|启用|resume/i,
         };
         if ((triggers[action] && (!triggers[action].test(query) || /不要记|别记|不要忘|别忘|do not |don't /i.test(query))) ||
-            (personal && !/全局|跨项目|所有项目|personal|global|all projects/i.test(query)) ||
+            (personal && triggers[action] && !/全局|跨项目|所有项目|personal|global|all projects/i.test(query)) ||
             (anchor && (action !== "save" || !query.includes(anchor))) || (target_host && !query.includes(target_host)) ||
             (["save", "restore"].includes(action) && (!text || !query.includes(text))))
           throw new Error("An explicit current user request is required");
-        const body: any = { ...input, ...current, scope: area, query: action === "learn" ? query.slice(0, 2400) : "" };
+        const body: any = { ...input, ...current, scope: action === "learn" ? scope : area, query: action === "learn" ? query.slice(0, 2400) : "" };
         if (action === "learn" && !body.kind) body.kind = "decision";
         if (action === "search") body.query = text || key || "";
         if (action === "forget" || action === "restore") {

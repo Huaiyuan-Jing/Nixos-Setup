@@ -1,4 +1,4 @@
-"""Immutable revisions, remove-wins forgetting and a disposable search view."""
+"""Immutable revisions, remove-wins forgetting and effective preferences."""
 
 import hashlib
 import json
@@ -53,7 +53,7 @@ def connect(path):
           item TEXT PRIMARY KEY, scope TEXT, revision TEXT, state TEXT,
           data TEXT, updated INTEGER, expires INTEGER);
         CREATE INDEX IF NOT EXISTS by_scope ON current(scope, state);
-        CREATE VIRTUAL TABLE IF NOT EXISTS search USING fts5(item UNINDEXED, words);
+        DROP TABLE IF EXISTS search;
         CREATE TABLE IF NOT EXISTS origins(source TEXT PRIMARY KEY, session TEXT, message TEXT);
         CREATE TABLE IF NOT EXISTS check_origins(source TEXT PRIMARY KEY, check_id TEXT);
         CREATE TABLE IF NOT EXISTS anchors(source TEXT PRIMARY KEY, locator TEXT, digest TEXT);
@@ -191,23 +191,17 @@ def project(db, item):
         state = "conflict"
     else:
         state = "active"
-    db.execute("DELETE FROM search WHERE item=?", (item,))
-    db.execute("DELETE FROM current WHERE item=?", (item,))
     head = heads[0] if heads else changes[0]
     revision = digest(",".join(sorted(revoked | {e["id"] for e in heads})))
     db.execute(
-        "INSERT INTO current VALUES(?,?,?,?,?,?,?)",
+        "INSERT OR REPLACE INTO current VALUES(?,?,?,?,?,?,?)",
         (item, scope, revision, state, json.dumps(heads), head["time"], head.get("expires", 0)),
     )
-    if state == "active":
-        words = terms(head["key"] + " " + head["text"])
-        db.execute("INSERT INTO search VALUES(?,?)", (item, " ".join(words)))
 
 
 def rebuild(db):
     """Rebuild from the revision journal, including tombstones, without replaying user input."""
     db.execute("DELETE FROM current")
-    db.execute("DELETE FROM search")
     db.execute("DELETE FROM links")
     for row in db.execute("SELECT item,data FROM events"):
         for parent in json.loads(row["data"]).get("requires", {}):
@@ -226,7 +220,7 @@ def change(db, host, req):
     if not re.fullmatch(r"personal|(?:repo|local):[a-f0-9]{64}", scope):
         raise ValueError("Expected personal or the exact scope from /memory status")
     item = digest(scope + "\0" + key)
-    row = db.execute("SELECT * FROM current WHERE item=?", (item,)).fetchone()
+    row = next(visible(db, scope, key, infer=action in ("forget", "correct")), None)
     if req.get("expected") != (row["revision"] if row else None):
         raise ValueError("Revision changed; inspect current memory before editing")
     if action == "save" and row:
@@ -237,8 +231,11 @@ def change(db, host, req):
         raise ValueError("Only explicit restore can reopen forgotten memory")
     if row and row["state"] == "pending" and action != "forget":
         raise ValueError("Waiting for earlier revisions")
-    heads = json.loads(row["data"]) if row else []
+    heads = row["data"] if row else []
     base = heads[0] if heads else {}
+    if base.get("scope") == "derived":
+        heads = []  # No persisted parents: pin the edit or write a standalone tombstone.
+        action = "save" if action == "correct" else action
     kind = base.get("kind", req.get("kind", "decision"))
     if kind not in ("decision", "preference", "handoff", "experience", "fact", "observation"):
         raise ValueError("Invalid memory kind")
@@ -303,15 +300,39 @@ def change(db, host, req):
     return {"id": event["id"], "action": action, "local": True}
 
 
-def visible(db, scope, key=None):
-    sql = "SELECT * FROM current WHERE scope=?"
-    args = [scope]
+PORTABLE = re.compile(r"(?:reply-language=(?:zh-CN|zh-TW|en|ja|ko)|response-detail=(?:concise|detailed|balanced)"
+                      r"|shell-preference=(?:zsh|bash|fish|pwsh)|vcs-tool=(?:git|jj))")
+
+
+def derived(db, key=None):
+    """Only fixed literals may leave a repository. One current item per repo/key."""
+    votes = {}
+    for row in db.execute("""SELECT data,revision FROM current WHERE scope LIKE 'repo:%'
+            AND state='active' AND expires=0 AND json_extract(data,'$[0].kind')='preference'"""):
+        heads = json.loads(row["data"])
+        e = heads[0]
+        topic = e["key"]
+        if (key and key != topic) or not PORTABLE.fullmatch(e["text"]) or e["text"].split("=")[0] != topic:
+            continue
+        if not any(h.get("target_host") or h.get("anchored") or h.get("requires") for h in heads):
+            votes.setdefault(topic, {}).setdefault(e["text"], []).append(row["revision"])
+    for topic, choices in sorted(votes.items()):
+        winners = [(text, refs) for text, refs in choices.items() if len(refs) >= 3]
+        item = digest("personal\0" + topic)
+        if len(winners) != 1 or db.execute("SELECT 1 FROM current WHERE item=?", (item,)).fetchone():
+            continue
+        text, refs = winners[0]
+        event = dict(scope="derived", key=topic, kind="preference", text=text, time=0, projects=len(refs))
+        yield dict(item=item, state="active", revision=digest("".join(sorted(refs))), data=[event])
+
+
+def visible(db, scope, key=None, *, infer=False):
+    key = key and key.strip().casefold()
     if key:
-        sql += " AND item=?"
-        args.append(digest(scope + "\0" + key.strip().casefold()))
+        rows = db.execute("SELECT * FROM current WHERE item=?", (digest(scope + "\0" + key),))
     else:
-        sql += " AND state!='forgotten'"
-    for row in db.execute(sql + " ORDER BY updated DESC,item", args):
+        rows = db.execute("SELECT * FROM current WHERE scope=? AND state!='forgotten' ORDER BY updated DESC,item", (scope,))
+    for row in rows:
         state = row["state"]
         heads = json.loads(row["data"])
         if state == "active" and row["expires"] and row["expires"] <= time.time():
@@ -319,18 +340,24 @@ def visible(db, scope, key=None):
         if state == "active" and any(source_state(db, e.get("requires", {}))[0] != "active" for e in heads):
             state = "stale"
         yield dict(row, state=state, data=heads)
+        if key:
+            return
+    if infer and scope == "personal":
+        yield from derived(db, key)
 
 
 def inspect(db, req):
     results = []
-    for row in visible(db, req["scope"], req.get("key")):
+    for row in visible(db, req["scope"], req.get("key"), infer=True):
+        state = row["state"]
         details = []
         for e in row["data"]:
-            if row["state"] in ("withdrawn", "stale", "pending"):
+            if state in ("withdrawn", "stale", "pending"):
                 continue
-            detail = {k: e[k] for k in ("key", "kind", "text", "host", "time", "expires", "source")}
-            if e.get("target_host"):
-                detail["target_host"] = e["target_host"]
+            if e["scope"] == "derived":
+                state, details = "derived", [e]
+                break
+            detail = {k: e[k] for k in ("key", "kind", "text", "host", "time", "expires", "source", "target_host") if k in e}
             if e.get("anchored"):
                 detail["anchor"] = anchors.check(db, e, req.get("directory"))
             if e.get("requires") and not anchors.verified(db, e, req.get("directory")):
@@ -346,8 +373,7 @@ def inspect(db, req):
                 if origin and origin["session"]:
                     detail.update(origin)
             details.append(detail)
-        record = {"revision": row["revision"], "state": row["state"], "versions": details}
-        results.append(record)
+        results.append(dict(revision=row["revision"], state=state, versions=details))
         if not req.get("all") and len(results) >= 20:
             break
     return results

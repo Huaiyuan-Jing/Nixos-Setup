@@ -162,13 +162,15 @@ def run(root):
         ask("Forget flower", "forget")
         assert "lotus" not in ask("which flower?")
         print("OpenCode V2: save, cross-session recall, isolation, correction and forget passed")
-        ask("I prefer responses in Ukrainian")
+        pref = dict(key="reply-language", kind="preference")
+        statement = "I prefer responses in Ukrainian"
+        ask(statement, "learn", statement, quote=statement, personal=True, **pref)
         reply = ask("hello")
         assert "Ukrainian" in reply
         assert len(reply.split("Historical notes")[-1]) < 500
-        assert "Ukrainian" not in ask("hello", project="other")
+        assert "Ukrainian" in ask("hello", project="other")
         print(
-            "Automatic capture, bounded injection and project separation:",
+            "Personal learning, bounded injection and cross-project recall:",
             len(reply.split("Historical notes")[-1]),
             "chars",
         )
@@ -181,9 +183,11 @@ def run(root):
             path.mkdir(parents=True)
             subprocess.run(["git", "init", "-q"], cwd=path, env=env, check=True)
             subprocess.run(["git", "remote", "add", "origin", url], cwd=path, env=env, check=True)
-        ask("I prefer responses in Danish", project="a/app")
-        assert "Danish" in ask("hello", project="b/app")
-        assert "Danish" not in ask("hello", project="c/app")
+        statement = "In this project I prefer responses in Danish"
+        ask(statement, "learn", statement, quote=statement, project="a/app", **pref)
+        reply = ask("hello", project="b/app")
+        assert "Danish" in reply and "Ukrainian" not in reply
+        assert "Ukrainian" in ask("hello", project="c/app")
         (root / "a/app/schema").write_text("header\nversion = 853\n")
         copy = root / "b/app/schema"
         copy.write_text("new header\nversion = 853\n")
