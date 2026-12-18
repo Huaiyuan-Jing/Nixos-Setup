@@ -8,6 +8,7 @@ import pty
 import select
 import statistics
 import subprocess
+import sys
 import tempfile
 import time
 
@@ -48,15 +49,57 @@ def prompt(directory):
         os.waitpid(pid, 0)
 
 
+def wake_latency():
+    """Compare timer overshoot with and without a competing prewarm-like task."""
+    allowed = os.sched_getaffinity(0)
+    cpu = max(allowed)
+    print(f"CPU {cpu}, 2 ms timer overshoot (ms): median, p95, max")
+
+    def sample(label):
+        delays = []
+        for _ in range(500):
+            start = time.monotonic()
+            time.sleep(.002)
+            delays.append((time.monotonic() - start) * 1000 - 2)
+        report(label, delays)
+
+    try:
+        os.sched_setaffinity(0, {cpu})
+        sample("Idle contender")
+        # Inherit the probe's affinity. Bound the worker even if the probe exits.
+        worker = """import os, time
+os.nice(15)
+end = time.monotonic() + 10
+print("ready", flush=True)
+while time.monotonic() < end:
+    pass
+"""
+        with subprocess.Popen([sys.executable, "-c", worker], stdout=subprocess.PIPE) as proc:
+            try:
+                if proc.stdout.readline() != b"ready\n":
+                    raise RuntimeError("CPU worker failed")
+                sample("Nice 15 contender")
+                if proc.poll() is not None:
+                    raise RuntimeError("CPU worker ended early")
+            finally:
+                proc.terminate()
+    finally:
+        os.sched_setaffinity(0, allowed)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--runs", type=int, default=20)
     parser.add_argument("--zshrc", type=Path, default=Path.home() / ".zshrc")
+    parser.add_argument("--cpu", action="store_true", help="test one logical CPU under contention only")
     args = parser.parse_args()
     if args.runs < 1:
         parser.error("--runs must be positive")
     host = os.uname().nodename
     print(host, os.uname().release, Path("/run/current-system").resolve().name)
+    if args.cpu:
+        wake_latency()
+        return
     print(f"Warm runs: {args.runs}, ms          median       p95       max")
     with tempfile.TemporaryDirectory() as tmp:
         # Do not redirect the user's GPG agent to a disposable PTY or save history.
