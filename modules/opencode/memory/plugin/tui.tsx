@@ -1,10 +1,40 @@
 import { Plugin } from "@opencode/plugin/tui";
+import type { TextareaRenderable } from "@opentui/core";
 import { Memory } from "./rpc.ts";
 
 export default Plugin.define({
   id: Memory.id,
   async setup(ctx) {
     const { dialog } = ctx.ui;
+    function editText(key: string, text: string) {
+      return new Promise<string | undefined>((resolve) => {
+        let input: TextareaRenderable;
+        function save() {
+          // The engine stores one statement, even when pasting multiple lines.
+          const value = input.plainText.replace(/[\r\n\t]+/g, " ").trim();
+          if (!value || Array.from(value).length > 400) {
+            ctx.ui.toast.show({ message: "Enter 1–400 characters" });
+            return;
+          }
+          resolve(value);
+          dialog.clear();
+        }
+        dialog.show(() => (
+          <box paddingX={2} gap={1}>
+            <text fg={ctx.theme.text.base}>{key}</text>
+            <textarea ref={(node) => { input = node; }} focused initialValue={text}
+              height={Math.max(3, Math.min(10, ctx.renderer.height - 10))} wrapMode="word"
+              focusedTextColor={ctx.theme.text.base} focusedBackgroundColor="transparent"
+              keyBindings={[{ name: "return", action: "submit" }]} onSubmit={save} />
+            <box flexDirection="row" justifyContent="space-between">
+              <text fg={ctx.theme.text.base}>Esc cancel · 400 characters max</text>
+              <text fg={ctx.theme.text.base} onMouseDown={save}>Enter save</text>
+            </box>
+          </box>
+        ), () => resolve(undefined));
+        dialog.set({ size: "large", centered: true });
+      });
+    }
     const call = (input: any): Promise<any> => ctx.client.rpc(Memory).manage(input, { location: ctx.location });
     async function open() {
       let query = "";
@@ -42,7 +72,7 @@ export default Plugin.define({
             title: key, message: versions.map((v: any) => `${v.host ?? "inferred"}: ${v.text}`).join("\n\n"),
           });
           if (action === "edit") {
-            const updated = await dialog.prompt({ title: key, value: text });
+            const updated = await editText(key, text);
             if (updated?.trim() && updated !== text) await call({ ...edit, action: "correct", text: updated });
           }
           if (action === "forget" && await dialog.confirm({ title: `Forget ${key}?`, message: text }))
