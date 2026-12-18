@@ -18,6 +18,43 @@ Test `vainfo --display drm --device <B70-render-path>` for `iHD`. Use
 Choose the GPU per process. `DRI_PRIME` selects Mesa devices, not SYCL;
 use `ONEAPI_DEVICE_SELECTOR=level_zero:gpu` for a compatible SYCL build.
 
+## Check rendering before pinning a GPU
+
+Match the connected connector, Niri's primary render node and the active
+client's PCI address using `/dev/dri/by-path/`. Niri can open every card;
+look for **increasing** engine counters during redraws, not just open FDs.
+
+```sh
+grep -H '^connected$' /sys/class/drm/card*-*/status
+journalctl --user -b -u niri.service | grep 'using as the render node'
+niri msg outputs
+# Substitute the renderer PID (the GPU process for Chromium-based apps).
+grep -HE '^drm-(pdev|engine-)' /proc/PID/fdinfo/*
+```
+
+For a short FIFO pacing check, run this in a visible workspace. It opens
+one temporary window. At fixed 100 Hz expect about 10 ms between submissions;
+compare with the actual mode and VRR state. This measures Wayland commits,
+not scanout or game frame times. Only trace the test client.
+
+```sh
+python3 - <<'PY'
+import datetime, os, statistics, subprocess
+run = subprocess.run(
+    ["vkcube", "--wsi", "wayland", "--present_mode", "2", "--c", "320"],
+    env=dict(os.environ, WAYLAND_DEBUG="client"), text=True,
+    capture_output=True, check=True, timeout=30,
+)
+lines = run.stderr.splitlines()
+print(next(line for line in lines if "Selected GPU" in line))
+times = [datetime.datetime.strptime(line[1:line.index("]")], "%H:%M:%S.%f")
+         for line in lines if "wl_surface" in line and ".commit()" in line]
+gaps = sorted((b-a).total_seconds()*1000 for a,b in zip(times[20:], times[21:]))
+assert len(gaps) >= 290 and gaps[0] >= 0, "incomplete trace or clock rollover"
+print("median/p95/max ms:", statistics.median(gaps), gaps[int(.95*len(gaps))], gaps[-1])
+PY
+```
+
 ## Level Zero
 
 The B70 needs the Intel graphics compiler in the Level Zero driver's RPATH.
