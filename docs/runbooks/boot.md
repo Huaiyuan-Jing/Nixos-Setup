@@ -43,3 +43,33 @@ space and Btrfs device removal must finish successfully.
 Keep working passphrases, tested external rescue media and protected
 off-pool header backups. Desktop ESP snapshots in `/var/backups/desktop-boot/`
 are local copies, not independent recovery media.
+
+## Storage latency check
+
+Run from the checkout with at least 512 MiB available on the target filesystem.
+Use a disposable file under the user cache, not `/tmp` (tmpfs), a raw device
+or an existing file. The first pass writes 256 MiB and flushes it. Record the
+4 KiB QD1 read and write percentiles separately; direct write completion is
+not a durability measurement. Btrfs may buffer checksummed direct writes.
+
+```sh
+(
+  set -eu
+  cache=${XDG_CACHE_HOME:-$HOME/.cache}
+  findmnt -T "$cache" -o FSTYPE,OPTIONS
+  fio=$(nix build --no-link --print-out-paths ".#nixosConfigurations.$(hostname).pkgs.fio")
+  dir=$(mktemp -d "$cache/fio.XXXXXXXX")
+  trap 'rm -f -- "$dir/probe"; rmdir -- "$dir"' EXIT
+  "$fio/bin/fio" --name=fill --filename="$dir/probe" --size=256M \
+    --rw=write --bs=1M --end_fsync=1 --refill_buffers=1 --eta=never
+  "$fio/bin/fio" --name=latency --filename="$dir/probe" --size=256M \
+    --ioengine=psync --direct=1 --rw=randrw --rwmixread=80 --bs=4k \
+    --io_size=64M --percentile_list=50:95:99 --eta=never
+)
+```
+
+Correlate `/proc/pressure/io` with per-service `io.pressure` and changes in
+`/proc/diskstats` over the same interval. A process waiting on an event ring
+can coincide with high PSI while the NVMe devices are idle. Check `lsblk -D`
+through each encrypted mapping before assuming that a scheduled `fstrim`
+reaches the drives.
