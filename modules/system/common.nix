@@ -43,7 +43,8 @@
   zramSwap.memoryPercent = 20;
   boot.initrd.availableKernelModules = ["zstd" "lz4"];
   services.bootvine.enable = true;
-  boot.kernelParams = ["zswap.enabled=1"];
+  # CachyOS enables zswap by default. Use zram directly before disk swap.
+  boot.kernelParams = ["zswap.enabled=0"];
 
   networking.networkmanager.enable = true;
   networking.modemmanager.enable = false;
