@@ -46,6 +46,7 @@
   boot.kernelParams = ["zswap.enabled=1"];
 
   networking.networkmanager.enable = true;
+  networking.modemmanager.enable = false;
   networking.networkmanager.plugins = [pkgs.networkmanager-openconnect];
   services.tailscale.enable = true;
   networking.nftables.enable = true;
@@ -58,7 +59,10 @@
   services.displayManager.gdm.enable = true;
   services.desktopManager.gnome.enable = true;
   # Keep GNOME as a fallback session and Nautilus for the Niri file chooser.
-  environment.gnome.excludePackages = with pkgs; [epiphany gnome-console gnome-tour];
+  environment.gnome.excludePackages = with pkgs; [
+    epiphany gnome-console gnome-tour
+    gnome-calendar gnome-contacts gnome-maps gnome-music gnome-weather
+  ];
   services.xserver.xkb = {
     layout = "us";
     variant = "";

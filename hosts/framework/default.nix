@@ -6,7 +6,6 @@
   imports = [
     ./hardware-configuration.nix
     ./encrypted-storage.nix
-    ../../modules/system/game-launchers.nix
     inputs.nixos-hardware.nixosModules.framework-intel-core-ultra-series3
   ];
 

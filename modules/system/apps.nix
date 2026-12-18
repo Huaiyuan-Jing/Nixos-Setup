@@ -1,5 +1,5 @@
 {pkgs, ...}: {
-  imports = [./thunar.nix];
+  imports = [./thunar.nix ./game-launchers.nix];
 
   programs.niri.enable = true;
   programs.xwayland.enable = true;
@@ -15,6 +15,8 @@
     extraCompatPackages = [pkgs.proton-cachyos-bin_x86_64_v3];
   };
   nixpkgs.overlays = [
+    # Speech Dispatcher and Calibre share eSpeak; keep its built-in voices.
+    (_: prev: {espeak-ng = prev.espeak-ng.override {mbrolaSupport = false;};})
     (_: prev: {
       steam = prev.steam.override {
         extraArgs = "-cef-disable-gpu-compositing";
