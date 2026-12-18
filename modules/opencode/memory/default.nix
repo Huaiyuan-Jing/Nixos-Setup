@@ -21,6 +21,10 @@
       exec python3 -B ${./engine}/engine.py "$@"
     '';
   };
+  service = action: {
+    ExecStart = "${engine}/bin/memoryctl ${action}";
+    UMask = "0077";
+  };
 in {
   home.packages = [engine];
   systemd.user.sockets.opencode-memory = {
@@ -39,19 +43,11 @@ in {
       Requires = ["opencode-memory.socket"];
       After = ["opencode-memory.socket"];
     };
-    Service = {
-      ExecStart = "${engine}/bin/memoryctl serve";
-      UMask = "0077";
-      Restart = "on-failure";
-    };
+    Service = service "serve" // {Restart = "on-failure";};
   };
   systemd.user.services.opencode-memory-maintenance = {
-    Unit.Description = "Reconcile encrypted memory and consolidate local notes";
-    Service = {
-      Type = "oneshot";
-      ExecStart = "${engine}/bin/memoryctl maintain";
-      UMask = "0077";
-    };
+    Unit.Description = "Sync encrypted memory";
+    Service = service "sync" // {Type = "oneshot";};
   };
   systemd.user.timers.opencode-memory-maintenance = {
     Unit.Description = "OpenCode memory maintenance";

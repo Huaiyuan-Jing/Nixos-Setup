@@ -1,5 +1,6 @@
-"""One JSON line per Unix connection; systemd owns the listening socket."""
+"""Local, socket-activated memory. One transaction per request."""
 
+import argparse
 import json
 import os
 import socket
@@ -8,74 +9,57 @@ import sqlite3
 import sys
 from pathlib import Path
 
-import browser
 import learning
 import retrieval
 import store
 
+HOST = socket.gethostname()
 ROOT = Path(os.getenv("XDG_STATE_HOME", Path.home() / ".local/state")) / "opencode-memory"
 SOCKET = Path(os.environ["XDG_RUNTIME_DIR"]) / "opencode-memory/engine.sock"
-HOST = socket.gethostname()
+DATABASE = ROOT / "memory.sqlite"
 
 
 def route(db, req, encoder=None):
-    action = req["action"]
-    session = req.get("session", "")
+    action, scope = req["action"], req.get("scope", "personal")
     if action == "status":
-        pending = db.execute("""SELECT count(*) FROM events WHERE local=1 AND acknowledged=0
-                              AND (scope='personal' OR scope LIKE 'repo:%')""").fetchone()[0]
-        dream = db.execute("SELECT at FROM maintenance WHERE name='dream'").fetchone()
-        return {
-            "host": HOST,
-            "paired": (ROOT / "peer").exists(),
-            "unconfirmed": pending,
-            "embedding": encoder.state if encoder else "lexical",
-            "candidates": db.execute("SELECT count(*) FROM candidates").fetchone()[0],
-            "lastDream": dream[0] if dream else None,
-            "states": dict(db.execute("SELECT state,count(*) FROM current GROUP BY state")),
-        }
-    if action in ("pause", "resume") and session:
-        db.execute(
-            "INSERT OR IGNORE INTO paused VALUES(?)"
-            if action == "pause"
-            else "DELETE FROM paused WHERE session=?",
-            (session,),
-        )
-        return {"paused": action == "pause"}
-    paused = bool(session and db.execute("SELECT 1 FROM paused WHERE session=?", (session,)).fetchone())
-    if action == "dashboard":
-        return browser.dashboard(db, req["scope"], route(db, {"action": "status"}, encoder), paused)
-    if paused:
+        pending = db.execute("""SELECT count(*) FROM events WHERE local AND NOT acknowledged
+            AND (scope='personal' OR scope LIKE 'repo:%')""").fetchone()[0]
+        return dict(host=HOST, paired=(ROOT / "peer").exists(), unconfirmed=pending,
+                    embedding=encoder.state if encoder else "lexical",
+                    states=dict(db.execute("SELECT state,count(*) FROM current GROUP BY state")))
+    # Project setting is device-local. Session pauses also block model tool reads.
+    session = req.get("session", "")
+    if action in ("enable", "disable", "pause", "resume"):
+        target = scope if action in ("enable", "disable") else session
+        if not target:
+            raise ValueError("Missing session")
+        sql = "INSERT OR IGNORE INTO paused VALUES(?)" if action in ("disable", "pause") else "DELETE FROM paused WHERE session=?"
+        db.execute(sql, (target,))
+        return {"local": True}
+    if session and db.execute("SELECT 1 FROM paused WHERE session=?", (session,)).fetchone():
         return {"paused": True}
-    if action == "propose":
-        return learning.propose(db, req)
-    if action == "browse":
-        return browser.browse(db, req)
-    if action == "detail":
-        return browser.detail(db, req)
-    if action in ("approve", "dismiss") or (req.get("ticket") and action in ("correct", "forget")):
-        return browser.review(db, HOST, req)
-    if action in ("save", "correct", "restore", "forget"):
-        return store.change(db, HOST, req)
-    if action == "show" and not req.get("key"):
-        raise ValueError("Specify the key to inspect")
-    if action in ("list", "show"):
-        return store.inspect(db, req)
-    if action == "dream":
-        suggestions = learning.related(db, encoder) if encoder and encoder.state == "ready" else None
-        return learning.dream(db, HOST, force=True, suggestions=suggestions)
-    if action in ("recall", "search", "context"):
-        activity = None
-        if action != "search" and req.get("learn") and session:
-            activity = learning.observe(db, HOST, req)
-        if action == "context":
-            return {
-                "notes": retrieval.recall(db, req, encoder, explain=True),
-                "activity": activity,
-                "can_propose": bool(req.get("learn") and not activity and learning.eligible(req["query"])),
-            }
+    enabled = not db.execute("SELECT 1 FROM paused WHERE session=?", (scope,)).fetchone()
+    if action == "manage":
+        notes = []
+        for area in (scope, "personal"):
+            for row in store.inspect(db, dict(req, scope=area, all=True)):
+                if row["versions"]:
+                    notes.append(dict(row, personal=area == "personal"))
+        return {"enabled": enabled, "notes": notes}
+    if action in ("context", "learn"):
+        if not enabled:
+            return {"notes": [], "status": "disabled"}
+        result = learning.learn(db, HOST, req, encoder) if req.get("learn") else None
+        if action == "learn":
+            return result or {"status": "skipped"}
+        return {"notes": retrieval.recall(db, dict(req, host=HOST), encoder)}
+    if action == "search":
         return retrieval.recall(db, req, encoder)
-    raise ValueError("Unknown action")
+    if action in ("show", "list"):
+        return store.inspect(db, req)
+    if action in ("save", "correct", "forget", "restore"):
+        return store.change(db, HOST, req)
+    raise ValueError("Unknown memory action")
 
 
 class Handler(socketserver.StreamRequestHandler):
@@ -83,140 +67,74 @@ class Handler(socketserver.StreamRequestHandler):
 
     def handle(self):
         try:
-            request = json.loads(self.rfile.readline(16385))
+            req = json.loads(self.rfile.readline(16385))
             with self.server.db as db:
                 before = db.total_changes
-                if request["action"] in (
-                    "save",
-                    "correct",
-                    "forget",
-                    "restore",
-                    "recall",
-                    "context",
-                    "dream",
-                    "approve",
-                    "propose",
-                    "dismiss",
-                    "pause",
-                    "resume",
-                ):
-                    db.execute("BEGIN IMMEDIATE")
-                elif request["action"] in ("browse", "detail", "dashboard"):
-                    db.execute("BEGIN")
-                result = route(db, request, self.server.encoder)
+                db.execute("BEGIN IMMEDIATE")
+                response = {"result": route(db, req, self.server.encoder)}
             if db.total_changes != before:
-                if request["action"] == "approve":
-                    self.server.encoder.prime_approval(db, request)
                 self.server.encoder.refresh.set()
-            response = {"result": result}
-        except sqlite3.Error:
-            response = {"error": "Memory database unavailable"}
-        except (ValueError, KeyError, TypeError) as exc:
-            response = {"error": str(exc) if type(exc) is ValueError else "Invalid request"}
+        except (sqlite3.Error, ValueError, KeyError, TypeError, AttributeError) as exc:
+            response = {"error": str(exc) if type(exc) is ValueError else "Invalid memory request"}
         try:
             self.wfile.write(json.dumps(response, ensure_ascii=False).encode() + b"\n")
         except BrokenPipeError:
             pass
 
 
-def serve():
-    ROOT.mkdir(parents=True, exist_ok=True, mode=0o700)
-    with socketserver.UnixStreamServer(str(SOCKET), Handler, bind_and_activate=False) as server:
-        server.socket.close()
-        server.socket = socket.socket(fileno=3)
-        server.db = store.connect(ROOT / "memory.sqlite")
-        server.encoder = retrieval.Encoder(ROOT / "memory.sqlite")
-        server.serve_forever()
-
-
 def call(req):
     with socket.socket(socket.AF_UNIX) as client:
         client.settimeout(10)
         client.connect(str(SOCKET))
-        client.sendall(json.dumps(req).encode() + b"\n")
+        client.sendall(json.dumps(req, ensure_ascii=False).encode() + b"\n")
         response = json.loads(client.makefile().readline())
         if "error" in response:
             raise SystemExit(response["error"])
         return response["result"]
 
 
-def cli():
-    import argparse
-
+def main():
+    os.umask(0o077)
+    ROOT.mkdir(parents=True, exist_ok=True, mode=0o700)
+    if sys.argv[1:] == ["serve"]:
+        with socketserver.UnixStreamServer(str(SOCKET), Handler, bind_and_activate=False) as server:
+            server.socket.close()
+            server.socket = socket.socket(fileno=3)
+            server.db = store.connect(DATABASE)
+            server.encoder = retrieval.Encoder(DATABASE)
+            server.serve_forever()
     parser = argparse.ArgumentParser(description="Manage local OpenCode memory")
-    parser.add_argument(
-        "action",
-        choices=[
-            "status",
-            "list",
-            "show",
-            "search",
-            "save",
-            "correct",
-            "forget",
-            "restore",
-            "identity",
-            "pair",
-            "sync",
-            "maintain",
-            "rebuild",
-            "dream",
-        ],
-    )
+    parser.add_argument("action", choices="status list show search save correct forget restore identity pair sync rebuild".split())
     parser.add_argument("key", nargs="?")
     parser.add_argument("text", nargs="*")
-    parser.add_argument("--scope", default="personal", help="personal or project scope from /memory status")
-    parser.add_argument("--kind", choices=["preference", "decision", "fact", "handoff", "experience"])
-    parser.add_argument("--target-host", help="Host the note describes, distinct from the writer")
-    parser.add_argument("--anchor", help="Project-relative file:start-end to recheck before recall")
-    parser.add_argument(
-        "--depends-on",
-        action="append",
-        default=[],
-        metavar="KEY",
-        help="Bind a derived note to a source in this scope (repeatable)",
-    )
+    parser.add_argument("--scope", default="personal")
+    parser.add_argument("--kind", default="decision")
+    parser.add_argument("--anchor")
+    parser.add_argument("--target-host")
+    parser.add_argument("--depends-on", action="append", default=[])
     args = parser.parse_args()
-    if args.action in ("identity", "pair", "sync", "maintain", "rebuild"):
+    if args.action in ("identity", "pair", "sync", "rebuild"):
         import replica
 
-        ROOT.mkdir(parents=True, exist_ok=True, mode=0o700)
         if args.action == "identity":
             print(replica.identity(ROOT, create=True)[1])
         elif args.action == "pair":
             replica.pair(ROOT, args.key or "")
         else:
-            db = store.connect(ROOT / "memory.sqlite")
-            if args.action == "rebuild":
-                with db:
+            with store.connect(DATABASE) as db:
+                if args.action == "rebuild":
                     db.execute("BEGIN IMMEDIATE")
                     store.rebuild(db)
-                return
-            if args.action == "maintain":
-                suggestions = None
-                if (
-                    learning.due(db)
-                    and db.execute("SELECT count(*) FROM candidates WHERE kind='experience'").fetchone()[0]
-                    >= 2
-                ):
-                    encoder = retrieval.Encoder(ROOT / "memory.sqlite")
-                    if encoder.state != "lexical" and encoder.ready.wait(10):
-                        suggestions = learning.related(db, encoder)
-                with db:
-                    db.execute("BEGIN IMMEDIATE")
-                    learning.dream(db, HOST, suggestions=suggestions)
-            result = replica.sync(db, ROOT, Path.home() / "Documents")
-            if args.action == "sync" or result.get("rejected"):
-                print(json.dumps(result))
+                else:
+                    db.execute("DELETE FROM search WHERE item IN (SELECT item FROM current WHERE expires BETWEEN 1 AND unixepoch())")
+                    db.commit()
+                    result = replica.sync(db, ROOT, Path.home() / "Documents")
+                    if result.get("received") or result.get("rejected") or sys.stdout.isatty():
+                        print(json.dumps(result))
         return
-    req = {"action": args.action, "scope": args.scope, "key": args.key, "text": " ".join(args.text)}
-    if args.kind:
-        req["kind"] = args.kind
-    req["depends_on"] = args.depends_on
-    req["target_host"] = args.target_host
-    req.update(anchor=args.anchor, directory=os.getcwd())
-    if args.action not in ("status", "list", "dream") and not args.key:
-        parser.error("supply a key or search query")
+    if args.action not in ("status", "list") and not args.key:
+        parser.error("supply a key or query")
+    req = dict(vars(args), directory=os.getcwd(), text=" ".join(args.text))
     if args.action == "search":
         req["query"] = " ".join([args.key, *args.text])
     if args.action in ("correct", "forget", "restore"):
@@ -228,8 +146,4 @@ def cli():
 
 
 if __name__ == "__main__":
-    os.umask(0o077)
-    if sys.argv[1:] == ["serve"]:
-        serve()
-    else:
-        cli()
+    main()

@@ -79,7 +79,6 @@ class Encoder:
         self.database = database
         self.state = "lexical"
         self.vectors = {}
-        self.approved = {}
         self.refresh = threading.Event()
         self.ready = threading.Event()
         if os.getenv("MEMORY_MODEL"):
@@ -134,45 +133,23 @@ class Encoder:
         vector = self.net.run(None, feeds)[0][0].mean(axis=0)
         return vector / self.np.linalg.norm(vector)
 
-    def prime_approval(self, db, req):
-        """Bridge the worker snapshot gap without delaying ordinary recall."""
-        if self.state != "ready":
-            return
-        row = next(store.visible(db, req["scope"], req["key"]), None)
-        if row and row["state"] == "active":
-            try:
-                vector = self.encode(row["data"][0]["text"])
-            except Exception:  # noqa: BLE001 - optional indexing cannot undo a committed approval
-                return
-            # Only the socket thread writes this bounded overlay. Never retain
-            # text; scores still require the current, eligible revision.
-            if len(self.approved) >= 8:
-                self.approved.pop(next(iter(self.approved)))
-            self.approved[row["revision"]] = vector
-
     def scores(self, query, allowed):
         if self.state != "ready":
             return {}
         vectors = self.vectors
-        ids = [key for key in allowed if key in vectors or key in self.approved]
+        ids = [key for key in allowed if key in vectors]
         if not ids:
             return {}
-        result = self.np.stack([vectors.get(key, self.approved.get(key)) for key in ids]) @ self.encode(query)
+        result = self.np.stack([vectors[key] for key in ids]) @ self.encode(query)
         return dict(zip(ids, result, strict=True))
 
 
-def recall(db, req, encoder=None, *, explain=False):
+def recall(db, req, encoder=None):
     query = req["query"][:1200]
     manual = req["action"] == "search"
     words = set(store.terms(query)[:64])
-    scopes = {req["scope"], "personal"}
-    disputed = {
-        tuple(r)
-        for r in db.execute(
-            "SELECT scope,key FROM candidates WHERE scope IN (?,?)", (req["scope"], "personal")
-        )
-    }
-    rows = [row for scope in scopes for row in store.visible(db, scope) if row["state"] == "active"]
+    scopes = [req["scope"]] if manual or req["scope"] == "personal" else [req["scope"], "personal"]
+    rows = [r for scope in scopes for r in store.visible(db, scope) if r["state"] == "active"]
     if not rows:
         return []
     hits = set()
@@ -188,38 +165,22 @@ def recall(db, req, encoder=None, *, explain=False):
     scores = encoder.scores(query, [r["revision"] for r in rows]) if encoder else {}
     resume = re.search(r"上次|接着|继续|resume|continue|left off", query, re.IGNORECASE)
     live = re.search(r"\b(?:right now|current|currently|at present)\b|当前|现在|实时", query, re.IGNORECASE)
-    fields = (
-        [] if manual else [answer for question, answer in FIELDS if re.search(question, query, re.IGNORECASE)]
-    )
-    property_requested = bool(fields)
-    # A weak topic match can help with a task but is risky for a direct
-    # factual question. Require stronger evidence for an unspecified field.
-    direct_question = re.search(
-        r"\b(?:what (?:is|was|are|were)|which|who|when|does|did|is the)\b|是否|是什么|哪个|哪台|几时|何时",
-        query,
-        re.IGNORECASE,
-    )
-    procedural = re.search(
-        r"\b(?:needs?|required|should|use|opens?)\b|如何|怎么|用于|应该|用.{0,5}(?:工具|程序|命令|软件)",
-        query,
-        re.IGNORECASE,
-    )
-    threshold = 0.30 if manual else (0.55 if direct_question and not fields and not procedural else 0.35)
-    subjects = [] if manual else [s for s in SUBJECTS if re.search(s, query, re.IGNORECASE)]
-    # A named capability must itself be supported by the note. A related
-    # service or port is not evidence that a particular protocol is enabled.
+    fields = [] if manual else [a for q, a in FIELDS if re.search(q, query, re.I)]
+    direct = re.search(r"\b(what|which|who|when|does|did|is the)\b|是否|是什么|哪个|哪台|何时", query, re.I)
+    threshold = 0.30 if manual else (0.55 if direct and not fields else 0.35)
+    subjects = [s for s in SUBJECTS if fields and re.search(s, query, re.I)]
     if not manual:
-        subjects.extend(
-            rf"\b{re.escape(name)}\b"
-            for name in re.findall(
-                r"\b(?:ipv[46]|http[23]|tls|quic|udp|tcp|dnssec|mtls)\b", query, re.IGNORECASE
-            )
-        )
+        subjects += re.findall(r"\b(?:ipv[46]|http[23]|tls|quic|udp|tcp|dnssec|mtls)\b", query, re.I)
     ranked = []
+    seen = set()
     for row in rows:
         e = row["data"][0]
-        if (e["scope"], e["key"]) in disputed:
+        target = e.get("target_host")
+        if not manual and target and target != req.get("host") and target.casefold() not in query.casefold():
             continue
+        if e["key"] in seen:
+            continue
+        seen.add(e["key"])
         if e["kind"] == "handoff" and not (manual or resume):
             continue
         if not manual and (e["kind"] == "observation" or (e["kind"] == "fact" and not e.get("anchored"))):
@@ -231,54 +192,25 @@ def recall(db, req, encoder=None, *, explain=False):
         if row["item"] in hits:
             lexical = len(words.intersection(store.terms(e["key"] + " " + e["text"]))) / len(words)
         semantic = float(scores.get(row["revision"], 0))
-        priority = not manual and (e["kind"] == "preference" or (e["kind"] == "handoff" and resume))
-        if subjects:
-            evidence = e["text"] + " " + e.get("target_host", "")
-            if any(not re.search(subject, evidence, re.IGNORECASE) for subject in subjects):
-                continue
-        if any(not re.search(field, e["text"], re.IGNORECASE) for field in fields):
+        standing = not manual and e["kind"] in ("preference", "handoff")
+        if any(not re.search(s, e["text"] + " " + (target or ""), re.I) for s in subjects):
             continue
-        # A precise topic key plus the requested property is usable even
-        # before the encoder starts (e.g. "monitor refresh rate" -> 144 Hz).
-        keyed_property = property_requested and e["key"] in words
-        if not priority and not (
-            keyed_property or lexical >= (0.01 if manual else 0.5) or semantic >= threshold
-        ):
+        if any(not re.search(f, e["text"], re.I) for f in fields):
             continue
-        score = (bool(priority), lexical == 1, semantic, lexical, e["time"])
-        ranked.append((score, row))
+        relevant = bool(fields and e["key"] in words) or lexical >= (0.01 if manual else 0.5) or semantic >= threshold
+        if relevant or standing:
+            ranked.append(((relevant, lexical == 1, semantic, lexical, e["time"]), row))
     budget = 6000 if manual else 1600
     results = []
     for score, row in sorted(ranked, key=lambda pair: pair[0], reverse=True):
         e = row["data"][0]
-        priority, exact, similarity, coverage, _ = score
-        if not manual and results and not priority and not exact and similarity < 0.54 and coverage < 0.5:
+        if not manual and results and e["kind"] not in ("handoff", "preference") and max(score[2:4]) < 0.5:
             continue
-        size = len(e["text"].encode()) + len(e["key"].encode()) + 100
-        if size <= budget:
-            if not all(anchors.verified(db, head, req.get("directory")) for head in row["data"]):
-                continue
-            results.append(
-                {
-                    k: e[k]
-                    for k in ("key", "kind", "text", "scope", "host", "time", "source", "target_host")
-                    if k in e
-                }
-            )
-            if explain:
-                results[-1]["reason"] = (
-                    "Session continuation"
-                    if priority and e["kind"] == "handoff"
-                    else "Standing preference"
-                    if priority
-                    else "All search terms matched"
-                    if exact
-                    else f"Keyword coverage {coverage:.0%}"
-                    if coverage >= 0.5
-                    else f"Semantic similarity {similarity:.2f}"
-                    if similarity >= threshold
-                    else "Topic and requested property"
-                )
+        note = {k: e[k] for k in ("key", "kind", "text", "host", "time", "target_host") if k in e}
+        note["scope"] = "personal" if e["scope"] == "personal" else "project"
+        size = len(json.dumps(note, ensure_ascii=False).encode()) + 1
+        if size <= budget and all(anchors.verified(db, h, req.get("directory")) for h in row["data"]):
+            results.append(note)
             budget -= size
         if len(results) == (10 if manual else 3):
             break

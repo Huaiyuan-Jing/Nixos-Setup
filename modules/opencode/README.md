@@ -11,8 +11,8 @@ can run the unpacked `opencode-pty` daemon.
 ## Personal memory
 
 The [memory plugin and local engine](memory/README.md) provide cross-session
-recall. After activation run `/reload`, then `/memory-browse` to open the
-native browser or `/memory-toggle` to expand the session sidebar. Pair both
+recall. After activation run `/reload`. Learning is automatic; use
+`/memory` to inspect or change notes in plain language. Pair both
 workstations separately to enable encrypted replication over Documents.
 
 ## Skills and plugins

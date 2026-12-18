@@ -49,7 +49,6 @@ def connect(path):
           data TEXT NOT NULL, local INTEGER NOT NULL, published INTEGER DEFAULT 0,
           acknowledged INTEGER DEFAULT 0);
         CREATE INDEX IF NOT EXISTS by_item ON events(item);
-        CREATE TABLE IF NOT EXISTS operations(id TEXT PRIMARY KEY, revision TEXT, fingerprint TEXT);
         CREATE TABLE IF NOT EXISTS current(
           item TEXT PRIMARY KEY, scope TEXT, revision TEXT, state TEXT,
           data TEXT, updated INTEGER, expires INTEGER);
@@ -61,29 +60,15 @@ def connect(path):
         CREATE TABLE IF NOT EXISTS paused(session TEXT PRIMARY KEY);
         CREATE TABLE IF NOT EXISTS received(file TEXT PRIMARY KEY, revision TEXT);
         CREATE TABLE IF NOT EXISTS receipts(id TEXT PRIMARY KEY);
-        CREATE TABLE IF NOT EXISTS candidates(
-          scope TEXT, key TEXT, kind TEXT, text TEXT, session TEXT, message TEXT,
-          created INTEGER, PRIMARY KEY(scope,key,session));
         CREATE TABLE IF NOT EXISTS processed(id TEXT PRIMARY KEY);
-        CREATE TABLE IF NOT EXISTS proposals(
-          scope TEXT, key TEXT, session TEXT, quote TEXT, check_id TEXT, verbatim INTEGER,
-          PRIMARY KEY(scope,key,session));
-        CREATE TRIGGER IF NOT EXISTS cleanup_proposal AFTER DELETE ON candidates
-          BEGIN DELETE FROM proposals
-            WHERE scope=old.scope AND key=old.key AND session=old.session; END;
         CREATE TABLE IF NOT EXISTS maintenance(name TEXT PRIMARY KEY, at INTEGER);
-        CREATE TABLE IF NOT EXISTS reports(name TEXT PRIMARY KEY, data TEXT);
-        CREATE TABLE IF NOT EXISTS suggestions(scope TEXT, key TEXT, related TEXT, score INTEGER,
-          PRIMARY KEY(scope,key));
-        CREATE TRIGGER IF NOT EXISTS cleanup_suggestion AFTER DELETE ON candidates
-          BEGIN DELETE FROM suggestions WHERE scope=old.scope AND (key=old.key OR related=old.key); END;
         CREATE TABLE IF NOT EXISTS links(parent TEXT, child TEXT, PRIMARY KEY(parent,child));
-        CREATE TABLE IF NOT EXISTS candidate_sources(
-          scope TEXT, key TEXT, session TEXT, refs TEXT, PRIMARY KEY(scope,key,session));
-        CREATE TRIGGER IF NOT EXISTS cleanup_candidate AFTER DELETE ON candidates
-          BEGIN DELETE FROM candidate_sources
-            WHERE scope=old.scope AND key=old.key AND session=old.session; END;
     """)
+    # Old, local-only drafts are never published. Reproject any heads they suspended.
+    with db:
+        for row in db.execute("SELECT item FROM current WHERE state='disputed'").fetchall():
+            project(db, row[0])
+            refresh_dependents(db, row[0])
     return db
 
 
@@ -136,8 +121,18 @@ def apply(db, event, local):
     db.executemany(
         "INSERT OR IGNORE INTO links VALUES(?,?)", [(parent, item) for parent in event.get("requires", {})]
     )
-    if event["action"] == "correct":
-        db.execute("DELETE FROM candidates WHERE scope=? AND key=?", (event["scope"], event["key"]))
+    if event["action"] == "forget" and db.execute(
+        "SELECT 1 FROM sqlite_master WHERE name='candidates'"
+    ).fetchone():
+        # Honor withdrawals in pre-upgrade drafts, including their flattened dependencies.
+        for row in db.execute("SELECT scope,key FROM candidates").fetchall():
+            if digest(row["scope"] + "\0" + row["key"]) == item:
+                db.execute("DELETE FROM candidates WHERE scope=? AND key=?", tuple(row))
+        db.execute(
+            """DELETE FROM candidates WHERE (scope,key,session) IN
+            (SELECT c.scope,c.key,c.session FROM candidate_sources c, json_each(c.refs) dep WHERE dep.key=?)""",
+            (item,),
+        )
     project(db, item)
     refresh_dependents(db, item)
 
@@ -150,15 +145,6 @@ def refresh_dependents(db, item):
         children, key=lambda c: db.execute("SELECT count(*) FROM links WHERE child=?", (c,)).fetchone()[0]
     ):
         project(db, child)
-    # Check queued work in the same transaction as a correction/forget, not just
-    # at the next Dream tick. The trigger removes the source metadata as well.
-    for row in db.execute("SELECT * FROM candidate_sources").fetchall():
-        refs = json.loads(row["refs"])
-        if item in refs and source_state(db, refs)[0] != "active":
-            db.execute(
-                "DELETE FROM candidates WHERE scope=? AND key=? AND session=?",
-                (row["scope"], row["key"], row["session"]),
-            )
 
 
 def project(db, item):
@@ -206,17 +192,8 @@ def project(db, item):
     else:
         state = "active"
     db.execute("DELETE FROM search WHERE item=?", (item,))
-    if state in ("forgotten", "withdrawn"):
-        for candidate in db.execute("SELECT DISTINCT key FROM candidates WHERE scope=?", (scope,)).fetchall():
-            if digest(scope + "\0" + candidate[0]) == item:
-                db.execute("DELETE FROM candidates WHERE scope=? AND key=?", (scope, candidate[0]))
     db.execute("DELETE FROM current WHERE item=?", (item,))
     head = heads[0] if heads else changes[0]
-    if (
-        state == "active"
-        and db.execute("SELECT 1 FROM candidates WHERE scope=? AND key=?", (scope, head["key"])).fetchone()
-    ):
-        state = "disputed"
     revision = digest(",".join(sorted(revoked | {e["id"] for e in heads})))
     db.execute(
         "INSERT INTO current VALUES(?,?,?,?,?,?,?)",
@@ -240,7 +217,7 @@ def rebuild(db):
         project(db, row[0])
 
 
-def change(db, host, req, *, evidence=None, sources=None):
+def change(db, host, req):
     action = req["action"]
     scope = req["scope"]
     key = req["key"].strip().casefold()
@@ -249,25 +226,6 @@ def change(db, host, req, *, evidence=None, sources=None):
     if not re.fullmatch(r"personal|(?:repo|local):[a-f0-9]{64}", scope):
         raise ValueError("Expected personal or the exact scope from /memory status")
     item = digest(scope + "\0" + key)
-    op = req.get("operation") or uuid.uuid4().hex
-    fingerprint = digest(
-        json.dumps(
-            [
-                action,
-                item,
-                req.get("text"),
-                req.get("kind"),
-                req.get("depends_on"),
-                req.get("target_host"),
-                req.get("anchor"),
-            ]
-        )
-    )
-    prior = db.execute("SELECT revision,fingerprint FROM operations WHERE id=?", (op,)).fetchone()
-    if prior:
-        if fingerprint != prior["fingerprint"]:
-            raise ValueError("Operation already used for different content")
-        return {"id": prior[0], "duplicate": True}
     row = db.execute("SELECT * FROM current WHERE item=?", (item,)).fetchone()
     if req.get("expected") != (row["revision"] if row else None):
         raise ValueError("Revision changed; inspect current memory before editing")
@@ -280,8 +238,7 @@ def change(db, host, req, *, evidence=None, sources=None):
     if row and row["state"] == "pending" and action != "forget":
         raise ValueError("Waiting for earlier revisions")
     heads = json.loads(row["data"]) if row else []
-    selected = next((e for e in heads if e.get("source") and e["source"] == req.get("chosen")), None)
-    base = selected or (heads[0] if heads else {})
+    base = heads[0] if heads else {}
     kind = base.get("kind", req.get("kind", "decision"))
     if kind not in ("decision", "preference", "handoff", "experience", "fact", "observation"):
         raise ValueError("Invalid memory kind")
@@ -305,7 +262,7 @@ def change(db, host, req, *, evidence=None, sources=None):
             if not re.fullmatch(r"[a-zA-Z0-9][a-zA-Z0-9.-]{0,62}", target):
                 raise ValueError("Expected one target hostname")
             event["target_host"] = target
-        refs = sources if sources is not None else dependencies(db, scope, item, req.get("depends_on", []))
+        refs = dependencies(db, scope, item, req.get("depends_on", []))
         # Editing the wording must not silently sever the revocation chain.
         if action == "correct":
             for head in heads:
@@ -338,14 +295,11 @@ def change(db, host, req, *, evidence=None, sources=None):
         db.execute(
             "INSERT INTO origins VALUES(?,?,?)", (event["source"], req.get("session"), req.get("message"))
         )
-        if evidence:
-            event["evidence"] = evidence
-        if req.get("agent_reviewed"):
-            event["agent_reviewed"] = True
+        if req.get("automatic"):
+            event["automatic"] = True
             if req.get("check_id"):
                 db.execute("INSERT INTO check_origins VALUES(?,?)", (event["source"], req["check_id"]))
     apply(db, event, True)
-    db.execute("INSERT INTO operations VALUES(?,?,?)", (op, event["id"], fingerprint))
     return {"id": event["id"], "action": action, "local": True}
 
 
@@ -384,9 +338,7 @@ def inspect(db, req):
             if req.get("key"):
                 detail["parents"] = e["parents"]
                 detail["requires"] = [r["revision"] for r in e.get("requires", {}).values()]
-                detail["evidence"] = e.get("evidence", [])
-                if e.get("agent_reviewed"):
-                    detail["agent_reviewed"] = True
+                detail["automatic"] = e.get("automatic", False)
                 origin = db.execute(
                     "SELECT session,message,check_id FROM origins LEFT JOIN check_origins USING(source) WHERE source=?",
                     (e["source"],),
@@ -395,15 +347,7 @@ def inspect(db, req):
                     detail.update(origin)
             details.append(detail)
         record = {"revision": row["revision"], "state": row["state"], "versions": details}
-        if req.get("key"):
-            record["pending"] = [
-                r[0]
-                for r in db.execute(
-                    "SELECT DISTINCT text FROM candidates WHERE scope=? AND key=? LIMIT 3",
-                    (req["scope"], req["key"]),
-                )
-            ]
         results.append(record)
-        if len(results) >= 20:
+        if not req.get("all") and len(results) >= 20:
             break
     return results

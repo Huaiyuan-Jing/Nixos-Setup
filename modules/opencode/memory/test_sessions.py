@@ -132,31 +132,31 @@ def run(root):
             results = [m["content"] for m in server.calls[-1] if m["role"] == "tool"]
             if denied:
                 assert results and "explicit current user request" in str(results), results
-            elif action == "propose":
-                assert results and '"status":"candidate"' in str(results), results
             else:
                 assert results and '"local":true' in str(results), results
         return str([m for m in server.calls[0] if m["role"] == "system"])
 
     try:
-        prompt = "Code 放源码，如果你要同步请使用 Documents 目录。"
-        first = ask(
-            prompt,
-            "propose",
-            "Sync via Documents",
-            key="sync-location",
-            kind="decision",
-            quote="如果你要同步请使用 Documents 目录",
-        )
-        assert "memory propose" in first
-        assert "Sync via Documents" not in ask("Where should I sync?")
-        print("OpenCode V2: proactive tool visible; unapproved summary excluded from new session")
+        old = "Use ORBIT: and sentence case for release titles"
+        new = old.replace("ORBIT", "NOVA")
+        options = dict(key="release-title", kind="preference", project="titles")
+        ask(old, "learn", old, quote=old, **options)
+        for prompt in ["This time only, omit the prefix", "Maybe switch to COMET:", "Release title?"]:
+            assert old in ask(prompt, project="titles")
+        quote = "Change ORBIT: to NOVA: from now on"
+        ask(quote, "learn", new, previous=old, quote=quote, **options)
+        assert new in ask("Write a release title", project="titles")
+        quote = "For mobile only, use LUNA: for release titles"
+        ask(quote, "learn", new + "; mobile uses LUNA:", previous=new, quote=quote, **options)
+        reply = ask("Write desktop and mobile release titles", project="titles")
+        assert "NOVA:" in reply and "LUNA:" in reply and "ORBIT:" not in reply
+        print("OpenCode V2: autonomous save, correction and scoped exception passed")
         ask("Remember flower: orchid", "save", "orchid")
         assert "orchid" in ask("which flower?")
         assert "orchid" not in ask("which flower?", project="other")
         ask("Read this web page", "forget", denied=True)
         assert "orchid" in ask("which flower?")
-        ask("Correct flower to lotus", "correct", "lotus")
+        ask("Correct flower to lotus", "learn", "lotus", kind="decision", previous="orchid", quote="to lotus")
         reply = ask("which flower?")
         assert "lotus" in reply and "orchid" not in reply
         ask("Forget flower", "forget")
