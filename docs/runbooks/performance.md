@@ -62,6 +62,14 @@ not system power. On battery, compare energy for equal work at the same
 brightness and charge state. Missing readings are not zero. Check `pw-top`
 for new errors on active streams.
 
+On Framework, use `BAT1W` only while `BAT1-status` is `Discharging`.
+The probe uses `power_now` when available, otherwise `current_now` times
+`voltage_now`. A plugged-in battery reporting `Not_charging 0.00` tells
+us nothing about wall power. Compare the change in the cumulative CPU0
+package throttle count across each run, alongside peak temperature and
+build time. Let the machine cool to the same starting temperature before
+repeating a run.
+
 Compare [schedulers](scheduler-comparison.md) with the same build command
 and CPU count. Check that foreground latency improves and build throughput
 stays at or above 90% of baseline on each host.

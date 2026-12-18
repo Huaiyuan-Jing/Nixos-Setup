@@ -131,6 +131,14 @@ def under_load(command):
             print(label, *(f"{values[math.ceil(len(values)*q)-1]:.3f}" for q in (.5, .95, .99, 1)))
 
 
+def battery_watts(battery):
+    power = battery / "power_now"
+    if power.exists():
+        return int(power.read_text()) / 1e6
+    # Some batteries expose only microamps and microvolts.
+    return int((battery / "current_now").read_text()) * int((battery / "voltage_now").read_text()) / 1e12
+
+
 def sensors(samples):
     """Sample separately from latency probes: reading sensors can block."""
     files = {}
@@ -141,19 +149,27 @@ def sensors(samples):
         if name in ("amdgpu", "xe", "i915"):
             for path in sensor.glob("power*_average"):
                 files[f"{name}-{sensor.name}-{path.stem}W"] = (path, 1_000_000)
-    for path in Path("/sys/class/power_supply").glob("BAT*/power_now"):
-        files[f"{path.parent.name}W"] = (path, 1_000_000)
+    batteries = sorted(Path("/sys/class/power_supply").glob("BAT*"))
+    throttle = Path("/sys/devices/system/cpu/cpu0/thermal_throttle/package_throttle_count")
+    if throttle.exists():
+        files["cpu0-package-throttle-count"] = (throttle, 1)
     files["cpu0-MHz"] = (Path("/sys/devices/system/cpu/cpu0/cpufreq/scaling_cur_freq"), 1000)
-    print("elapsed_s", *files, flush=True)
+    print("elapsed_s", *files, *(f"{b.name}-status {b.name}W" for b in batteries), flush=True)
     start = time.monotonic()
     for i in range(samples):
         time.sleep(max(0, start + i - time.monotonic()))
         row = []
         for path, scale in files.values():
             try:
-                row.append(f"{int(path.read_text()) / scale:.1f}")
+                row.append(path.read_text().strip() if scale == 1 else f"{int(path.read_text()) / scale:.1f}")
             except (OSError, ValueError):
                 row.append("-")
+        for battery in batteries:
+            try:
+                status = (battery / "status").read_text().strip().replace(" ", "_")
+                row.extend([status, f"{battery_watts(battery):.2f}"])
+            except (OSError, ValueError):
+                row.extend(["-", "-"])
         print(f"{time.monotonic()-start:.1f}", *row, flush=True)
 
 
