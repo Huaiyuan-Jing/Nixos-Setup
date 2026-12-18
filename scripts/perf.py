@@ -6,6 +6,7 @@ import os
 from pathlib import Path
 import pty
 import select
+import socket
 import statistics
 import subprocess
 import sys
@@ -87,16 +88,55 @@ while time.monotonic() < end:
         os.sched_setaffinity(0, allowed)
 
 
+def under_load(command):
+    """Sample Niri round trips and wake delay for the lifetime of a command."""
+    def counters():
+        ticks = list(map(int, Path("/proc/stat").read_text().splitlines()[0].split()[1:9]))
+        return sum(ticks), sum(ticks[3:5])
+
+    with socket.socket(socket.AF_UNIX) as client, client.makefile("rb") as replies:
+        client.settimeout(3)
+        client.connect(os.environ["NIRI_SOCKET"])
+        wake, ipc = [], []
+        total, idle = counters()
+        start = time.monotonic()
+        with subprocess.Popen(command) as proc:
+            while proc.poll() is None:
+                before = time.monotonic()
+                time.sleep(.004)
+                sent = time.monotonic()
+                wake.append((sent - before) * 1000 - 4)
+                client.sendall(b'"FocusedOutput"\n')
+                if not replies.readline().startswith(b'{"Ok":'):
+                    raise RuntimeError("Niri query failed")
+                ipc.append((time.monotonic() - sent) * 1000)
+            if proc.returncode:
+                raise SystemExit(proc.returncode)
+        elapsed = time.monotonic() - start
+        end, rest = counters()
+        if len(wake) < 100:
+            raise SystemExit("Too few samples; choose a longer workload")
+        busy = 100 * (1 - (rest - idle) / (end - total))
+        print(f"{elapsed:.3f}s CPU {busy:.1f}% n={len(wake)}; median/p95/p99/max ms")
+        for label, values in [("wake", wake), ("niri", ipc)]:
+            values.sort()
+            print(label, *(f"{values[math.ceil(len(values)*q)-1]:.3f}" for q in (.5, .95, .99, 1)))
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--runs", type=int, default=20)
     parser.add_argument("--zshrc", type=Path, default=Path.home() / ".zshrc")
     parser.add_argument("--cpu", action="store_true", help="test one logical CPU under contention only")
+    parser.add_argument("--during", nargs=argparse.REMAINDER, help="measure the desktop while running COMMAND ...")
     args = parser.parse_args()
     if args.runs < 1:
         parser.error("--runs must be positive")
     host = os.uname().nodename
     print(host, os.uname().release, Path("/run/current-system").resolve().name)
+    if args.during:
+        under_load(args.during)
+        return
     if args.cpu:
         wake_latency()
         return
