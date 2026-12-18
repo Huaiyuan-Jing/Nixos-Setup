@@ -11,6 +11,7 @@
   # Keep Chaotic's derivation unchanged for binary cache hits.
   boot.kernelPackages = lib.mkDefault inputs.chaotic.legacyPackages.${pkgs.stdenv.hostPlatform.system}.linuxPackages_cachyos-lto;
   boot.loader.efi.canTouchEfiVariables = true;
+  boot.loader.timeout = 2; # Keep the signed recovery entries selectable.
   boot.loader.systemd-boot.enable = lib.mkForce false;
   boot.lanzaboote = {
     enable = true;
