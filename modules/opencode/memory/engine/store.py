@@ -211,6 +211,13 @@ def rebuild(db):
         project(db, row[0])
 
 
+def promotable(row):
+    return row["state"] == "active" and row.get("scope") not in (None, "personal") and all(
+        e["kind"] == "preference" and not (e.get("target_host") or e.get("anchored") or e.get("requires"))
+        for e in row["data"]
+    )
+
+
 def change(db, host, req):
     action = req["action"]
     scope = req["scope"]
@@ -233,6 +240,12 @@ def change(db, host, req):
         raise ValueError("Waiting for earlier revisions")
     heads = row["data"] if row else []
     base = heads[0] if heads else {}
+    if action == "promote":
+        if not promotable(row):
+            raise ValueError("Only independent project preferences can be promoted")
+        # Both writes share the request transaction. Never overwrite a Personal revision.
+        change(db, host, dict(action="save", scope="personal", key=key, kind="preference", text=base["text"]))
+        action = "forget"
     if base.get("scope") == "derived":
         heads = []  # No persisted parents: pin the edit or write a standalone tombstone.
         action = "save" if action == "correct" else action
@@ -373,7 +386,10 @@ def inspect(db, req):
                 if origin and origin["session"]:
                     detail.update(origin)
             details.append(detail)
-        results.append(dict(revision=row["revision"], state=state, versions=details))
+        record = dict(revision=row["revision"], state=state, versions=details)
+        if req.get("action") == "manage" and promotable(row):
+            record["promotable"] = True
+        results.append(record)
         if not req.get("all") and len(results) >= 20:
             break
     return results

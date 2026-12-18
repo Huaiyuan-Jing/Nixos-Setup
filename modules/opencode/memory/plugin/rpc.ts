@@ -7,7 +7,7 @@ export const Memory = Rpc.define({
       input: {
         type: "object", required: ["action"], additionalProperties: false,
         properties: {
-          action: { type: "string", enum: ["manage", "enable", "disable", "correct", "forget"] },
+          action: { type: "string", enum: ["manage", "enable", "disable", "correct", "forget", "promote"] },
           personal: { type: "boolean" }, key: { type: "string" },
           text: { type: "string" }, expected: { type: "string" },
         },

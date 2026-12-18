@@ -93,6 +93,23 @@ class Memory(unittest.TestCase):
         with self.assertRaises(ValueError):
             route(self.db, dict(self.topic, action="forget", expected=notes[0]["revision"]))
 
+    def test_promote(self):
+        self.write("Prefer blue", kind="preference")
+        self.write("Project only", key="policy")
+        notes = self.context("", action="manage")["notes"]
+        note, = [n for n in notes if n.get("promotable")]
+        move = dict(self.topic, action="promote", expected=note["revision"])
+        with self.db:
+            route(self.db, move)
+        self.assertEqual(store.inspect(self.db, self.topic)[0]["state"], "forgotten")
+        self.assertEqual(self.context("hello", scope="repo:" + "a"*64)["notes"][0]["text"], "Prefer blue")
+        self.write("Prefer green", "restore", kind="preference")
+        move["expected"] = store.inspect(self.db, self.topic)[0]["revision"]
+        with self.assertRaises(ValueError), self.db:
+            route(self.db, move)
+        self.assertEqual(self.context("hello")["notes"][0]["text"], "Prefer green")
+        self.assertEqual(store.inspect(self.db, {"scope": "personal"})[0]["versions"][0]["text"], "Prefer blue")
+
     def test_personal_policy(self):
         for bad in [dict(kind="decision"), dict(target_host="A"), dict(depends_on=["repo-note"])]:
             req = dict(action="learn", personal=True, kind="preference", text="concise", quote="keep it short")

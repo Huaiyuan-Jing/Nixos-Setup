@@ -56,7 +56,7 @@ def route(db, req, encoder=None):
         return retrieval.recall(db, req, encoder)
     if action in ("show", "list"):
         return store.inspect(db, req)
-    if action in ("save", "correct", "forget", "restore"):
+    if action in ("save", "correct", "forget", "restore", "promote"):
         return store.change(db, HOST, req)
     raise ValueError("Unknown memory action")
 

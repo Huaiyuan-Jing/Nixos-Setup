@@ -57,7 +57,7 @@ export default Plugin.define({
         if (pick === "toggle") await call({ action: enabled ? "disable" : "enable" });
         else if (pick === "search") query = query ? "" : (await dialog.prompt({ title: "Search key or text" })) ?? "";
         else {
-          const { versions, revision, personal, state } = notes[Number(pick)];
+          const { versions, revision, personal, state, promotable } = notes[Number(pick)];
           const { key, kind, text, anchor } = versions[0];
           const edit = { personal, key, expected: revision };
           const action = await dialog.select({
@@ -65,6 +65,7 @@ export default Plugin.define({
             options: [
               { title: "Read", value: "read" },
               ...(!anchor ? [{ title: state === "derived" ? "Edit as Personal" : "Edit", value: "edit" }] : []),
+              ...(promotable ? [{ title: "Promote to Personal", value: "promote" }] : []),
               { title: "Forget", value: "forget" },
             ],
           });
@@ -75,6 +76,8 @@ export default Plugin.define({
             const updated = await editText(key, text);
             if (updated?.trim() && updated !== text) await call({ ...edit, action: "correct", text: updated });
           }
+          if (action === "promote" && await dialog.confirm({ title: `Move ${key} to all projects?`, message: text }))
+            await call({ ...edit, action });
           if (action === "forget" && await dialog.confirm({ title: `Forget ${key}?`, message: text }))
             await call({ ...edit, action });
         }
