@@ -95,10 +95,16 @@ class Memory(unittest.TestCase):
 
     def test_promote(self):
         self.write("Prefer blue", kind="preference")
-        self.write("Project only", key="policy")
-        notes = self.context("", action="manage")["notes"]
-        note, = [n for n in notes if n.get("promotable")]
-        move = dict(self.topic, action="promote", expected=note["revision"])
+        self.write("Use short titles", key="policy", kind="decision")
+        self.write("Project only", key="machine", target_host="A")
+        notes = route(self.db, dict(scope=self.topic["scope"], action="manage"))["notes"]
+        eligible = {n["versions"][0]["key"]: n["revision"] for n in notes if n.get("promotable")}
+        self.assertEqual(set(eligible), {"policy", "color"})
+        with self.db:
+            route(self.db, dict(self.topic, key="policy", action="promote", expected=eligible["policy"]))
+        policy = store.inspect(self.db, dict(scope="personal", key="policy"))[0]["versions"][0]
+        self.assertEqual((policy["kind"], policy["text"]), ("decision", "Use short titles"))
+        move = dict(self.topic, action="promote", expected=eligible["color"])
         with self.db:
             route(self.db, move)
         self.assertEqual(store.inspect(self.db, self.topic)[0]["state"], "forgotten")
@@ -108,7 +114,7 @@ class Memory(unittest.TestCase):
         with self.assertRaises(ValueError), self.db:
             route(self.db, move)
         self.assertEqual(self.context("hello")["notes"][0]["text"], "Prefer green")
-        self.assertEqual(store.inspect(self.db, {"scope": "personal"})[0]["versions"][0]["text"], "Prefer blue")
+        self.assertEqual(store.inspect(self.db, dict(scope="personal", key="color"))[0]["versions"][0]["text"], "Prefer blue")
 
     def test_personal_policy(self):
         for bad in [dict(kind="decision"), dict(target_host="A"), dict(depends_on=["repo-note"])]:

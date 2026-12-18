@@ -21,7 +21,8 @@ overrides Personal before ranking. A project conflict blocks fallback.
 Manual search stays within the selected scope. Use the same key for exceptions.
 
 In `/memory`, choose **Promote to Personal** to move an active project
-preference unchanged to all projects. Host-specific, anchored or dependent
+preference or decision to all projects, preserving its type and text.
+Host-specific, anchored or dependent
 notes are ineligible. An existing Personal entry (including a forgotten one)
 blocks the move. The project copy is forgotten; use `restore` for a later exception.
 

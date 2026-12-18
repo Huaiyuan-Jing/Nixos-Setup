@@ -213,7 +213,7 @@ def rebuild(db):
 
 def promotable(row):
     return row["state"] == "active" and row.get("scope") not in (None, "personal") and all(
-        e["kind"] == "preference" and not (e.get("target_host") or e.get("anchored") or e.get("requires"))
+        e["kind"] in ("preference", "decision") and not (e.get("target_host") or e.get("anchored") or e.get("requires"))
         for e in row["data"]
     )
 
@@ -242,9 +242,9 @@ def change(db, host, req):
     base = heads[0] if heads else {}
     if action == "promote":
         if not promotable(row):
-            raise ValueError("Only independent project preferences can be promoted")
+            raise ValueError("Only independent project preferences and decisions can be promoted")
         # Both writes share the request transaction. Never overwrite a Personal revision.
-        change(db, host, dict(action="save", scope="personal", key=key, kind="preference", text=base["text"]))
+        change(db, host, dict(action="save", scope="personal", key=key, kind=base["kind"], text=base["text"]))
         action = "forget"
     if base.get("scope") == "derived":
         heads = []  # No persisted parents: pin the edit or write a standalone tombstone.
