@@ -79,3 +79,71 @@ For `nix build` use the separate jobs/cores experiment above. Changing
 the scheduling policy of the submitting shell cannot set the affinity of
 the daemon's workers. Avoid concurrent load generators when another build
 is already running; label passive samples separately from paired runs.
+
+## Repeatable game checks
+
+Use the same race, scene, input, graphics settings and shader cache state for
+both sides of each pair. A covered window can throttle even when GPU load is
+low. For an isolated **rendering** check, run the following in Bash from the
+checkout. This uses a disposable profile and never starts Steam. Set `logs`
+to a fresh directory outside the checkout before running.
+
+```bash
+(
+  set -eu
+  [[ ${logs:-} = /* ]] || { echo "Set logs to a fresh absolute path" >&2; exit 2; }
+  mkdir -m 700 "$logs"
+  pkgs=".#nixosConfigurations.$(hostname).pkgs"
+  gs=$(nix build --no-link --print-out-paths "$pkgs.gamescope^out")
+  mh=$(nix build --no-link --print-out-paths "$pkgs.mangohud^out")
+  stk=$(nix build --no-link --print-out-paths "$pkgs.supertuxkart^out")
+  export HOME="$logs" XDG_CONFIG_HOME="$logs" XDG_DATA_HOME="$logs" XDG_CACHE_HOME="$logs"
+  export ALSOFT_DRIVERS=null SDL_VIDEODRIVER=wayland
+  export MANGOHUD_CONFIG="autostart_log=5,log_interval=0,log_duration=5,output_folder=$logs"
+  cd "$logs"
+  "$gs/bin/gamescope" --backend headless --expose-wayland \
+    -w 1280 -h 720 -W 1280 -H 720 -r 100 -- \
+    "$mh/bin/mangohud" "$stk/bin/supertuxkart" --windowed \
+    --screensize=1280x720 --seed=123 --profile-time=12 \
+    --track=lighthouse --numkarts=4 --race-now
+)
+```
+
+Verify the renderer in the game log, and use the hidden per-frame CSV, not
+the summary. Reject intervals outside the build, interrupted runs and short
+logs. Pool valid frame times within each variant: FPS is 1000 divided by
+mean frame time in ms; for lows, take the mean of the slowest 1% or 0.1%
+(round sample count up) before dividing. Report the frame count: 0.1% lows
+from a few thousand frames are sensitive to individual outliers.
+
+Integrate power over the same work, not just the same number of seconds.
+Label each energy domain separately. A GPU power sensor cannot establish
+CPU or wall energy. To measure input-to-display latency, use a visible
+interactive game and a high-speed camera capturing both the physical input
+and first visible change. Headless FPS and IPC timings cannot substitute.
+
+### Desktop reference (7800X3D, RX 9060 XT, LAVD)
+
+Five alternating pairs used the race above with a fixed local Rust load
+(64 objects, `make -j16`, 750 generated functions per object, rustc 1.100.1
+at `-Copt-level=2`). Only the build used `bg-build`. Each side contributed
+2,498 frames over five 5-second samples. Build time and GPU energy below
+are per-build medians; frame statistics pool the five samples.
+
+| Metric | Default | `bg-build` |
+|---|---:|---:|
+| Average FPS | 100.00 | 100.01 |
+| 1% low FPS | 82.01 | 80.19 |
+| 0.1% low FPS (3 frames) | 78.89 | 74.62 |
+| Frame p99 (ms) | 11.83 | 11.98 |
+| Frames over 15 ms | 0 | 0 |
+| Build time (s) | 7.895 | 7.585 |
+| GPU energy during build (J) | 196.85 | 198.09 |
+
+Non-compiler CPU use differed (median 24.7% vs 21.0%), so don't infer
+a build speedup. In five separate Vulkan cube pairs, median submission
+p95 fell from 11.237 to 11.122 ms, still above the 10.5 ms target.
+The race did not meet the goal of maintaining 1% lows. Keep the normal
+build command for gaming. For desktop work, try the prefix if wake-up
+delays matter: in a separate Rust test median wake p95 fell from 1.292
+to 0.898 ms at a 2.3% build-time cost.
