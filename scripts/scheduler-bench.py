@@ -1,6 +1,7 @@
 """Compare system schedulers under a local Rust build and a headless race."""
 import argparse
 import csv
+import json
 import math
 import os
 from pathlib import Path
@@ -26,7 +27,10 @@ def check(case):
     if state != "enabled":
         return False
     name, mode = case.split("-")
-    ops = (ROOT / "root/ops").read_text().lower()
+    try:
+        ops = (ROOT / "root/ops").read_text().lower()
+    except FileNotFoundError:
+        return False  # Detach raced the state read.
     current = subprocess.check_output([SCX, "get"], text=True, timeout=5).lower()
     return name in ops and f"running {name} in {mode} mode" in current
 
@@ -41,12 +45,16 @@ def select(case):
     else:
         name, mode = case.split("-")
         args = ["switch", "-s", name, "-m", mode]
+    seq = (ROOT / "enable_seq").read_text()
     subprocess.run(["/run/wrappers/bin/sudo", SCX, *args], check=True)
-    for _ in range(30):
-        time.sleep(.1)
-        if check(case):
+    # The loader acknowledges the request before the old BPF program detaches.
+    # A mode-only switch also needs a new attachment, even with identical ops.
+    deadline = time.monotonic() + 20
+    while time.monotonic() < deadline:
+        time.sleep(.2)
+        if (case == "native" or (ROOT / "enable_seq").read_text() != seq) and check(case):
             return
-    raise SystemExit(f"Cannot verify {case}; check scxctl get and sched_ext/state")
+    raise SystemExit(f"Cannot verify {case} after 20s; check scxctl get and sched_ext/state")
 
 
 def ticks():
@@ -56,12 +64,15 @@ def ticks():
 
 def quiet():
     a, b = ticks()
-    for _ in range(5):
+    consecutive = 0
+    for _ in range(90):
         time.sleep(1)
         c, d = ticks()
-        if (d-b)/(c-a) < .88:
-            raise SystemExit("External load above 12%; retry when idle")
+        consecutive = consecutive + 1 if (d-b)/(c-a) >= .88 else 0
+        if consecutive == 5:
+            return
         a, b = c, d
+    raise SystemExit("No quiet window in 90s; retry when idle")
 
 
 def prepare(folder, jobs):
@@ -149,15 +160,26 @@ def main():
                      "docs/runbooks/scheduler-comparison.md")
     jobs = len(os.sched_getaffinity(0))
     print(os.uname().release, jobs, "jobs", subprocess.check_output(["rustc", "-V"], text=True))
-    if args.compare:
-        subprocess.run(["/run/wrappers/bin/sudo", "-v"], check=True)
     cases = CASES if args.compare else [BASE]
     data = {k: [] for k in cases}
+    if args.compare:
+        checkpoint = Path(os.environ["XDG_RUNTIME_DIR"]) / "scheduler-bench.json"
+        identity = [os.path.realpath("/run/current-system"), sorted(os.sched_getaffinity(0)),
+                    *[os.path.realpath(shutil.which(t)) for t in tools]]
+        if checkpoint.exists():
+            saved = json.loads(checkpoint.read_text())
+            if saved["identity"] != identity or list(saved["data"]) != cases:
+                parser.error(f"Environment changed; move {checkpoint} aside to restart")
+            data = saved["data"]
+            print("Resuming:", sum(map(len, data.values())), "samples")
+        subprocess.run(["/run/wrappers/bin/sudo", "-v"], check=True)
     with tempfile.TemporaryDirectory() as tmp:
         folder = Path(tmp)
         prepare(folder, jobs)
         for i in range(len(cases)):
             for case in cases[i:] + cases[:i]:
+                if len(data[case]) > i:
+                    continue
                 quiet()
                 print("Round", i+1, case, flush=True)
                 try:
@@ -166,6 +188,11 @@ def main():
                     if not check(case):
                         raise SystemExit("Scheduler changed; discard run")
                     data[case].append((row, frames))
+                    if args.compare:
+                        tmpfile = checkpoint.with_suffix(".tmp")
+                        tmpfile.write_text(json.dumps({"identity": identity, "data": data}))
+                        tmpfile.replace(checkpoint)
+                        print(f"Saved {sum(map(len, data.values()))}/25", flush=True)
                 finally:
                     if case != BASE:
                         select(BASE)
@@ -175,6 +202,8 @@ def main():
         lows = [1000 / statistics.mean(g[-math.ceil(len(g)*q):]) for q in (1, .01, .001)]
         print(case, len(runs), *map(statistics.median, zip(*(r for r, _ in runs))),
               len(g), *(round(x, 3) for x in lows), g[math.ceil(.99*len(g))-1])
+    if args.compare:
+        checkpoint.unlink()
 
 
 if __name__ == "__main__":

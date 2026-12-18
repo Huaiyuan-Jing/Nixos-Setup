@@ -45,8 +45,10 @@ Desktop（7800X3D、RX 9060 XT）已有三轮完整的编译并发对照。
 
 14 路在三轮中都降低了唤醒 P95，但 Niri 仅一轮改善，1% Low 两轮改善。
 可按需降低并发，暂不把固定线程数或亲和性写入共享配置。
-本次调度器切换被 `org.scx.loader.manage-schedulers` 拒绝，
-`scxctl get` 和内核 `root/ops` 仍为 LAVD；没有其他调度器的实测排名。
+在终端认证后，首次 16 路 Rust 1.99.1 对照中，LAVD / BPFLand 耗时
+15.533 / 15.535 秒，唤醒 P95 为 1.738 / 0.067 ms，Niri P95 为
+0.460 / 0.747 ms。恢复 LAVD 耗时约 3.7 秒，超过旧脚本的验证窗口。
+这两个样本未保留逐帧数据，不纳入五轮排名。
 
 ## 如何完成调度器对照
 
@@ -63,7 +65,10 @@ nix shell '.#nixosConfigurations.desktop.pkgs.'{python3,rustc,gnumake,gamescope,
 
 [脚本](../../scripts/scheduler-bench.py)以当前可用逻辑 CPU 数为并发，
 固定每线程七个对象，五轮轮换起始顺序。每次检查调度器和外部负载；
-轮次被打断时丢弃不完整对照。按当前工具链重测基线，勿跨版本比较编译耗时。
+每次最多等 90 秒寻找连续 5 秒的空闲窗口。`--compare` 在恢复前将有效
+样本写入 `$XDG_RUNTIME_DIR/scheduler-bench.json`。中断后同一登录会话
+重跑原命令即可续测；需重测时移走该文件。看到 `Saved 25/25` 和五行
+汇总后才算完成，脚本会清除断点。保持功耗模式一致，勿跨版本比较耗时。
 每个非默认样本结束后尝试恢复 LAVD Auto。若终端异常退出，运行
 `sudo scxctl restore`，用 `scxctl get` 和
 `cat /sys/kernel/sched_ext/root/ops` 确认。
