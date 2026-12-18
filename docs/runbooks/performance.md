@@ -35,16 +35,10 @@ results for both shapes; the last partially occupied wave matters.
 
 ## Local Rust builds and foreground frame pacing
 
-Use `bg-build cargo build …` inside the usual development shell. It excludes
-one logical CPU with the highest advertised max frequency from this command
-and its children. It respects existing affinity restrictions. It doesn't
-reserve a whole physical core, change an existing process, or constrain
-work handed off to the Nix daemon. Omit the prefix to use the default.
-
 1. Compare equally cold or equally warm builds of the same revision. Use
    separate disposable target directories, never clean a shared Cargo target.
    Measure compilation separately from parallel test execution. Use
-   `python3 /path/to/scripts/perf.py --during bg-build cargo build …`
+   `python3 /path/to/scripts/perf.py --during cargo build …`
    to capture desktop delays. For a different task already in progress,
    `--during sleep 10` samples the desktop without touching that task.
 2. Open `scripts/frame-probe.html` in Helium, set the actual refresh rate
@@ -68,12 +62,9 @@ not system power. On battery, compare energy for equal work at the same
 brightness and charge state. Missing readings are not zero. Check `pw-top`
 for new errors on active streams.
 
-For a release check, verify `bg-build nproc` gives one fewer CPU than
-`nproc` in an unrestricted shell and never expands a restricted mask. Run
-the workload with and without the prefix. Prefer the ordinary command if
-throughput drops by more than 10% or foreground latency doesn't improve.
-On a hybrid CPU the advertised max frequency is only a hint; retest there
-instead of extrapolating desktop results.
+Compare [schedulers](scheduler-comparison.md) with the same build command
+and CPU count. Check that foreground latency improves and build throughput
+stays at or above 90% of baseline on each host.
 
 For `nix build` use the separate jobs/cores experiment above. Changing
 the scheduling policy of the submitting shell cannot set the affinity of
@@ -126,11 +117,12 @@ and first visible change. Headless FPS and IPC timings cannot substitute.
 
 Five alternating pairs used the race above with a fixed local Rust load
 (64 objects, `make -j16`, 750 generated functions per object, rustc 1.100.1
-at `-Copt-level=2`). Only the build used `bg-build`. Each side contributed
+at `-Copt-level=2`). The affinity experiment excluded one logical CPU
+from the build process tree only. Each side contributed
 2,498 frames over five 5-second samples. Build time and GPU energy below
 are per-build medians; frame statistics pool the five samples.
 
-| Metric | Default | `bg-build` |
+| Metric | Default | Restricted affinity |
 |---|---:|---:|
 | Average FPS | 100.00 | 100.01 |
 | 1% low FPS | 82.01 | 80.19 |
@@ -143,7 +135,6 @@ are per-build medians; frame statistics pool the five samples.
 Non-compiler CPU use differed (median 24.7% vs 21.0%), so don't infer
 a build speedup. In five separate Vulkan cube pairs, median submission
 p95 fell from 11.237 to 11.122 ms, still above the 10.5 ms target.
-The race did not meet the goal of maintaining 1% lows. Keep the normal
-build command for gaming. For desktop work, try the prefix if wake-up
-delays matter: in a separate Rust test median wake p95 fell from 1.292
-to 0.898 ms at a 2.3% build-time cost.
+In a separate Rust test median wake p95 fell from 1.292 to 0.898 ms at
+a 2.3% build-time cost. The race did not meet the goal of maintaining
+1% lows, so the shared configuration leaves build affinity unrestricted.
