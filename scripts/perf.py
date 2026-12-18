@@ -90,6 +90,11 @@ while time.monotonic() < end:
 
 def under_load(command):
     """Sample Niri round trips and wake delay for the lifetime of a command."""
+    def pressure():
+        # PSI totals are in microseconds. Use the workload window, not avg10.
+        return {kind: int(Path("/proc/pressure", kind).read_text().splitlines()[0].split("total=")[1])
+                for kind in ("cpu", "memory", "io")}
+
     def counters():
         ticks = list(map(int, Path("/proc/stat").read_text().splitlines()[0].split()[1:9]))
         return sum(ticks), sum(ticks[3:5])
@@ -99,6 +104,7 @@ def under_load(command):
         client.connect(os.environ["NIRI_SOCKET"])
         wake, ipc = [], []
         total, idle = counters()
+        initial = pressure()
         start = time.monotonic()
         with subprocess.Popen(command) as proc:
             while proc.poll() is None:
@@ -118,6 +124,8 @@ def under_load(command):
             raise SystemExit("Too few samples; choose a longer workload")
         busy = 100 * (1 - (rest - idle) / (end - total))
         print(f"{elapsed:.3f}s CPU {busy:.1f}% n={len(wake)}; median/p95/p99/max ms")
+        print("PSI some:", *(f"{k}={(v-initial[k]) / elapsed / 10000:.1f}%"
+                             for k, v in pressure().items()))
         for label, values in [("wake", wake), ("niri", ipc)]:
             values.sort()
             print(label, *(f"{values[math.ceil(len(values)*q)-1]:.3f}" for q in (.5, .95, .99, 1)))
