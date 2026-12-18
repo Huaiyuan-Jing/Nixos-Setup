@@ -50,13 +50,13 @@ Desktop（7800X3D、RX 9060 XT）已有三轮完整的编译并发对照。
 
 ## 如何完成调度器对照
 
-在没有其他基准或开发负载的 Niri 终端中，从仓库根目录运行。需有
-`rustc`、GNU Make 和 `python3`。省略 `--compare` 可先跑一轮不切换的
+在没有其他基准或开发负载的 Niri 终端中，从仓库根目录运行。`nix shell`
+提供 Rust、GNU Make 和游戏工具。省略 `--compare` 可先跑一轮不切换的
 基线。只在本机终端认证；脚本通过 sudo 验证权限并执行 scxctl 状态变更，
 不以 root 运行构建或游戏。切换对整机有效。
 
 ```bash
-nix shell '.#nixosConfigurations.desktop.pkgs.'{gamescope,mangohud,supertuxkart} \
+nix shell '.#nixosConfigurations.desktop.pkgs.'{python3,rustc,gnumake,gamescope,mangohud,supertuxkart} \
   -c systemd-run --user --scope --quiet --unit=scheduler-bench-$$ \
   python3 -u scripts/scheduler-bench.py --compare
 ```

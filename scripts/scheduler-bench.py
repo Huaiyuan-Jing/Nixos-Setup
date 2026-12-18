@@ -4,6 +4,7 @@ import csv
 import math
 import os
 from pathlib import Path
+import shutil
 import signal
 import statistics
 import subprocess
@@ -141,10 +142,15 @@ def main():
     args = parser.parse_args()
     if not os.getuid() or not check(BASE):
         parser.error("Run as a regular user with LAVD Auto active")
-    if args.compare:
-        subprocess.run(["/run/wrappers/bin/sudo", "-v"], check=True)
+    tools = ("rustc", "make", "gamescope", "mangohud", "supertuxkart")
+    missing = [tool for tool in tools if not shutil.which(tool)]
+    if missing:
+        parser.error(f"Missing: {', '.join(missing)}. Use the nix shell command in "
+                     "docs/runbooks/scheduler-comparison.md")
     jobs = len(os.sched_getaffinity(0))
     print(os.uname().release, jobs, "jobs", subprocess.check_output(["rustc", "-V"], text=True))
+    if args.compare:
+        subprocess.run(["/run/wrappers/bin/sudo", "-v"], check=True)
     cases = CASES if args.compare else [BASE]
     data = {k: [] for k in cases}
     with tempfile.TemporaryDirectory() as tmp:
