@@ -30,9 +30,7 @@ opencode api get /api/skill | jq -r '.data[].id' | sort
 opencode api get /api/plugin
 ```
 
-Allow discovery to finish before counting. Sidebar plugins load their
-server and TUI exports from the same pinned package. To upgrade, change
-the version and hash together in Nix. RTK is a per-host plugin; use
+Allow discovery to finish before counting. RTK is a per-host plugin; use
 `rtk proxy <command>` for exact output.
 
 ## Usage panel

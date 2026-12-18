@@ -21,36 +21,6 @@
     '';
   });
 
-  # Published packages include both server and TUI builds. Pin the tarball
-  # with `nix store prefetch-file <tarball-url>`.
-  npmPlugin = {
-    pname,
-    version,
-    hash,
-  }:
-    pkgs.stdenvNoCC.mkDerivation {
-      pname = "${pname}-plugin";
-      inherit version;
-      src = pkgs.fetchurl {
-        url = "https://registry.npmjs.org/${pname}/-/${pname}-${version}.tgz";
-        inherit hash;
-      };
-      nativeBuildInputs = [pkgs.gnutar pkgs.gzip];
-      dontUnpack = true;
-      dontConfigure = true;
-      dontBuild = true;
-      installPhase = ''
-        runHook preInstall
-        mkdir -p $out
-        tar -xzf $src --strip-components=1 -C $out
-        runHook postInstall
-      '';
-    };
-  userTimeline = npmPlugin {
-    pname = "opencode-user-timeline";
-    version = "0.2.4";
-    hash = "sha256-gyNxhWRV2rnsoT9NoycYfCHdwU40X+DEsyOz7+oN/kk=";
-  };
   vela = pkgs.callPackage ./vela.nix {};
   discovery = pkgs.runCommand "opendesign-discovery-plugin" {} ''
     mkdir -p "$out/opendesign" "$out/usage"
@@ -88,7 +58,6 @@ in {
     text = builtins.toJSON {
       "$schema" = "https://opencode.ai/config.json";
       plugins = [
-        "${userTimeline}"
         "${usage}"
         "${discovery}/opendesign"
         "${./memory/plugin}"
