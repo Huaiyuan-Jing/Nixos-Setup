@@ -56,7 +56,7 @@ Desktop（7800X3D、RX 9060 XT）已有三轮完整的编译并发对照。
 不以 root 运行构建或游戏。切换对整机有效。
 
 ```bash
-nix shell .#nixosConfigurations.desktop.pkgs.{gamescope,mangohud,supertuxkart} \
+nix shell '.#nixosConfigurations.desktop.pkgs.'{gamescope,mangohud,supertuxkart} \
   -c systemd-run --user --scope --quiet --unit=scheduler-bench-$$ \
   python3 -u scripts/scheduler-bench.py --compare
 ```
