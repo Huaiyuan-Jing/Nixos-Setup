@@ -30,7 +30,7 @@
   services.scx-loader = {
     enable = true;
     config = {
-      default_sched = "scx_lavd";
+      default_sched = "scx_flash";
       default_mode = "Auto";
     };
   };

@@ -12,12 +12,13 @@ import subprocess
 import sys
 import tempfile
 import time
+import tomllib
 
 SCX = "/run/current-system/sw/bin/scxctl"
 ROOT = Path("/sys/kernel/sched_ext")
 PERF = Path(__file__).with_name("perf.py").resolve()
-BASE = "lavd-auto"
-CASES = [BASE, "bpfland-auto", "lavd-gaming", "flash-auto", "native"]
+CASES = ["lavd-auto", "bpfland-auto", "lavd-gaming", "flash-auto", "native"]
+FLASH = ["flash-auto", "flash-gaming", "flash-powersave"]
 
 
 def check(case):
@@ -35,10 +36,10 @@ def check(case):
     return name in ops and f"running {name} in {mode} mode" in current
 
 
-def select(case):
+def select(case, base):
     if check(case):
         return
-    if case == BASE:
+    if case == base:
         args = ["restore"]
     elif case == "native":
         args = ["stop"]
@@ -149,10 +150,14 @@ def race(folder, jobs):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--compare", action="store_true", help="switch system schedulers for five rounds")
+    modes = parser.add_mutually_exclusive_group()
+    modes.add_argument("--compare", action="store_true", help="compare schedulers for five rounds")
+    modes.add_argument("--flash", action="store_true", help="compare Flash modes in six balanced rounds")
     args = parser.parse_args()
-    if not os.getuid() or not check(BASE):
-        parser.error("Run as a regular user with LAVD Auto active")
+    config = tomllib.loads(Path("/etc/scx_loader.toml").read_text())
+    base = config["default_sched"].removeprefix("scx_") + "-" + config["default_mode"].lower()
+    if not os.getuid() or base not in CASES or not check(base):
+        parser.error(f"Run as a regular user with the configured default ({base}) active")
     tools = ("rustc", "make", "gamescope", "mangohud", "supertuxkart")
     missing = [tool for tool in tools if not shutil.which(tool)]
     if missing:
@@ -160,9 +165,13 @@ def main():
                      "docs/runbooks/scheduler-comparison.md")
     jobs = len(os.sched_getaffinity(0))
     print(os.uname().release, jobs, "jobs", subprocess.check_output(["rustc", "-V"], text=True))
-    cases = CASES if args.compare else [BASE]
+    cases = FLASH if args.flash else CASES if args.compare else [base]
+    orders = [cases[i:] + cases[:i] for i in range(len(cases))]
+    if args.flash:
+        orders += [order[::-1] for order in orders]
+    total = len(orders) * len(cases)
     data = {k: [] for k in cases}
-    if args.compare:
+    if total > 1:
         checkpoint = Path(os.environ["XDG_RUNTIME_DIR"]) / "scheduler-bench.json"
         identity = [os.path.realpath("/run/current-system"), sorted(os.sched_getaffinity(0)),
                     *[os.path.realpath(shutil.which(t)) for t in tools]]
@@ -176,33 +185,33 @@ def main():
     with tempfile.TemporaryDirectory() as tmp:
         folder = Path(tmp)
         prepare(folder, jobs)
-        for i in range(len(cases)):
-            for case in cases[i:] + cases[:i]:
+        for i, order in enumerate(orders):
+            for case in order:
                 if len(data[case]) > i:
                     continue
                 quiet()
                 print("Round", i+1, case, flush=True)
                 try:
-                    select(case)
+                    select(case, base)
                     row, frames = race(folder, jobs)
                     if not check(case):
                         raise SystemExit("Scheduler changed; discard run")
                     data[case].append((row, frames))
-                    if args.compare:
+                    if total > 1:
                         tmpfile = checkpoint.with_suffix(".tmp")
                         tmpfile.write_text(json.dumps({"identity": identity, "data": data}))
                         tmpfile.replace(checkpoint)
-                        print(f"Saved {sum(map(len, data.values()))}/25", flush=True)
+                        print(f"Saved {sum(map(len, data.values()))}/{total}", flush=True)
                 finally:
-                    if case != BASE:
-                        select(BASE)
+                    if case != base:
+                        select(base, base)
     print("scheduler runs median_s wake95_ms niri95_ms frames FPS low1 low0.1 p99_ms")
     for case, runs in data.items():
         g = sorted(x for _, frames in runs for x in frames)
         lows = [1000 / statistics.mean(g[-math.ceil(len(g)*q):]) for q in (1, .01, .001)]
         print(case, len(runs), *map(statistics.median, zip(*(r for r, _ in runs))),
               len(g), *(round(x, 3) for x in lows), g[math.ceil(.99*len(g))-1])
-    if args.compare:
+    if total > 1:
         checkpoint.unlink()
 
 

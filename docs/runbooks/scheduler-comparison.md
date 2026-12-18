@@ -8,7 +8,7 @@
 
 ## scx 1.1.5 与 scx_loader 1.2.0
 
-仓库在 [公共配置](../../modules/system/common.nix) 中声明 `scx_lavd` + `Auto`。下表按 [loader 内置参数](https://github.com/sched-ext/scx-loader/blob/v1.2.0/crates/scx_loader/src/config.rs#L358-L393) 比较；自定义配置下，[`SchedulerModeArgs`](https://github.com/sched-ext/scx-loader/blob/v1.2.0/crates/scx_loader/README.md) 可查询各模式实际解析出的参数。
+仓库在 [公共配置](../../modules/system/common.nix) 中声明 `scx_flash` + `Auto`。下表按 [loader 内置参数](https://github.com/sched-ext/scx-loader/blob/v1.2.0/crates/scx_loader/src/config.rs#L358-L393) 比较；自定义配置下，[`SchedulerModeArgs`](https://github.com/sched-ext/scx-loader/blob/v1.2.0/crates/scx_loader/README.md) 可查询各模式实际解析出的参数。
 
 | 调度器 / loader 模式 | 启动参数 | 调度机制 |
 | --- | --- | --- |
@@ -21,16 +21,25 @@
 
 ## 本机数据与建议
 
-**两台主机暂时保留 `scx_lavd` + `Auto`。首选对照是 BPFLand Auto。**
-它的短突发和唤醒机制适合验证「持续编译时能否更快处理交互任务」，
-但游戏主线程也可能持续计算，不能由此推断游戏低帧会改善。
-LAVD Gaming 用来分离核心整合的影响，Flash 用来比较不同队列策略，
-关闭 sched_ext 则检验加载额外调度器是否值得。`scx_eevdf` 仍是 BPF
-调度器，不能代替原生对照。
+**共享默认值选 Flash Auto。** Desktop（7800X3D、RX 9060 XT、内核
+7.3.9-cachyos）五轮轮换，共 25 次。Rust 1.99.1 全并发编译 112 个对象，
+同时运行 100 Hz 无窗口 SuperTuxKart。耗时和延迟为五轮中位数，游戏指标
+合并每组约 2500 帧。原生组关闭 sched_ext，未使用 `scx_eevdf`。
 
-Desktop 和 Framework 的 Nix 求值均为内核 7.3.9、LAVD Auto。
-Desktop 实际运行 `lavd_1.1.5_x86_64_unknown_linux_gnu`；上表参数经
-`scxctl modes -s 名称 --show-args` 核对。Framework 未做实机测试。
+| 调度器 | 编译 s | 唤醒 P95 ms | Niri P95 ms | 1% Low FPS | 0.1% Low FPS | 帧时间 P99 ms |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| LAVD Auto | 14.328 | 1.850 | 0.896 | 81.05 | 73.99 | 11.91 |
+| BPFLand Auto | 14.379 | 0.064 | 0.131 | 63.68 | 43.28 | 13.48 |
+| LAVD Gaming | 14.322 | 1.853 | 0.728 | 81.86 | 75.44 | 11.85 |
+| Flash Auto | 14.418 | 0.890 | 0.216 | 87.44 | 81.28 | 11.04 |
+| 原生 | 14.594 | 0.178 | 0.717 | 70.32 | 60.69 | 13.19 |
+
+Flash 保留 LAVD Auto 的 99.4% 编译吞吐，Niri P95 降低 75.9%，1% Low
+提升 7.9%。唤醒 P95 未达到 0.5 ms。BPFLand 的交互延迟更低，但游戏低帧
+回退。外部负载有波动，0.1% Low 只覆盖最慢三帧。Framework 尚无实机结果。
+先使用默认并发，不叠加 `bg-build`。
+
+### 之前的 LAVD 编译并发对照
 
 Desktop（7800X3D、RX 9060 XT）已完成六轮编译并发对照，覆盖三种策略的全部排列。
 下表使用独立 Rust 1.100.1 编译 112 个对象，每个含 550 个生成函数，
@@ -47,7 +56,7 @@ Desktop（7800X3D、RX 9060 XT）已完成六轮编译并发对照，覆盖三�
 14 路在六轮中都降低了唤醒 P95，Niri 三轮改善、一次持平，1% Low 五轮改善。
 最低单轮相对吞吐为 94.8%。0.1% Low 略降，每组只取最慢三帧；
 唤醒和 Niri 的中位数仍未达标。Desktop 优先按需使用 `-j14`，暂不把
-固定线程数或亲和性写入共享配置。
+固定线程数或亲和性写入共享配置。这组结论不能直接套用到 Flash。
 
 在终端认证后，首次 16 路 Rust 1.99.1 对照中，LAVD / BPFLand 耗时
 15.533 / 15.535 秒，唤醒 P95 为 1.738 / 0.067 ms，Niri P95 为
@@ -73,7 +82,7 @@ nix shell '.#nixosConfigurations.desktop.pkgs.'{python3,rustc,gnumake,gamescope,
 样本写入 `$XDG_RUNTIME_DIR/scheduler-bench.json`。中断后同一登录会话
 重跑原命令即可续测；需重测时移走该文件。看到 `Saved 25/25` 和五行
 汇总后才算完成，脚本会清除断点。保持功耗模式一致，勿跨版本比较耗时。
-每个非默认样本结束后尝试恢复 LAVD Auto。若终端异常退出，运行
+每个非默认样本结束后按 `/etc/scx_loader.toml` 恢复默认配置。若终端异常退出，运行
 `sudo scxctl restore`，用 `scxctl get` 和
 `cat /sys/kernel/sched_ext/root/ops` 确认。
 
@@ -82,5 +91,22 @@ nix shell '.#nixosConfigurations.desktop.pkgs.'{python3,rustc,gnumake,gamescope,
 唤醒和 Niri P95 分别 ≤0.5 和 ≤0.3 ms。候选还需单独复测
 [100 Hz Vulkan 提交](desktop-gpu.md#check-rendering-before-pinning-a-gpu)
 P95 ≤10.5 ms、音频错误、空闲功耗和 Framework 电池续航。
-无窗口游戏不能测输入到显示延迟。只有复测通过后才考虑在公共声明中
-仅将 `default_sched` 改为 `"scx_bpfland"`，保留 `default_mode = "Auto"`。
+无窗口游戏不能测输入到显示延迟。
+
+## Flash 激活与复测
+
+手动 `switch` 后检查 `scxctl get` 和 `cat /sys/kernel/sched_ext/root/ops`，
+应显示 Flash Auto 和 `flash_` 前缀。若 `/etc/scx_loader.toml` 已为
+`scx_flash` 但仍运行 LAVD，执行 `sudo systemctl restart scx_loader.service`
+后再次检查。临时回退：`sudo scxctl switch -s lavd -m auto`。
+
+将上面命令的 `--compare` 换成 `--flash`，只对比 Auto、Gaming 和 PowerSave，
+六轮覆盖三种模式的全部排列，共 18 个样本。Gaming 和 LowLatency 均为
+`-m performance`，无需重复。用 `scxctl modes -s flash --show-args` 核对。
+Framework 运行时将命令中的 `desktop` 换成 `framework`。
+
+空闲功耗另测：固定电源配置、屏幕亮度与外设，分别用
+`sudo scxctl switch -s flash -m auto` 和 `sudo scxctl switch -s lavd -m auto`
+轮换五对。每次稳定两分钟后，运行 `python3 scripts/perf.py --sensors --runs 300`。
+Framework 拔电后用电池放电功率，Desktop 用插座功率计，GPU 读数仅供参考。
+最后执行 `sudo scxctl restore` 并确认 Flash Auto。
