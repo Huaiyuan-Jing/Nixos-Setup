@@ -58,3 +58,24 @@ work handed off to the Nix daemon. Omit the prefix to use the default.
    no cap and one cap at a time; avoid stacking limiters. Use a temporary
    `nix shell ".#nixosConfigurations.$(hostname).pkgs.mangohud"` for native
    Vulkan clients. Test Gamescope separately, keeping resolution fixed.
+
+## Acceptance checks
+
+In another terminal, run `python3 scripts/perf.py --sensors --runs 60`
+alongside the workload. Compare the same machine and power profile after
+warm-up. CPU0 is one sampled clock, not the package average. GPU watts are
+not system power. On battery, compare energy for equal work at the same
+brightness and charge state. Missing readings are not zero. Check `pw-top`
+for new errors on active streams.
+
+For a release check, verify `bg-build nproc` gives one fewer CPU than
+`nproc` in an unrestricted shell and never expands a restricted mask. Run
+the workload with and without the prefix. Prefer the ordinary command if
+throughput drops by more than 10% or foreground latency doesn't improve.
+On a hybrid CPU the advertised max frequency is only a hint; retest there
+instead of extrapolating desktop results.
+
+For `nix build` use the separate jobs/cores experiment above. Changing
+the scheduling policy of the submitting shell cannot set the affinity of
+the daemon's workers. Avoid concurrent load generators when another build
+is already running; label passive samples separately from paired runs.

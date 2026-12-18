@@ -63,7 +63,7 @@ in {
     nodejs # Archify
     python3
     (writeShellScriptBin "bg-build" ''
-      exec ${python3}/bin/python3 ${./bg-build.py} "$@"
+      exec ${python3}/bin/python3 -I ${./bg-build.py} "$@"
     '')
     rtk
     inputs.bypy-nix.packages.${pkgs.stdenv.hostPlatform.system}.default

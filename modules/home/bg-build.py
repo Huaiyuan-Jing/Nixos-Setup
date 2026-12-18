@@ -12,11 +12,16 @@ def max_frequency(cpu):
         return 0
 
 
-if len(sys.argv) < 2:
-    sys.exit("Usage: bg-build COMMAND [ARG ...]")
+if len(sys.argv) < 2 or sys.argv[1] == "--help":
+    print("Usage: bg-build COMMAND [ARG ...]\n" + __doc__)
+    sys.exit(0 if len(sys.argv) > 1 else 2)
 
 allowed = os.sched_getaffinity(0)
 if len(allowed) > 1:
     reserved = max(sorted(allowed), key=max_frequency)
     os.sched_setaffinity(0, allowed - {reserved})
-os.execvp(sys.argv[1], sys.argv[1:])
+try:
+    os.execvp(sys.argv[1], sys.argv[1:])
+except OSError as error:
+    print(f"bg-build: {sys.argv[1]}: {error.strerror}", file=sys.stderr)
+    sys.exit(127 if isinstance(error, FileNotFoundError) else 126)
