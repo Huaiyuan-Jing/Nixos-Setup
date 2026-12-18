@@ -2,14 +2,16 @@
 # non-interactive zsh (sourcing this file must not run fastfetch or touch the
 # GPG agent).
 if [[ -o interactive ]]; then
-  # Avoid walking Nix profiles on every shell start. Plain fastfetch still counts them.
-  fastfetch --structure-disabled packages
+  # Leave package counts and version probes to an explicit fastfetch.
+  fastfetch --structure-disabled packages --detect-version false
 
   # Set GPG_TTY before refreshing the agent: Home Manager exports it later in
   # .zshrc, and services.gpg-agent only refreshes the startup TTY when SSH
   # support is enabled.
-  export GPG_TTY="$(tty)"
-  gpg-connect-agent updatestartuptty /bye >/dev/null 2>&1
+  if [[ -n $TTY && -c $TTY ]]; then
+    export GPG_TTY=$TTY
+    gpg-connect-agent updatestartuptty /bye >/dev/null 2>&1
+  fi
 
   # Fish-style history substring search on Up/Down is wired by
   # programs.zsh.historySubstringSearch in zsh.nix.

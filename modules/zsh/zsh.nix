@@ -82,6 +82,8 @@ in {
   programs.zsh = {
     enable = true;
     enableCompletion = true;
+    # Sort completion filenames bytewise only during discovery; retain compaudit.
+    completionInit = "autoload -U compinit && LC_ALL=C compinit";
     autosuggestion = {
       enable = true;
       highlight = "fg=8";
