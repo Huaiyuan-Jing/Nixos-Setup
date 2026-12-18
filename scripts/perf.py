@@ -131,18 +131,51 @@ def under_load(command):
             print(label, *(f"{values[math.ceil(len(values)*q)-1]:.3f}" for q in (.5, .95, .99, 1)))
 
 
+def sensors(samples):
+    """Sample separately from latency probes: reading sensors can block."""
+    files = {}
+    for sensor in sorted(Path("/sys/class/hwmon").glob("hwmon*")):
+        name = (sensor / "name").read_text().strip()
+        if name in ("k10temp", "coretemp"):
+            files[f"{name}-{sensor.name}°C"] = (sensor / "temp1_input", 1000)
+        if name in ("amdgpu", "xe", "i915"):
+            for path in sensor.glob("power*_average"):
+                files[f"{name}-{sensor.name}-{path.stem}W"] = (path, 1_000_000)
+    for path in Path("/sys/class/power_supply").glob("BAT*/power_now"):
+        files[f"{path.parent.name}W"] = (path, 1_000_000)
+    files["cpu0-MHz"] = (Path("/sys/devices/system/cpu/cpu0/cpufreq/scaling_cur_freq"), 1000)
+    print("elapsed_s", *files, flush=True)
+    start = time.monotonic()
+    for i in range(samples):
+        time.sleep(max(0, start + i - time.monotonic()))
+        row = []
+        for path, scale in files.values():
+            try:
+                row.append(f"{int(path.read_text()) / scale:.1f}")
+            except (OSError, ValueError):
+                row.append("-")
+        print(f"{time.monotonic()-start:.1f}", *row, flush=True)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--runs", type=int, default=20)
     parser.add_argument("--zshrc", type=Path, default=Path.home() / ".zshrc")
-    parser.add_argument("--cpu", action="store_true", help="test one logical CPU under contention only")
-    parser.add_argument("--during", nargs=argparse.REMAINDER, help="measure the desktop while running COMMAND ...")
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--cpu", action="store_true", help="test one logical CPU under contention only")
+    mode.add_argument("--during", nargs=argparse.REMAINDER, help="measure the desktop while running COMMAND ...")
+    mode.add_argument("--sensors", action="store_true", help="sample temperatures, clocks and available power at 1 Hz")
     args = parser.parse_args()
     if args.runs < 1:
         parser.error("--runs must be positive")
     host = os.uname().nodename
     print(host, os.uname().release, Path("/run/current-system").resolve().name)
-    if args.during:
+    if args.sensors:
+        sensors(args.runs)
+        return
+    if args.during is not None:
+        if not args.during:
+            parser.error("--during needs a command")
         under_load(args.during)
         return
     if args.cpu:
