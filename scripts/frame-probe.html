@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>Browser frame probe</title>
+<style>
+  body { font: 18px/1.6 system-ui; color: #dbe3ee; background: #17202a; margin: 0 auto; max-width: 52rem }
+  header { position: sticky; top: 0; background: #17202a; padding: 1rem; border-bottom: 1px solid #8094ab }
+  output { display: block; font-variant-numeric: tabular-nums }
+  button, input { font: inherit }
+  input { width: 5rem }
+  main { padding: 1rem; color: #9bb5c8 }
+</style>
+<header>
+  <label>Display Hz <input type="number" min="1" max="1000" value="100"></label>
+  <button>Measure 5 seconds</button>
+  <output aria-live="polite">Keep this window visible throughout the run.</output>
+</header>
+<main></main>
+<script>
+const button = document.querySelector("button");
+const output = document.querySelector("output");
+const rate = document.querySelector("input");
+document.querySelector("main").innerHTML = Array.from({length: 300},
+  (_, i) => `<div>${i + 1} · Frame timing sample — ABC abc 0123456789</div>`).join("");
+button.onclick = () => {
+  if (!rate.reportValidity() || !rate.value) return;
+  const budget = 1000 / rate.valueAsNumber;
+  button.disabled = rate.disabled = true;
+  output.textContent = "Measuring consecutive animation callbacks…";
+  let start, last;
+  const gaps = [];
+  let hidden = document.hidden;
+  function visibility() { hidden ||= document.hidden; }
+  document.addEventListener("visibilitychange", visibility);
+  function frame() {
+    const now = performance.now();
+    start ??= now;
+    if (last !== undefined) gaps.push(now - last);
+    last = now;
+    if (!hidden && now - start < 5000) {
+      scrollTo(0, 1500 * (1 - Math.cos((now - start) / 500)));
+      requestAnimationFrame(frame);
+      return;
+    }
+    document.removeEventListener("visibilitychange", visibility);
+    if (hidden) {
+      output.textContent = "Window hidden. Discard this run.";
+    } else {
+      gaps.sort((a,b) => a-b);
+      const ms = [.5, .95, .99, 1].map(q => gaps[Math.ceil(q * gaps.length)-1].toFixed(2));
+      const late = gaps.filter(t => t > 1.5 * budget).length;
+      output.textContent = `P50/95/99/max: ${ms.join(" / ")} ms · late: ${late}/${gaps.length}`;
+    }
+    button.disabled = rate.disabled = false;
+    scrollTo(0, 0);
+  }
+  requestAnimationFrame(frame);
+};
+</script>
+</html>
