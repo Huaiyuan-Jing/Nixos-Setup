@@ -21,11 +21,18 @@
     devices = folder.devices or deviceNames;
     ignorePerms = true;
     ignorePatterns = ignores.${name};
+    fsWatcherEnabled = true;
+    # Fractional seconds: batch adjacent writes briefly, then pull immediately.
+    fsWatcherDelayS = 0.03;
+    pullerDelayS = 0;
+    rescanIntervalS = folder.rescanIntervalS or 3600;
   }) {
     Documents.id = "default";
     Code = {
       id = "ajz7t-ucwpu";
       devices = codePeers;
+      # A full walk takes several minutes; use it to catch missed events.
+      rescanIntervalS = 6 * 3600;
     };
     CalibreLib.id = "wkcpg-nj4tv";
   };
@@ -41,6 +48,9 @@
       ${seed} ${lib.escapeShellArg "${folder.path}/.stignore"}
   '') folders);
 in {
+  # Give bursty worktree creation and removal more event queue headroom.
+  config.boot.kernel.sysctl."fs.inotify.max_queued_events" = 65536;
+
   # First scan may start before syncthing-init posts ignorePatterns.
   config.system.activationScripts."syncthing-ignores" = lib.stringAfter ["users"] seedScript;
 
