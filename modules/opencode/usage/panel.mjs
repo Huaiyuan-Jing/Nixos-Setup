@@ -12,12 +12,18 @@ export function ordered(readings, current) {
   return visible.includes(current) ? [current, ...visible.filter(id => id !== current)] : visible;
 }
 
+export function usageHint(reading) {
+  if (reading.status === "expired") return "Expired · open claude → /usage";
+  if (reading.planOnly) return reading.status === "login" ? "Reconnect Codex (legacy)" : "ChatGPT → Settings → Usage";
+  return reading.status === "login" ? "Login required" : "Usage unavailable";
+}
+
 const percentFormat = new Intl.NumberFormat("en-US", { maximumFractionDigits: 1 });
 export function footer(reading) {
   if (reading?.status !== "ready") return "";
   const first = reading.windows?.[0];
   const value = first ? `${first.label} ${percentFormat.format(first.usedPercent)}% used` : reading.balances?.[0];
-  return value ? value + (reading.cached ? " (cached)" : "") : "";
+  return value ? (reading.planOnly ? "Plan · " : "") + value + (reading.cached ? " (cached)" : "") : "";
 }
 const timeFormat = new Intl.DateTimeFormat("en-US", {
   month: "short", day: "numeric", hour: "2-digit", minute: "2-digit", hourCycle: "h23",

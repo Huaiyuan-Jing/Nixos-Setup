@@ -153,3 +153,20 @@ test("a rejected Claude login clears the cached reading even if the window is st
   response = { status: "error" };
   assert.deepEqual(await read(signal), { status: "unavailable" });
 });
+
+test("local Claude expiry skips HTTP, drops cached usage and picks up native renewal", async () => {
+  const credentials = { token: "original", expiresAt: Date.now() + 60000 };
+  const calls = [];
+  const read = claudeReader(async () => credentials, async token => {
+    calls.push(token);
+    return { status: "ok", usage: { windows: [{ label: "weekly", usedPercent: 42, resetsAt: Date.now() + 60000 }] } };
+  });
+  const signal = new AbortController().signal;
+  assert.equal((await read(signal)).status, "ready");
+  credentials.expiresAt = Date.now() - 1;
+  assert.deepEqual(await read(signal), { status: "expired" });
+  credentials.token = "renewed";
+  credentials.expiresAt = Date.now() + 60000;
+  assert.equal((await read(signal)).status, "ready");
+  assert.deepEqual(calls, ["original", "renewed"]);
+});

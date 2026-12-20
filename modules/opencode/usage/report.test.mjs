@@ -40,6 +40,16 @@ test("past resets never show negative durations", () => {
   assert.equal(report({ openai }).split("\n")[1], "openai: weekly 100% (resets now)");
 });
 
+test("the shared plan is not an app quota and a stale Claude session has a renewal hint", () => {
+  const text = report({
+    openai: { status: "ready", planOnly: true, windows: [{ label: "weekly", usedPercent: 45, resetsAt: null }] },
+    "claude-agent": { status: "expired" },
+  });
+  assert.match(text, /openai: weekly 45% .*Codex plan; app limits may differ/);
+  assert.match(text, /claude-agent: expired .*claude → \/usage/);
+  assert.match(report({ openai: { status: "unavailable", planOnly: true } }), /ChatGPT → Settings → Usage/);
+});
+
 test("no connections produce one explanatory line", () => {
   const line = "No plan usage available: no provider is connected on this host.";
   assert.equal(report({}), line);

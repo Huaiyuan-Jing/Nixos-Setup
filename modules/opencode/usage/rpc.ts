@@ -1,9 +1,10 @@
 import { Rpc } from "@opencode/plugin/rpc";
 
 export type Reading = {
-  status: "ready" | "login" | "unavailable" | "hidden";
+  status: "ready" | "login" | "expired" | "unavailable" | "hidden";
   balances?: string[];
   cached?: boolean;
+  planOnly?: boolean;
   plan?: string | null;
   windows?: { label: string; usedPercent: number; resetsAt: number | null }[];
 };
@@ -23,7 +24,8 @@ export const Usage = Rpc.define({
         additionalProperties: false,
         required: ["status"],
         properties: {
-          status: { type: "string", enum: ["ready", "login", "unavailable", "hidden"] },
+          status: { type: "string", enum: ["ready", "login", "expired", "unavailable", "hidden"] },
+          planOnly: { type: "boolean" },
           balances: { type: "array", items: { type: "string" } },
           plan: { anyOf: [{ type: "string" }, { type: "null" }] },
           windows: {

@@ -120,11 +120,14 @@ export function claudeReader(read = readCredentials, request = fetchUsage) {
       last = undefined;
       return { status: "hidden" };
     }
+    if (Number.isFinite(credentials.expiresAt) && credentials.expiresAt <= Date.now()) {
+      last = undefined;
+      return { status: "expired" };
+    }
     // In-memory cache guard only: never retain the credential with the reading.
     const identity = createHash("sha256").update(credentials.token).digest("hex");
     if (identity !== last?.identity) last = undefined;
-    const result = Number.isFinite(credentials.expiresAt) && credentials.expiresAt <= Date.now()
-      ? { status: "auth" } : await request(credentials.token, signal);
+    const result = await request(credentials.token, signal);
     if (result.status === "auth") {
       last = undefined;
       return { status: "login" };

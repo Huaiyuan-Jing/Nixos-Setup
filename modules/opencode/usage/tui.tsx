@@ -3,7 +3,7 @@ import { Plugin } from "@opencode/plugin/tui";
 import { createSignal, For, Show } from "solid-js";
 import { claudeReader } from "./claude.mjs";
 import { openDesignReader, workspace } from "./opendesign.mjs";
-import { createPoller, footer, formatWindow, names, ordered } from "./panel.mjs";
+import { createPoller, footer, formatWindow, names, ordered, usageHint } from "./panel.mjs";
 import { goUsage } from "./providers.mjs";
 import { Usage, type Reading } from "./rpc.ts";
 
@@ -48,7 +48,7 @@ export default Plugin.define({
         <box flexDirection="column" marginTop={1}>
           <box onMouseUp={event => { if (event.button === 0) toggle(id); }}>
             <text fg={active() === id ? theme().hue.accent[context.themeMode === "light" ? 300 : 200] : text().base}>
-              {collapsed[id] ? "▶ " : "▼ "}<b>{names[id]}</b>
+              {collapsed[id] ? "▶ " : "▼ "}<b>{reading().planOnly ? "Codex plan" : names[id]}</b>
               <Show when={reading().plan}>
                 <span style={{ fg: text().muted }}> [{reading().plan}]</span>
               </Show>
@@ -60,7 +60,7 @@ export default Plugin.define({
           <Show when={!collapsed[id]}>
             <Show when={reading().status !== "ready"}>
               <text fg={text().muted}>
-                {reading().status === "login" ? "  Login required" : "  Usage unavailable"}
+                {"  "}{usageHint(reading())}
               </text>
             </Show>
             <For each={reading().balances}>{balance => <text fg={text().base}>{"  "}{balance}</text>}</For>

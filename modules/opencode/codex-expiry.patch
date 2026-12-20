@@ -1,0 +1,22 @@
+--- a/packages/core/src/integration.ts
++++ b/packages/core/src/integration.ts
+@@ -794,9 +794,16 @@
+           if (!credential) return undefined
+           if (credential.value.type !== "oauth") return credential.value
+           const refresh = implementationFor(credential.integrationID, credential.value.methodID)?.refresh
+-          if (!refresh || !Credential.expiring(credential.value, yield* Clock.currentTimeMillis))
+-            return credential.value
+-          return yield* authorize(credentials.refresh(credential.id, { stale: Credential.expiring, refresh }))
++          // The Codex usage endpoint can return token_expired before expires_in.
++          // Recheck the rejected expiry under the normal credential refresh lock.
++          const rejected = "rejectedCodexExpiry" in connection ? connection.rejectedCodexExpiry : undefined
++          const stale = (value: Credential.OAuth, now: number) =>
++            Credential.expiring(value, now) ||
++            (credential.integrationID === "openai" &&
++              (value.methodID === "chatgpt-browser" || value.methodID === "chatgpt-headless") &&
++              value.expires > 0 && value.expires === rejected)
++          if (!refresh || !stale(credential.value, yield* Clock.currentTimeMillis)) return credential.value
++          return yield* authorize(credentials.refresh(credential.id, { stale, refresh }))
+         }),
+         key: Effect.fn("Integration.connection.key")(function* (input) {
+           const method = state

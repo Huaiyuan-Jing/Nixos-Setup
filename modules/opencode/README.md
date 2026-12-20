@@ -37,8 +37,18 @@ Allow discovery to finish before counting. RTK is a per-host plugin; use
 
 `/usage-toggle` controls visibility; `/usage-refresh` requests a refresh.
 The `plan_usage` tool reads limits on the server host. Readings cache for
-60 seconds. The TUI and server can use different local logins. Run `claude`
-to renew Claude Code's login and `vela login` for OpenDesign.
+60 seconds. The TUI and server can use different local logins. When Claude
+shows `Expired`, open `claude` and run `/usage` there to renew its login.
+Use `vela login` for OpenDesign.
+
+With **Sign in with ChatGPT** active, `Codex plan` uses the other saved OpenAI
+OAuth connection only if it is unambiguous, uses Codex browser or device login,
+and matches the signed-in email. The ChatGPT login stays active for inference.
+These are Codex plan windows; check [ChatGPT Settings → Usage](https://chatgpt.com/settings/usage)
+for app-specific limits or when no matching connection is available.
+OpenCode owns renewal, including one retry for an early `token_expired`
+response via `codex-expiry.patch`. If the Codex login needs reconnecting,
+use `/connect` → OpenAI and select the intended active account afterwards.
 
 ## OpenDesign GO Plus model discovery
 

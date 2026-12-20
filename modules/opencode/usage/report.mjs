@@ -1,4 +1,4 @@
-import { ordered } from "./panel.mjs";
+import { ordered, usageHint } from "./panel.mjs";
 
 const percent = new Intl.NumberFormat("en-US", { maximumFractionDigits: 1 });
 
@@ -13,8 +13,10 @@ function reset(at, now, clock) {
 }
 
 function body(reading, now, clock) {
-  if (reading.status === "login") return "login required";
-  if (reading.status !== "ready") return "usage unavailable";
+  if (reading.status !== "ready") {
+    const hint = usageHint(reading);
+    return reading.planOnly ? hint : hint[0].toLowerCase() + hint.slice(1);
+  }
   if (reading.windows?.length) {
     return reading.windows.map(({ label, usedPercent, resetsAt }) =>
       `${label} ${percent.format(usedPercent)}% (${reset(resetsAt, now, clock)})`).join("; ");
@@ -34,7 +36,8 @@ export function formatReport(readings, now, timeZone) {
   for (const id of ids) {
     const reading = readings[id];
     const plan = reading.plan ? ` [${reading.plan}]` : "";
-    lines.push(`${id}${plan}: ${body(reading, now, clock)}${reading.cached ? " (cached)" : ""}`);
+    const scope = reading.planOnly && reading.status === "ready" ? " (Codex plan; app limits may differ)" : "";
+    lines.push(`${id}${plan}: ${body(reading, now, clock)}${scope}${reading.cached ? " (cached)" : ""}`);
   }
   return lines.join("\n");
 }

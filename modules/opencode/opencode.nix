@@ -8,8 +8,11 @@
   matt = "${inputs.matt-skills}/skills";
   uiux = "${inputs.uiux-skills}/.claude/skills";
 
-  # Only extend transcript clicks; auth and other browser flows stay HTTP-only.
   opencode = pkgs.opencode.overrideAttrs (old: {
+    # Let the usage reader report an early Codex expiry to OpenCode's locked
+    # OAuth renewal path. The plugin never rotates or saves credentials itself.
+    patches = (old.patches or []) ++ [./codex-expiry.patch];
+    # Only extend transcript clicks; auth and other browser flows stay HTTP-only.
     postPatch = (old.postPatch or "") + ''
       cp ${./local-link.mjs} packages/tui/src/ui/local-link.mjs
       substituteInPlace packages/tui/src/app.tsx \
