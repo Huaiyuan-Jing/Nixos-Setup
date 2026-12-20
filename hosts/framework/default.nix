@@ -1,5 +1,6 @@
 {
   inputs,
+  options,
   pkgs,
   ...
 }: {
@@ -10,6 +11,15 @@
   ];
 
   services.automatic-timezoned.enable = true;
+  # The time zone service runs its own GeoClue agent, even with GNOME installed.
+  services.geoclue2.whitelistedAgents =
+    options.services.geoclue2.whitelistedAgents.default ++ ["geoclue-demo-agent"];
+  # GeoClue 2.8 needs an explicit IP backend for city-level lookups.
+  environment.etc."geoclue/conf.d/50-ip.conf".text = ''
+    [ip]
+    method=ichnaea
+  '';
+
   services.upower.enable = true;
   services.power-profiles-daemon.enable = true;
   powerManagement.powertop.enable = true;
