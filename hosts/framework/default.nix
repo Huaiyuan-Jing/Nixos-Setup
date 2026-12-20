@@ -9,6 +9,7 @@
     inputs.nixos-hardware.nixosModules.framework-intel-core-ultra-series3
   ];
 
+  services.automatic-timezoned.enable = true;
   services.upower.enable = true;
   services.power-profiles-daemon.enable = true;
   powerManagement.powertop.enable = true;
