@@ -17,6 +17,7 @@ input {
 // On-demand VRR lets the Framework panel use PSR when idle.
 output "eDP-1" {
     mode "2880x1920@120.000"
+    position x=0 y=0
     variable-refresh-rate on-demand=true
 }
 include "./cfg/layout.kdl"
