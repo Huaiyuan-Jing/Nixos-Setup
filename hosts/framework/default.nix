@@ -25,6 +25,8 @@
 
   services.fprintd.enable = true;
 
+  hardware.xpadneo.enable = true;
+
   hardware.graphics = {
     enable = true;
     enable32Bit = true;
