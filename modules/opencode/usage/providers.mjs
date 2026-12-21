@@ -62,7 +62,13 @@ async function commandCode(get) {
     const total = amounts.reduce((sum, amount) => sum + amount);
     if (total > 0 && Number.isFinite(total)) windows.push({ label: "monthly", usedPercent: spent / total * 100, resetsAt: null });
   }
-  return ready(windows);
+  // Keep the panel's combined balance, but do not budget purchased credits.
+  const reading = ready(windows);
+  if (reading.status === "ready") {
+    reading.subscriptionUsed = valid(spent) && valid(balance?.monthlyCredits) && balance.monthlyCredits > 0
+      ? spent / (spent + balance.monthlyCredits) * 100 : null;
+  }
+  return reading;
 }
 
 // The RPC takes a provider ID, never a target URL or a credential.

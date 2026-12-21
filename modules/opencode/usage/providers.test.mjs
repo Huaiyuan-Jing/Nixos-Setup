@@ -24,7 +24,7 @@ test("Command Code uses the selected organization and counts purchased credits o
   };
   const result = await readProvider("commandcode", connection, signal, request);
   assert.deepEqual(paths, ["/alpha/whoami?limits=1", "/alpha/billing/credits?orgId=a%2Fb", "/alpha/usage/summary?orgId=a%2Fb"]);
-  assert.deepEqual(result, { status: "ready", windows: [
+  assert.deepEqual(result, { status: "ready", subscriptionUsed: 25 / 95 * 100, windows: [
     { label: "5h", usedPercent: 25, resetsAt: 1893640200000 },
     { label: "weekly", usedPercent: 0, resetsAt: null },
     { label: "monthly", usedPercent: 25, resetsAt: null },
@@ -38,6 +38,7 @@ test("personal account keeps valid windows when the summary is unavailable", asy
     throw new Error("offline");
   });
   assert.deepEqual(result.windows.map(w => w.label), ["5h", "weekly"]);
+  assert.equal(result.subscriptionUsed, null);
 });
 
 test("Command Code never masks a rejected login with partial billing data", async () => {
