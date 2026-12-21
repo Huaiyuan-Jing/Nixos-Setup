@@ -2,7 +2,6 @@ import { Plugin } from "@opencode/plugin";
 import { Usage } from "./rpc.ts";
 import { readProvider } from "./providers.mjs";
 import { createUsageCache, planUsageTool, serverReaders } from "./tool.mjs";
-import { policy, routing } from "./routing.mjs";
 
 export default Plugin.define({
   id: Usage.id,
@@ -29,7 +28,5 @@ export default Plugin.define({
         : undefined,
     }));
     await context.tool.transform(editor => editor.add(planUsageTool({ cache })));
-    const mode = policy(context.location.directory);
-    if (mode) return routing(context, cache, mode);
   },
 });

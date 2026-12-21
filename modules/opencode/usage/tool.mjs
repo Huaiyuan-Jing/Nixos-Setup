@@ -80,7 +80,7 @@ export function createUsageCache(readers, { ttlMs = 60_000, timeoutMs = 15_000, 
 export function planUsageTool({ cache, now = Date.now, timeZone }) {
   return {
     name: "plan_usage",
-    description: "Report the current usage of the user's model plans. For each connected provider, keyed by its OpenCode provider ID (the providerID in a subagent model such as openai/<model>), it lists the share used of each limit window and when it resets, or the remaining balance of pay-as-you-go accounts. Call it before choosing a model for a subagent. Readings refresh at most once per minute.",
+    description: "Report all connected plans by OpenCode provider ID: percentage used and reset time per limit window, or remaining pay-as-you-go balances. Readings refresh at most once per minute.",
     input: { type: "object", properties: {}, additionalProperties: false },
     options: { codemode: false },
     async execute(_input, context) {

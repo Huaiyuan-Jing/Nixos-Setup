@@ -26,6 +26,7 @@ export const Usage = Rpc.define({
         properties: {
           status: { type: "string", enum: ["ready", "login", "expired", "unavailable", "hidden"] },
           planOnly: { type: "boolean" },
+          subscriptionUsed: { anyOf: [{ type: "number" }, { type: "null" }] },
           balances: { type: "array", items: { type: "string" } },
           plan: { anyOf: [{ type: "string" }, { type: "null" }] },
           windows: {

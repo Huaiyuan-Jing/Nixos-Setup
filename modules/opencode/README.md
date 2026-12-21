@@ -36,8 +36,9 @@ Allow discovery to finish before counting. RTK is a per-host plugin; use
 ## Usage panel
 
 `/usage-toggle` controls visibility; `/usage-refresh` requests a refresh.
-The `plan_usage` tool reads limits on the server host. Readings cache for
-60 seconds. The TUI and server can use different local logins. When Claude
+`plan_usage` reports all connected plans and pay-as-you-go balances from
+the server, cached for 60 seconds. The TUI and server can use different
+local logins. When Claude
 shows `Expired`, open `claude` and run `/usage` there to renew its login.
 Use `vela login` for OpenDesign.
 
@@ -64,46 +65,5 @@ that check. Preflight is advisory, not a spending cap. After `/reload`, let
 background discovery finish before checking `/models`. On 401/403 reconnect
 the key and check the workspace. Temporary outages can reuse approved IDs
 for the same account and workspace for up to 24 hours.
-
-## Subscription routing
-
-Opt in per directory in the **server user's** `~/.config/opencode/routing.json`
-(honors `XDG_CONFIG_HOME`). The longest matching absolute root wins. Use
-`/reload` after editing it; remove a root to disable. Example:
-
-```json
-{ "/home/me/Code/project": "shadow" }
-```
-
-`shadow` records recommendations without changing calls. `auto` routes new
-`general` and `explore` subagents through the available chat models in
-`usage/router.mjs`. Explicit model requests and other agents bypass routing.
-Configure the main model in the project's `opencode.jsonc`; the router
-penalizes using that provider for children. It does not switch a running
-controller. Use `plan_usage` for weekly pace (percentage points/hour),
-reservations and recent decisions. Plan limits are estimates, not spending
-caps; Codex and app limits can differ, and outside usage affects readings.
-
-Prefix the subagent description with `[scout]`, `[implement]`, `[debug]`,
-`[review]`, `[vision]` or `[expert]`. Without a prefix, the router uses the
-agent and short description. It checks every reported applicable window,
-protects 15 weekly points until the last day and shares P90 reservations
-across enabled projects on one host. No eligible model means no automatic
-launch. A running child keeps its model. After verification the parent
-calls `plan_feedback` with the child `sessionID` and `result` (`accepted`
-or `rework`). Rework requests a stronger model on the next follow-up, or a
-different top-tier model. Completion alone is not a quality vote.
-
-The private `$XDG_STATE_HOME/opencode/router/usage.sqlite` (default
-`~/.local/state/opencode/router/usage.sqlite`) records IDs, timing, token
-counts, quota snapshots, decisions and feedback, without prompt or output
-text. Opening it prunes records older than 28 days. Active steps trigger
-sampling at most once per minute per location. Each window needs at least
-three single-model intervals before fitting mixed usage. Rates are per
-100k total tokens, pooled across variants; unidentifiable models retain
-policy estimates. Five completed samples enable task-size quantiles.
-Acceptance updates a Beta prior; only low-risk scouting samples the
-posterior after ten ratings. To reset learning, disable routing, reload
-all affected locations and remove the dedicated `router` state directory.
 
 Run `node --test modules/opencode/usage/*.test.mjs` from the repository root.

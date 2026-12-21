@@ -5,6 +5,12 @@ import { formatReport } from "./report.mjs";
 const now = Date.UTC(2026, 11, 15, 14, 32);
 const report = readings => formatReport(readings, now, "UTC");
 
+test("CommandCode distinguishes subscription quota from the combined credit pool", () => {
+  const commandcode = { status: "ready", windows: [{ label: "monthly", usedPercent: 25 }] };
+  assert.match(report({ commandcode: { ...commandcode, subscriptionUsed: 90 } }), /monthly 25% .*subscription only ~90% used/);
+  assert.match(report({ commandcode: { ...commandcode, subscriptionUsed: null } }), /subscription remaining unconfirmed/);
+});
+
 test("windows show plan, share used and both reset forms in panel order", () => {
   assert.equal(report({
     "claude-agent": { status: "ready", cached: true,

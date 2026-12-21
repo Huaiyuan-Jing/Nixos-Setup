@@ -37,7 +37,10 @@ export function formatReport(readings, now, timeZone) {
     const reading = readings[id];
     const plan = reading.plan ? ` [${reading.plan}]` : "";
     const scope = reading.planOnly && reading.status === "ready" ? " (Codex plan; app limits may differ)" : "";
-    lines.push(`${id}${plan}: ${body(reading, now, clock)}${scope}${reading.cached ? " (cached)" : ""}`);
+    const subscription = reading.subscriptionUsed === undefined ? ""
+      : reading.subscriptionUsed === null ? "; subscription remaining unconfirmed"
+      : `; subscription only ~${percent.format(reading.subscriptionUsed)}% used`;
+    lines.push(`${id}${plan}: ${body(reading, now, clock)}${subscription}${scope}${reading.cached ? " (cached)" : ""}`);
   }
   return lines.join("\n");
 }
