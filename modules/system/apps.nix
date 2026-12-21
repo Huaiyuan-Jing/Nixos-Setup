@@ -45,14 +45,14 @@
   services.pcscd.enable = true;
   # OpenCode's unpacked PTY daemon expects a conventional glibc loader.
   programs.nix-ld.enable = true;
-  # Manual snapshots only; keep pruning older timeline snapshots.
   services.snapper.configs.home = {
     SUBVOLUME = "/home";
-    TIMELINE_CREATE = false;
+    TIMELINE_CREATE = true;
     TIMELINE_CLEANUP = true;
+    TIMELINE_LIMIT_HOURLY = "12";
     TIMELINE_LIMIT_DAILY = "7";
     TIMELINE_LIMIT_WEEKLY = "4";
-    TIMELINE_LIMIT_MONTHLY = "12";
+    TIMELINE_LIMIT_MONTHLY = "3";
     TIMELINE_LIMIT_YEARLY = "0";
   };
 }
