@@ -70,7 +70,10 @@ in {
         max_lines = 1000;
         max_bytes = 32768;
       };
-      instructions = ["${config.xdg.configHome}/opencode/token-economy.md"];
+      instructions = [
+        "${config.xdg.configHome}/opencode/token-economy.md"
+        "${config.xdg.configHome}/opencode/communication.md"
+      ];
       providers.opendesign = {
         name = "OpenDesign GO Plus";
         env = ["OPENDESIGN_API_KEY"];
@@ -88,6 +91,7 @@ in {
   };
 
   xdg.configFile."opencode/token-economy.md".source = ./token-economy.md;
+  xdg.configFile."opencode/communication.md".source = ./communication.md;
 
   # Retire only the old per-host pin. Let the CLI preserve the rest of cli.json.
   home.activation.retireUsageLimits = lib.hm.dag.entryAfter ["linkGeneration"] ''
