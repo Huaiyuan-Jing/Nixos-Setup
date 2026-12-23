@@ -37,6 +37,10 @@
       url = "github:Huaiyuan-Jing/bypy-nix";
       inputs.nixpkgs.follows = "nixpkgs";
     };
+    citadel = {
+      url = "github:Huaiyuan-Jing/citadel-nix";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
     # Pin skill sources independently of routine flake updates.
     matt-skills = {
       url = "github:mattpocock/skills/5b15a47f2d7150f545fbcacbfe381787fc0230dc";

@@ -1,55 +1,12 @@
 {
+  inputs,
   lib,
   osConfig,
   pkgs,
   ...
 }: let
-  # Upstream's release build: building from source needs Bun and a pinned
-  # Rust toolchain. Bump version and hash together.
-  citadel = pkgs.stdenv.mkDerivation (finalAttrs: {
-    pname = "citadel";
-    version = "0.9.1";
-    src = pkgs.fetchurl {
-      url = "https://github.com/everydaythingssoftware/citadel/releases/download/v${finalAttrs.version}/Citadel_${finalAttrs.version}_amd64.deb";
-      hash = "sha256-W+vODFdk44YtyLQrXpSjS365d6F3ak1hSDOVtwCOzJg=";
-    };
-    nativeBuildInputs = [pkgs.dpkg pkgs.autoPatchelfHook pkgs.wrapGAppsHook3];
-    buildInputs = [
-      pkgs.webkitgtk_4_1
-      pkgs.gtk3
-      pkgs.libsoup_3
-      pkgs.glib-networking
-      pkgs.openssl
-      pkgs.sqlite
-      pkgs.dbus
-      pkgs.stdenv.cc.cc.lib
-    ];
-    dontConfigure = true;
-    dontBuild = true;
-    unpackPhase = ''
-      runHook preUnpack
-      dpkg-deb -x $src .
-      runHook postUnpack
-    '';
-    installPhase = ''
-      runHook preInstall
-      mkdir -p $out
-      cp -r usr/. $out
-      runHook postInstall
-    '';
-    # pdftoppm draws covers for added PDFs.
-    preFixup = ''
-      gappsWrapperArgs+=(--prefix PATH : ${lib.makeBinPath [pkgs.poppler-utils]})
-    '';
-    meta = {
-      description = "Ebook library manager for Calibre libraries";
-      homepage = "https://citadel.page";
-      license = lib.licenses.mit;
-      platforms = ["x86_64-linux"];
-      sourceProvenance = [lib.sourceTypes.binaryNativeCode];
-      mainProgram = "Citadel";
-    };
-  });
+  # The citadel-nix flake follows upstream's stable releases.
+  citadel = inputs.citadel.packages.${pkgs.stdenv.hostPlatform.system}.default;
 
   # Syncthing carries metadata.db but no SQLite journals (ADR 0022).
   database = "${osConfig.services.syncthing.settings.folders.CalibreLib.path}/metadata.db";

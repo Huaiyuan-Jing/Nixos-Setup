@@ -52,4 +52,6 @@ Use `jj file show -r cac21e8e docs/adr/<filename>` for the full historical recor
   format; Foliate reads the books. Citadel leaves committed changes in
   `metadata.db-wal` after it quits, and Syncthing must not carry SQLite
   journals, so its launcher restores a rollback-journal database on exit.
-  Run Calibre from `nix shell` for the rare conversion.
+  Upstream publishes no flake and no release file with a stable URL, so the
+  `citadel-nix` flake repackages each stable release and routine updates
+  pick it up. Run Calibre from `nix shell` for the rare conversion.

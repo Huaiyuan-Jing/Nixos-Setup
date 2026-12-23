@@ -108,6 +108,26 @@
         "type": "github"
       }
     },
+    "citadel": {
+      "inputs": {
+        "nixpkgs": [
+          "nixpkgs"
+        ]
+      },
+      "locked": {
+        "lastModified": 1798009498,
+        "narHash": "sha256-9Gzu2nJ+cmGrJhWgKLlYpKNgNyaOnGiYb66aGrFhfWY=",
+        "owner": "Huaiyuan-Jing",
+        "repo": "citadel-nix",
+        "rev": "d686091c532e2863bd0b80f044c0648148aa4d53",
+        "type": "github"
+      },
+      "original": {
+        "owner": "Huaiyuan-Jing",
+        "repo": "citadel-nix",
+        "type": "github"
+      }
+    },
     "crane": {
       "locked": {
         "lastModified": 1793836618,
@@ -493,6 +513,7 @@
         "bootvine": "bootvine",
         "bypy-nix": "bypy-nix",
         "chaotic": "chaotic",
+        "citadel": "citadel",
         "helium": "helium",
         "home-manager": "home-manager_2",
         "lanzaboote": "lanzaboote",
