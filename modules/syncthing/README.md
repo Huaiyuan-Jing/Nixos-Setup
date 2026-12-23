@@ -17,5 +17,8 @@ Ignore Patterns **before** accepting or reconnecting it. Repeat when rules
 change. Check exclusions and actual files at both ends; counts alone cannot
 detect silently missing tracked files.
 
-Keep Code off the phone. Never run Calibre concurrently on two hosts:
-`metadata.db` is synced but SQLite journals are not.
+Keep Code off the phone. Never open the book library on two hosts at once:
+`metadata.db` is synced but SQLite journals are not. Citadel keeps its changes
+in `metadata.db-wal` until its launcher folds them back on exit, so quit
+Citadel before using the library on another device. If Citadel or the machine
+stopped without that step, start and quit Citadel on the same host first.

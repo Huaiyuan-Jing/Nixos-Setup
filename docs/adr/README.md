@@ -48,3 +48,8 @@ Use `jj file show -r cac21e8e docs/adr/<filename>` for the full historical recor
   is a separate loopback-only service, independent of OpenCode.
 - **0020 — Horizon.** Remove unused flake inputs along with the launcher;
   downloaded games and user-created entries remain local.
+- **0022 — Book library.** Citadel replaces Calibre and edits the same library
+  format; Foliate reads the books. Citadel leaves committed changes in
+  `metadata.db-wal` after it quits, and Syncthing must not carry SQLite
+  journals, so its launcher restores a rollback-journal database on exit.
+  Run Calibre from `nix shell` for the rare conversion.

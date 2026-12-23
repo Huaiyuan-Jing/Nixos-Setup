@@ -15,7 +15,7 @@
     extraCompatPackages = [pkgs.proton-cachyos-bin_x86_64_v3];
   };
   nixpkgs.overlays = [
-    # Speech Dispatcher and Calibre share eSpeak; keep its built-in voices.
+    # Speech Dispatcher uses eSpeak's built-in voices; skip MBROLA.
     (_: prev: {espeak-ng = prev.espeak-ng.override {mbrolaSupport = false;};})
     (_: prev: {
       steam = prev.steam.override {

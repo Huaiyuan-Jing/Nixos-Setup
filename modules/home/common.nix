@@ -24,11 +24,15 @@
     "text/html" "application/xhtml+xml" "application/pdf"
   ];
   textMimeTypes = import ../nixvim/mime-types.nix;
+  # Citadel hands books to the default reader.
+  ebookReader = "com.github.johnfactotum.Foliate.desktop";
+  ebookMimeTypes = [
+    "application/epub+zip"
+    "application/x-mobipocket-ebook"
+    "application/vnd.amazon.mobi8-ebook"
+  ];
   # Preserve handlers inherited from text/XML before their parents moved to Nvim.
   preservedFallbackHandlers = {
-    "text/richtext" = "calibre-ebook-viewer.desktop";
-    "text/enriched" = "calibre-ebook-viewer.desktop";
-    "application/vnd.apple.mpegurl" = "calibre-ebook-viewer.desktop";
     "application/xspf+xml" = browser;
   };
 in {
@@ -59,6 +63,7 @@ in {
     prismlauncher
     lutris
     libreoffice
+    foliate # Reader for books opened from Citadel
     claude-code
     nodejs # Archify
     python3
@@ -78,6 +83,7 @@ in {
     ${lib.concatMapStringsSep "\n" (mime: "${mime}=${archiveManager}") archiveMimeTypes}
     ${lib.concatMapStringsSep "\n" (mime: "${mime}=${browser}") browserMimeTypes}
     ${lib.concatMapStringsSep "\n" (mime: "${mime}=nvim.desktop") textMimeTypes}
+    ${lib.concatMapStringsSep "\n" (mime: "${mime}=${ebookReader}") ebookMimeTypes}
     ${lib.concatStringsSep "\n" (lib.mapAttrsToList (mime: handler: "${mime}=${handler}") preservedFallbackHandlers)}
 
     [Added Associations]

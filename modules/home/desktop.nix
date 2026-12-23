@@ -20,7 +20,7 @@
   display = status: "${pkgs.niri}/bin/niri msg action power-${status}-monitors";
   lockScreen = display "off" + "; " + lock;
 in {
-  imports = [./helium.nix];
+  imports = [./helium.nix ./citadel.nix];
 
   # Thunar reads the user's existing GTK bookmarks, including GVfs locations.
   xfconf.settings.thunar = {
@@ -46,7 +46,6 @@ in {
   home.packages = [
     ember
     pkgs.fastfetch
-    (import ./calibre.nix pkgs)
   ];
   xdg.configFile."fastfetch/config.jsonc".source =
     config.lib.file.mkOutOfStoreSymlink "${config.home.homeDirectory}/Nixos-Setup/modules/fastfetch/config.jsonc";
