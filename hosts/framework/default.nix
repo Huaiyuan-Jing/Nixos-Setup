@@ -1,6 +1,5 @@
 {
   inputs,
-  options,
   pkgs,
   ...
 }: {
@@ -10,15 +9,8 @@
     inputs.nixos-hardware.nixosModules.framework-intel-core-ultra-series3
   ];
 
-  services.automatic-timezoned.enable = true;
-  # The time zone service runs its own GeoClue agent, even with GNOME installed.
-  services.geoclue2.whitelistedAgents =
-    options.services.geoclue2.whitelistedAgents.default ++ ["geoclue-demo-agent"];
-  # GeoClue 2.8 needs an explicit IP backend for city-level lookups.
-  environment.etc."geoclue/conf.d/50-ip.conf".text = ''
-    [ip]
-    method=ichnaea
-  '';
+  # This laptop travels; set the zone at runtime with `timedatectl set-timezone`.
+  time.timeZone = null;
 
   services.upower.enable = true;
   services.power-profiles-daemon.enable = true;
