@@ -17,8 +17,21 @@
   powerManagement.powertop.enable = true;
 
   networking.networkmanager.wifi.powersave = false;
-  # PowerTOP also enables Wi-Fi power save at boot; undo only that tuning.
+  # Keep the Compx mouse receiver awake on hotplug and after PowerTOP tunes USB.
+  services.udev.extraRules = ''
+    ACTION=="add", SUBSYSTEM=="usb", ATTR{idVendor}=="25a7", ATTR{idProduct}=="fa61", ATTR{power/control}="on"
+  '';
+
   powerManagement.powertop.postStart = ''
+    for dev in /sys/bus/usb/devices/*; do
+      if [ -r "$dev/idVendor" ] &&
+        [ "$(cat "$dev/idVendor")" = 25a7 ] &&
+        [ "$(cat "$dev/idProduct")" = fa61 ]; then
+        echo on > "$dev/power/control"
+      fi
+    done
+
+    # PowerTOP also enables Wi-Fi power save at boot.
     ${pkgs.iw}/bin/iw dev |
       ${pkgs.gawk}/bin/gawk '$1 == "Interface" { iface = $2 } $1 == "type" && $2 == "managed" { print iface }' |
       while IFS= read -r iface; do
