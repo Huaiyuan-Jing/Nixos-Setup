@@ -17,11 +17,6 @@
   nixpkgs.overlays = [
     # Speech Dispatcher uses eSpeak's built-in voices; skip MBROLA.
     (_: prev: {espeak-ng = prev.espeak-ng.override {mbrolaSupport = false;};})
-    (_: prev: {
-      steam = prev.steam.override {
-        extraArgs = "-cef-disable-gpu-compositing";
-      };
-    })
   ];
   virtualisation.docker.rootless = {
     enable = true;
