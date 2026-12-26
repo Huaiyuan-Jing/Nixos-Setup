@@ -77,6 +77,16 @@ in {
     btrfs-assistant
   ];
 
+  # Resolve gh through PATH so upgrades cannot leave a stale store path.
+  xdg.configFile."git/config".text = ''
+    [credential "https://github.com"]
+      helper =
+      helper = !gh auth git-credential
+    [credential "https://gist.github.com"]
+      helper =
+      helper = !gh auth git-credential
+  '';
+
   xdg.configFile."mimeapps.list".text = ''
     [Default Applications]
     inode/directory=thunar.desktop

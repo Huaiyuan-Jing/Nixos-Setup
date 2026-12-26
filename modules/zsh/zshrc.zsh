@@ -183,7 +183,7 @@ _update_authorize() {
   _update_sudo_keepalive "$update_pid" &
   keepalive_pid=$!
   if (( lock_changed )) && ! gh auth token --hostname github.com >/dev/null 2>&1; then
-    echo "gh is not logged in to github.com: the final push will fail. Run: gh auth login && gh auth setup-git" >&2
+    echo "gh is not logged in to github.com: the final push will fail. Run: gh auth login --hostname github.com --git-protocol https --web" >&2
   fi
   _update_step "$stage"
 }

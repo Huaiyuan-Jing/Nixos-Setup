@@ -39,7 +39,12 @@ the same password under [Syncthing](http://127.0.0.1:8384) → Settings → GUI.
 ## GitHub
 
 - **Push:** on each host run `gh auth login --hostname github.com --git-protocol https --web`,
-  then `gh auth setup-git` and `gh auth status`. Revoke compromised sessions
+  then `gh auth status`. Home Manager configures Git to find `gh` on `PATH`.
+  Skip `gh auth setup-git`: it can pin a store path in `~/.gitconfig` that
+  overrides Home Manager. On existing hosts, inspect `git config --show-origin
+  --get-regexp '^credential\..*\.helper$'` and remove obsolete `gh` helper
+  entries and their empty resets from `~/.gitconfig` for GitHub and Gist.
+  Revoke compromised sessions
   in [Authorized OAuth Apps](https://github.com/settings/applications).
   A failed `update` push leaves the commit local. Retry with `jj git push`.
 - **Flake updates:** campus NAT can exhaust the anonymous API quota. Store
