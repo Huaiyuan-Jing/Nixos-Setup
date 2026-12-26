@@ -65,6 +65,7 @@ in {
     libreoffice
     foliate # Reader for books opened from Citadel
     claude-code
+    (pkgs.callPackage ./stably-orca.nix {})
     nodejs # Archify
     python3
     rtk
