@@ -92,6 +92,11 @@ in {
 
   xdg.configFile."opencode/token-economy.md".source = ./token-economy.md;
   xdg.configFile."opencode/communication.md".source = ./communication.md;
+  # Same policy for Claude Code and Codex, including the sessions Orca starts.
+  # A Claude rule, not ~/.claude/CLAUDE.md: OpenCode also reads that file and
+  # would load the policy twice.
+  home.file.".claude/rules/communication.md".source = ./communication.md;
+  home.file.".codex/AGENTS.md".source = ./communication.md;
 
   # Retire only the old per-host pin. Let the CLI preserve the rest of cli.json.
   home.activation.retireUsageLimits = lib.hm.dag.entryAfter ["linkGeneration"] ''
