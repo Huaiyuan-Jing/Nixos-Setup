@@ -5,7 +5,11 @@ For a fresh installation, start with [onboarding](docs/runbooks/onboarding.md).
 
 ## Apply a change
 
-From `~/Nixos-Setup` on each target host:
+The live checkout defaults to `~/Nixos-Setup`. For a different location, set
+`nixosRepoPath` in the host's `home.nix`. Niri, Fastfetch, VPN shortcuts, the
+evaluation watcher and Zsh update commands follow that path.
+
+From the checkout on each target host:
 
 ```sh
 jj status
@@ -114,15 +118,7 @@ and run `helium-claude-ember`. Selecting another theme in Helium opts out.
 
 ## Focused checks
 
-```sh
-nix eval --impure --file tests/network/ssh-ports.nix
-nix eval --impure --file tests/easyeffects/framework-presets.nix
-bash tests/syncthing/pairing.sh
-zsh -f tests/zsh/update.zsh
-zsh -f tests/zsh/update-helpers.zsh
-python3 -B tests/zsh/update-report.py
-python3 -B tests/zsh/candidate.py
-python3 -B tests/zsh/evaluate.py
-python3 -B tests/zsh/peer-cache.py
-node --test modules/opencode/{usage,opendesign}/*.test.mjs
-```
+Run `./scripts/check.sh` to evaluate both hosts and run the network, audio,
+Syncthing, update and OpenCode plugin tests. To run a subset, use
+`./scripts/check.sh update` or `./scripts/check.sh opencode`. These checks
+do not build full systems, activate them or exercise live desktop sessions.

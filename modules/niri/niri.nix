@@ -8,7 +8,7 @@
 in {
   options.niriRepoPath = lib.mkOption {
     type = lib.types.path;
-    default = /home/hyjing/Nixos-Setup/modules/niri/niri;
+    default = "${config.nixosRepoPath}/modules/niri/niri";
     description = "Path to the live niri config directory, linked out-of-store so the gitignored layout file reaches niri.";
   };
   options.niriLayoutSeed = lib.mkOption {

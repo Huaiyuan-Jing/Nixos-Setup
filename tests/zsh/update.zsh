@@ -6,10 +6,11 @@ zmodload zsh/system
 scratch=$(mktemp -d)
 trap 'rm -r -- "$scratch"' EXIT
 HOME=$scratch
+_update_repo="$HOME/test checkout"
 XDG_STATE_HOME=$scratch/state
 export XDG_CACHE_HOME=$scratch/cache
 real_candidate=("${_update_candidate_cmd[@]}")
-mkdir "$HOME/Nixos-Setup"
+mkdir "$_update_repo"
 mock_publication() {
   if [[ $1 == check-publication ]]; then
     [[ ${publication_ok-yes} == yes ]]
@@ -230,7 +231,7 @@ switch
 print 'PASS: local switch skips unchanged systems and only activates successful builds'
 
 dirty=no push_ok=yes
-print '{"root":"root","nodes":{"root":{"inputs":{"helium":"helium"}}}}' >"$HOME/Nixos-Setup/flake.lock"
+print '{"root":"root","nodes":{"root":{"inputs":{"helium":"helium"}}}}' >"$_update_repo/flake.lock"
 update helium >"$scratch/log" 2>&1
 grep -q '^targeted$' "$trace"
 mkdir -p "$XDG_CACHE_HOME/nixos-setup"
@@ -261,8 +262,8 @@ print 'PASS: targeted update, force refresh and timing history'
 _update_candidate_cmd=("${real_candidate[@]}")
 unfunction hostname
 repo="${0:A:h:h:h}"
-mv "$HOME/Nixos-Setup" "$HOME/stubs"
-git clone --quiet --shared "$repo" "$HOME/Nixos-Setup"
+mv "$_update_repo" "$HOME/stubs"
+git clone --quiet --shared "$repo" "$_update_repo"
 receipt="$XDG_CACHE_HOME/nixos-setup/resolved-$(command hostname).json"
 rm -f "$XDG_CACHE_HOME/nixos-setup/candidate-desktop.json"
 check_update 'successful full refresh primes the local cache' 0 fetch
@@ -285,5 +286,5 @@ no_refresh=yes
 check_update 'successful retry allows reuse without a prompt' 0 fetch
 touch "$XDG_STATE_HOME/nixos-setup/update-$(hostname).pending"
 check_update 'recent receipt cannot skip a pending switch' 0 $'fetch\nsudo -v\nswitch'
-print '# change' >>"$HOME/Nixos-Setup/flake.nix"
+print '# change' >>"$_update_repo/flake.nix"
 check_update 'a changed checkout rejects the receipt' 1 fetch

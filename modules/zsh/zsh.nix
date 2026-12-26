@@ -42,10 +42,10 @@ in {
   systemd.user.services.nixos-warm = {
     Unit = {
       Description = "Warm the local NixOS evaluation cache after edits";
-      ConditionPathExists = "%h/Nixos-Setup/flake.nix";
+      ConditionPathExists = "${config.nixosRepoPath}/flake.nix";
     };
     Service = {
-      WorkingDirectory = "%h/Nixos-Setup";
+      WorkingDirectory = "${config.nixosRepoPath}";
       ExecStart = lib.concatStringsSep " " [
         "${lib.getExe pkgs.watchexec} --postpone --debounce 5s --on-busy-update queue"
         "--ignore .jj --ignore .git --ignore docs --ignore tests --exts nix,lock --shell=none --"
@@ -133,8 +133,8 @@ in {
         jgf = "jj git fetch";
         jund = "jj undo";
         bd = "bypy --downloader aria2c --downloader-arguments '-x 2 -s 2 -k 20M --user-agent=\"Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36\" --referer=\"https://pan.baidu.com/\" --file-allocation=none' download";
-        vpn = "~/Nixos-Setup/scripts/vpn-up.sh";
-        vpnd = "~/Nixos-Setup/scripts/vpn-down.sh";
+        vpn = lib.escapeShellArg "${config.nixosRepoPath}/scripts/vpn-up.sh";
+        vpnd = lib.escapeShellArg "${config.nixosRepoPath}/scripts/vpn-down.sh";
       };
     };
 
@@ -153,6 +153,7 @@ in {
         fpath+=(${config.programs.zsh.zsh-abbr.package}/share/zsh/zsh-abbr/completions)
       '')
       (builtins.readFile ./zshrc.zsh + ''
+        _update_repo=${lib.escapeShellArg (toString config.nixosRepoPath)}
         _update_report_cmd=(${pkgs.python3}/bin/python3 ${./update_report.py})
         _update_candidate_cmd=(${pkgs.python3}/bin/python3 ${./candidate.py})
         _update_eval_cmd=(${lib.getExe evaluator})

@@ -48,7 +48,9 @@ in {
     pkgs.fastfetch
   ];
   xdg.configFile."fastfetch/config.jsonc".source =
-    config.lib.file.mkOutOfStoreSymlink "${config.home.homeDirectory}/Nixos-Setup/modules/fastfetch/config.jsonc";
+    config.lib.file.mkOutOfStoreSymlink "${config.nixosRepoPath}/modules/fastfetch/config.jsonc";
+  xdg.configFile."fastfetch/6lambda.txt".source =
+    config.lib.file.mkOutOfStoreSymlink "${config.nixosRepoPath}/modules/fastfetch/6lambda.txt";
   programs.ghostty = {
     enable = true;
     themes = {

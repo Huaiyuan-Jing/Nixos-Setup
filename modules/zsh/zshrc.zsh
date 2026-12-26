@@ -272,8 +272,8 @@ update() {
     1:--preview) _update_main preview ;;
     1:--prepare) systemctl --user start --no-block nixos-prepare.service ;;
     1:[a-zA-Z]*)
-      if [[ -f $HOME/Nixos-Setup/flake.lock ]] &&
-          (cd "$HOME/Nixos-Setup" && "${_update_candidate_cmd[@]}" input "$1"); then
+      if [[ -f $_update_repo/flake.lock ]] &&
+          (cd "$_update_repo" && "${_update_candidate_cmd[@]}" input "$1"); then
         _update_main update "$1"
       else
         print -u2 "Unknown flake input: $1"
@@ -287,7 +287,7 @@ _update_main() (
   local mode=$1
   # Keep the caller's directory/stack unchanged on every exit path. Interactive
   # shells do not use errexit, so each fallible step must be checked explicitly.
-  cd -- "$HOME/Nixos-Setup" || return 1
+  cd -- "$_update_repo" || return 1
 
   local state_dir="${XDG_STATE_HOME:-$HOME/.local/state}/nixos-setup"
   local host lock_fd prepared='' reuse=miss
