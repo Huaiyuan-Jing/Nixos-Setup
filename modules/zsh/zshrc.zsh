@@ -395,6 +395,13 @@ _update_main() (
     # The lockfile is committed and pushed only after this host switched
     # successfully with it.
     lock_changed=1
+    # Prepared builds already passed the all-host check for this tree and lock.
+    if [[ -z $prepared ]]; then
+      stage='All-host check'
+      nix flake check --no-build --no-update-lock-file || return $?
+      "${_update_candidate_cmd[@]}" check-publication || return $?
+      _update_step "$stage"
+    fi
   fi
 
   _apply_host || return $?

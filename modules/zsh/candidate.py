@@ -109,6 +109,17 @@ def schedule(builder):
         prepare(builder)
 
 
+def check_publication():
+    # jj commit flake.lock excludes local edits. Check that combination too.
+    if not git("diff", "--name-only", "HEAD", "--", ".", ":(exclude)flake.lock"):
+        return
+    with tempfile.TemporaryDirectory() as work:
+        git("clone", "--quiet", "--shared", ".", work)
+        (Path(work) / LOCK).write_bytes(LOCK.read_bytes())
+        subprocess.run(["nix", "flake", "check", "--no-build", "--no-update-lock-file"],
+                       cwd=work, check=True)
+
+
 def prepare(builder):
     # Run only in the disposable clone. Record freshness at resolution, not
     # after a possibly hours-long build.
@@ -186,6 +197,8 @@ if __name__ == "__main__":
     match sys.argv[1:]:
         case ["prepare", builder]:
             schedule(builder)
+        case ["check-publication"]:
+            check_publication()
         case ["recent"]:
             recent()
         case ["remember", stamp, inputs]:

@@ -10,6 +10,14 @@ XDG_STATE_HOME=$scratch/state
 export XDG_CACHE_HOME=$scratch/cache
 real_candidate=("${_update_candidate_cmd[@]}")
 mkdir "$HOME/Nixos-Setup"
+mock_publication() {
+  if [[ $1 == check-publication ]]; then
+    [[ ${publication_ok-yes} == yes ]]
+  else
+    "${real_candidate[@]}" "$@"
+  fi
+}
+_update_candidate_cmd=(mock_publication)
 trace=$scratch/trace
 remote=$scratch/remote
 active=$scratch/active
@@ -41,6 +49,9 @@ pass() { print -r -- "pass $*" >>"$trace"; [[ ${quota-no} == yes ]] && print tes
 hostname() { print desktop; }
 nix() {
   case "$*" in
+    ('flake check --no-build --no-update-lock-file')
+      print check >>"$trace"
+      [[ ${check_ok-yes} == yes ]] ;;
     ('flake update')
       [[ ${no_refresh-no} != yes ]] || return 99
       if [[ ${quota-no} == yes && ${NIX_CONFIG-} != *'github.com=test'* ]]; then
@@ -178,7 +189,13 @@ quota=no
 
 print /nix/store/old-system >"$active"
 dirty=yes
-prelude+=$'\ngh auth token --hostname github.com'
+check_ok=no
+check_update 'another host failing evaluation blocks authorization, activation and publication' 1 $'fetch\ncheck'
+check_ok=yes
+publication_ok=no
+check_update 'unpublished edits cannot hide a broken lock-only change' 1 $'fetch\ncheck'
+publication_ok=yes
+prelude=$'fetch\ncheck\nsudo -v\ngh auth token --hostname github.com'
 gh_ok=no
 check_update 'missing gh login warns but does not stop the update' 0 "$prelude"$'\nswitch\ncommit\nbookmark\npush prompt=0 askpass='
 grep -q 'gh auth login' "$scratch/log" || { print -u2 -r -- 'FAIL: gh warning names gh auth login'; cat "$scratch/log" >&2; exit 1; }
@@ -228,9 +245,13 @@ zmodload zsh/datetime
 no_refresh=yes
 check_update 'fresh candidate skips input resolution and authorization' 0 fetch
 [[ $(<"$scratch/attempts") == reuse ]]
+dirty=yes
+check_update 'a checked candidate needs no second evaluation' 0 $'fetch\nsudo -v\ngh auth token --hostname github.com\nswitch\ncommit\nbookmark\npush prompt=0 askpass='
+dirty=no
+: >"$scratch/attempts"
 no_refresh=no
 update --fresh >"$scratch/log" 2>&1
-[[ $(<"$scratch/attempts") == $'reuse\nmatch' ]]
+[[ $(<"$scratch/attempts") == match ]]
 XDG_STATE_HOME=$scratch/state update --timings >"$scratch/timings"
 grep -q 'reuse=verified' "$scratch/timings"
 print 'PASS: targeted update, force refresh and timing history'

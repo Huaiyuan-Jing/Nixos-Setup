@@ -108,5 +108,4 @@
     dates = "weekly";
     options = "--delete-older-than 14d";
   };
-  system.stateVersion = "26.05";
 }

@@ -9,6 +9,8 @@
     inputs.nixos-hardware.nixosModules.framework-intel-core-ultra-series3
   ];
 
+  system.stateVersion = "26.05";
+
   # This laptop travels; set the zone at runtime with `timedatectl set-timezone`.
   time.timeZone = null;
 

@@ -32,7 +32,8 @@ Check `lsblk -f` if a Btrfs subvolume obscures the root device chain.
    all encrypted devices. Start `default.nix` with
    `{ imports = [./hardware-configuration.nix]; }` and `home.nix` with `{}`.
    Add host-specific settings and verify `system.stateVersion` against the
-   installation. Create `modules/niri/niri/cfg/layout.kdl` locally if not seeded.
+   installation. Home Manager creates a missing Niri layout on first activation.
+   Set `niriLayoutSeed` in the host's `home.nix` for a nonempty initial layout.
 
 ## Boot and publish
 

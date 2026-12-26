@@ -24,8 +24,35 @@ with tempfile.TemporaryDirectory() as scratch, contextlib.chdir(scratch):
     candidate.ROOT.symlink_to("/run/current-system")
     original = candidate.LOCK.read_bytes()
     updated = original + b"\n"
-    calls = []
+    with patch.object(subprocess, "run", wraps=subprocess.run) as clean:
+        candidate.check_publication()
+        assert len(clean.call_args_list) == 1
+    source = Path("flake.nix")
+    committed = source.read_bytes()
+    source.write_bytes(b"unpublished")
+    candidate.LOCK.write_bytes(updated)
+
+    def check_tree(args, **kwargs):
+        if args[0] == "git":
+            return run(args, **kwargs)
+        tree = Path(kwargs["cwd"])
+        assert args == ["nix", "flake", "check", "--no-build", "--no-update-lock-file"]
+        assert (tree / source).read_bytes() == committed
+        assert (tree / candidate.LOCK).read_bytes() == updated
+        raise subprocess.CalledProcessError(1, args)
+
     run = subprocess.run
+    with patch.object(subprocess, "run", check_tree):
+        try:
+            candidate.check_publication()
+        except subprocess.CalledProcessError as error:
+            assert error.cmd[0] == "nix"
+        else:
+            raise AssertionError("failed publication check was ignored")
+    assert source.read_bytes() == b"unpublished"
+    source.write_bytes(committed)
+    candidate.LOCK.write_bytes(original)
+    calls = []
 
     def command(args, **kwargs):
         if args[0] == "git":

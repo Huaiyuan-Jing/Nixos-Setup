@@ -29,7 +29,7 @@ in {
 
   services.localllmSwift.enable = true;
 
-  system.stateVersion = lib.mkForce "26.11";
+  system.stateVersion = "26.11";
   boot.lanzaboote = {
     allowUnsigned = false;
     autoGenerateKeys.enable = false;

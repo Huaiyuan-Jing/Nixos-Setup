@@ -24,8 +24,11 @@ kernel changes, check [cache availability and boot recovery](docs/runbooks/boot.
 before switching. Reboot to load a new kernel or initrd.
 
 The Zsh `update` function also fetches, rebases and updates dependencies. It
-switches **this host only**, then publishes the lockfile on success. After a
-lock update, check both hosts with `nix flake check --no-build`. `update --last`,
+switches **this host only**, then publishes the lockfile on success. Before
+activating a changed lock, it checks both hosts or reuses a matching, already
+checked candidate. If local edits would be excluded from the lockfile commit,
+it also checks both hosts with just the new lock on the parent revision.
+`update --last`,
 `--history` and `--diff` inspect reports without updating. `update helium`
 refreshes one named input instead of all inputs. See `update --help`.
 
