@@ -31,6 +31,7 @@
     foliate # Reader for books opened from Citadel
     claude-code
     codex
+    bubblewrap
     (pkgs.callPackage ./stably-orca.nix {})
     nodejs # Archify
     python3
