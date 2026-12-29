@@ -61,9 +61,15 @@ use `opencode --standalone auth login opendesign --method key`.
 
 Keep the static model map empty. The plugin checks tool support and Vela
 preflight for Plus coverage and `coding_plan` funding. Static entries bypass
-that check. Preflight is advisory, not a spending cap. After `/reload`, let
-background discovery finish before checking `/models`. On 401/403 reconnect
-the key and check the workspace. Temporary outages can reuse approved IDs
-for the same account and workspace for up to 24 hours.
+that check. Preflight is advisory, not a spending cap.
+
+Orca reads the initial OpenCode model list. At startup the plugin restores
+approved IDs less than six hours old for the same host, workspace, login and
+key, then rechecks coverage in the background. During a temporary outage the
+plugin can reuse approvals for up to 24 hours from the last successful check.
+
+If Orca misses OpenDesign after a cold start, run `/reload` in OpenCode and
+wait for OpenDesign to appear in `/models` before refreshing Orca's model list.
+On 401/403 reconnect the key and check the workspace.
 
 Run `node --test modules/opencode/usage/*.test.mjs` from the repository root.

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { mkdtemp, readFile, readdir, rm } from "node:fs/promises";
+import { mkdtemp, readFile, readdir, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createSync } from "./cache.mjs";
@@ -9,9 +9,11 @@ const hour = 3600_000;
 const account = { workspace: "team", connection: { type: "credential", id: "a" }, key: "fixture-key" };
 const rows = [{ id: "model" }];
 
-async function fixture(t) {
-  const root = await mkdtemp(join(tmpdir(), "od-discovery-"));
-  t.after(() => rm(root, { recursive: true, force: true }));
+async function fixture(t, root) {
+  if (!root) {
+    root = await mkdtemp(join(tmpdir(), "od-discovery-"));
+    t.after(() => rm(root, { recursive: true, force: true }));
+  }
   const state = { account, time: hour, calls: 0, rows: [], root, load: async () => rows };
   const sync = createSync({
     root, now: () => state.time, active: async () => state.account,
@@ -21,6 +23,85 @@ async function fixture(t) {
   t.after(sync.stop);
   return Object.assign(state, sync);
 }
+
+test("startup restores only verified IDs before the first remote refresh", async t => {
+  const first = await fixture(t);
+  first.load = async () => [{ id: "model", name: "not persisted" }];
+  await first.tick();
+  first.stop();
+
+  const s = await fixture(t, first.root);
+  s.time += hour;
+  await s.restore();
+  assert.equal(s.calls, 0);
+  assert.deepEqual(s.rows, rows);
+  s.load = async () => [];
+  await s.tick();
+  assert.equal(s.calls, 1);
+  assert.deepEqual(s.rows, []);
+  assert.deepEqual(await readdir(s.root), []);
+});
+
+test("startup never shares approval across workspaces, logins or keys", async t => {
+  const first = await fixture(t);
+  await first.tick();
+  for (const user of [
+    null, { ...account, workspace: "other" }, { ...account, key: "rotated" },
+    { ...account, connection: { ...account.connection, id: "b" } },
+  ]) {
+    const s = await fixture(t, first.root);
+    s.account = user;
+    await s.restore();
+    assert.deepEqual(s.rows, []);
+    assert.equal(s.calls, 0);
+  }
+});
+
+test("restoring models cannot extend their deadline while a refresh is pending", async t => {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  const first = await fixture(t);
+  await first.tick();
+  first.stop();
+  const s = await fixture(t, first.root);
+  s.time += 5 * hour;
+  await s.restore();
+  const started = Promise.withResolvers();
+  const response = Promise.withResolvers();
+  s.load = () => { started.resolve(); return response.promise; };
+  const request = s.tick();
+  await started.promise;
+  assert.deepEqual(s.rows, rows);
+  s.time += 19 * hour;
+  t.mock.timers.tick(19 * hour);
+  assert.deepEqual(s.rows, []);
+  response.reject(new Error("offline"));
+  await request;
+  assert.deepEqual(s.rows, []);
+});
+
+test("startup ignores missing, corrupt, future and stale cache entries", async t => {
+  const s = await fixture(t);
+  await s.restore();
+  assert.deepEqual(s.rows, []);
+  assert.equal(s.calls, 0);
+  await s.tick();
+  const [file] = await readdir(s.root);
+  for (const age of [-1, 6 * hour, 24 * hour]) {
+    const fresh = await fixture(t, s.root);
+    fresh.time += age;
+    await fresh.restore();
+    assert.deepEqual(fresh.rows, []);
+    assert.equal(fresh.calls, 0);
+    fresh.load = async () => { throw new Error("offline"); };
+    await fresh.tick();
+    assert.deepEqual(fresh.rows, age === 6 * hour ? rows : []);
+  }
+  await writeFile(join(s.root, file), "{");
+  const fresh = await fixture(t, s.root);
+  await fresh.restore();
+  assert.deepEqual(fresh.rows, []);
+  assert.equal(fresh.calls, 0);
+});
 
 test("refresh every six hours; transient failures cannot extend 24h expiry", async t => {
   const s = await fixture(t);

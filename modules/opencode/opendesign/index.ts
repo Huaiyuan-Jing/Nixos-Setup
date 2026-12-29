@@ -61,8 +61,11 @@ export default Plugin.define({
       },
     });
 
-    // Don't block plugin setup on remote requests. The local check also picks up
-    // a new workspace file or connection without waiting for the six-hour TTL.
+    // Short-lived ACP clients such as Orca only read the opening model list.
+    // Wait for local approvals, then recheck coverage in the background.
+    await sync.restore().catch(() => {
+      console.warn("OpenDesign: could not restore cached models, refreshing in the background.");
+    });
     const tick = () => sync.tick().catch(() => {});
     void tick();
     const timer = setInterval(tick, 60_000);

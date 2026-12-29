@@ -4,6 +4,8 @@ import { homedir, hostname } from "node:os";
 import { join } from "node:path";
 
 const hour = 3600_000;
+const refreshInterval = 6 * hour;
+const offlineLimit = 24 * hour;
 const cacheRoot = join(process.env.XDG_CACHE_HOME || join(homedir(), ".cache"),
   "opencode", "opendesign-models");
 
@@ -43,7 +45,7 @@ export function createSync({ active, load, publish, root = cacheRoot, now = Date
     await publish(null, []);
   }
 
-  async function tick() {
+  async function refresh({ cacheOnly }) {
     if (stopped) return;
     const account = await active().catch(() => null);
     const id = scope(account);
@@ -59,15 +61,22 @@ export function createSync({ active, load, publish, root = cacheRoot, now = Date
     try {
       let rows;
       let expires;
-      try {
-        rows = await load(account, controller.signal);
-      } catch {
+      if (!cacheOnly) {
+        try {
+          rows = await load(account, controller.signal);
+        } catch {
+          // A failed request can use older approvals. An empty response revokes them.
+        }
+      }
+      if (!rows) {
         const saved = await readFile(file, "utf8").then(JSON.parse).catch(() => null);
         const age = now() - saved?.time;
-        if (Number.isFinite(saved?.time) && age >= 0 && age < 24 * hour && Array.isArray(saved.ids)) {
+        const limit = cacheOnly ? refreshInterval : offlineLimit;
+        if (Number.isFinite(saved?.time) && age >= 0 && age < limit && Array.isArray(saved.ids)) {
           rows = saved.ids.map(id => ({ id }));
-          expires = saved.time + 24 * hour;
+          expires = saved.time + offlineLimit;
         }
+        if (cacheOnly && !rows) return;
       }
       if (controller.signal.aborted) return;
       const latest = await active().catch(() => null);
@@ -87,7 +96,7 @@ export function createSync({ active, load, publish, root = cacheRoot, now = Date
       // The deadline belongs to the visible inventory, not the next request:
       // a refresh can still be waiting on Link or billing when the IDs expire.
       clearTimeout(expiryTimer);
-      const deadline = expires ?? verified + 24 * hour;
+      const deadline = expires ?? verified + offlineLimit;
       const remaining = deadline - now();
       if (remaining <= 0) rows = undefined;
       if (rows?.length) {
@@ -97,15 +106,16 @@ export function createSync({ active, load, publish, root = cacheRoot, now = Date
         expiryTimer.unref();
       }
       await publish(account, rows ?? []);
-      if (pending !== controller || controller.signal.aborted) return;
-      next = Math.min(now() + (rows && !expires ? 6 * hour : 5 * 60_000), expires ?? Infinity);
+      if (cacheOnly || pending !== controller || controller.signal.aborted) return;
+      next = Math.min(now() + (rows && !expires ? refreshInterval : 5 * 60_000), expires ?? Infinity);
     } finally {
       if (pending === controller) pending = undefined;
     }
   }
 
   return {
-    tick,
+    restore: () => refresh({ cacheOnly: true }),
+    tick: () => refresh({ cacheOnly: false }),
     stop() {
       stopped = true;
       clearTimeout(expiryTimer);
