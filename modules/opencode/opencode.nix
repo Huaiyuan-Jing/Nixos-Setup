@@ -67,12 +67,6 @@ in {
   };
 
   xdg.configFile."opencode/token-economy.md".source = ./token-economy.md;
-  xdg.configFile."opencode/communication.md".source = ./communication.md;
-  # Same policy for Claude Code and Codex, including the sessions Orca starts.
-  # A Claude rule, not ~/.claude/CLAUDE.md: OpenCode also reads that file and
-  # would load the policy twice.
-  home.file.".claude/rules/communication.md".source = ./communication.md;
-  home.file.".codex/AGENTS.md".source = ./communication.md;
 
   # Retire only the old per-host pin. Let the CLI preserve the rest of cli.json.
   home.activation.retireUsageLimits = lib.hm.dag.entryAfter ["linkGeneration"] ''
@@ -84,12 +78,9 @@ in {
 
   # Link each complete skill (including tools and references) by its public ID.
   xdg.configFile."opencode/skills/codebase-design".source = "${matt}/engineering/codebase-design";
-  xdg.configFile."opencode/skills/domain-modeling".source = "${matt}/engineering/domain-modeling";
   xdg.configFile."opencode/skills/prototype".source = "${matt}/engineering/prototype";
   xdg.configFile."opencode/skills/research".source = "${matt}/engineering/research";
-  xdg.configFile."opencode/skills/grilling".source = "${matt}/productivity/grilling";
   xdg.configFile."opencode/skills/writing-for-agents".source = "${matt}/productivity/writing-for-agents";
   xdg.configFile."opencode/skills/ui-ux-pro-max".source = "${uiux}/ui-ux-pro-max";
   xdg.configFile."opencode/skills/ui-styling".source = "${uiux}/ui-styling";
-  xdg.configFile."opencode/skills/archify".source = "${inputs.archify-skills}/archify";
 }

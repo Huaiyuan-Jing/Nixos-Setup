@@ -9,6 +9,8 @@
 - Edit the declaration that owns a setting. Avoid a second override just to make a
   conflicting definition win. Keep shared policy in one place and scope hardware
   workarounds to the affected host.
+- Keep differences between the two hosts as small as possible. Put a setting in
+  shared configuration unless hardware or the host's role requires otherwise.
 - Preserve the boundary between declarative configuration and user-owned state.
   Check where a symlink points before editing: a generated file will be replaced
   on activation, while an out-of-store edit may affect the live session immediately.
