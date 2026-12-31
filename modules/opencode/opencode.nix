@@ -78,12 +78,9 @@ in {
 
   # Link each complete skill (including tools and references) by its public ID.
   xdg.configFile."opencode/skills/codebase-design".source = "${matt}/engineering/codebase-design";
-  xdg.configFile."opencode/skills/domain-modeling".source = "${matt}/engineering/domain-modeling";
   xdg.configFile."opencode/skills/prototype".source = "${matt}/engineering/prototype";
   xdg.configFile."opencode/skills/research".source = "${matt}/engineering/research";
-  xdg.configFile."opencode/skills/grilling".source = "${matt}/productivity/grilling";
   xdg.configFile."opencode/skills/writing-for-agents".source = "${matt}/productivity/writing-for-agents";
   xdg.configFile."opencode/skills/ui-ux-pro-max".source = "${uiux}/ui-ux-pro-max";
   xdg.configFile."opencode/skills/ui-styling".source = "${uiux}/ui-styling";
-  xdg.configFile."opencode/skills/archify".source = "${inputs.archify-skills}/archify";
 }

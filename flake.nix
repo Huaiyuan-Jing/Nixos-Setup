@@ -50,10 +50,6 @@
       url = "github:nextlevelbuilder/ui-ux-pro-max-skill/4aad0584d92131626b16d4ff4d77f0455385013c";
       flake = false;
     };
-    archify-skills = {
-      url = "github:tt-a1i/archify/72c750bb070d95171dbb2244e5b62b1b7da69c12";
-      flake = false;
-    };
   };
   outputs = inputs: let
     inherit (inputs.nixpkgs) lib;

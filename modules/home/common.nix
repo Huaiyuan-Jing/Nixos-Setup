@@ -34,7 +34,7 @@
     codex
     bubblewrap
     (pkgs.callPackage ./stably-orca.nix {})
-    nodejs # Archify
+    nodejs # Plugin tests in scripts/check.sh
     python3
     rtk
     inputs.bypy-nix.packages.${pkgs.stdenv.hostPlatform.system}.default
