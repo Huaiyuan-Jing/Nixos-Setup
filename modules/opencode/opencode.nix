@@ -17,7 +17,6 @@
       --replace-fail '@vela@' '${vela}/bin/vela'
   '';
 in {
-  imports = [./memory];
   home.packages = [pkgs.opencode vela];
 
   # Skip global and project .claude/skills discovery, retaining CLAUDE.md.
@@ -39,7 +38,6 @@ in {
       plugins = [
         "${./usage}"
         "${discovery}/opendesign"
-        "${./memory/plugin}"
       ];
       # Full output stays on disk; this limits only the initial context preview.
       tool_output = {
