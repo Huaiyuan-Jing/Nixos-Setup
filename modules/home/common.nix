@@ -7,6 +7,7 @@
     ./desktop.nix
     ../nixvim/nixvim.nix
     ./yazi.nix
+    ../agents
     ../opencode/opencode.nix
   ];
   home.stateVersion = "24.11";
