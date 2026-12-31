@@ -33,23 +33,18 @@ opencode api get /api/plugin
 Allow discovery to finish before counting. RTK is a per-host plugin; use
 `rtk proxy <command>` for exact output.
 
-## Usage panel
+## Usage queries
 
-`/usage-toggle` controls visibility; `/usage-refresh` requests a refresh.
-`plan_usage` reports all connected plans and pay-as-you-go balances from
-the server, cached for 60 seconds. The TUI and server can use different
-local logins. When Claude
-shows `Expired`, open `claude` and run `/usage` there to renew its login.
-Use `vela login` for OpenDesign.
+The usage plugin has no panel or model tool. It answers one local RPC so Orca
+dispatch checks can read plan windows without handling the keys:
 
-With **Sign in with ChatGPT** active, `Codex plan` uses the other saved OpenAI
-OAuth connection only if it is unambiguous, uses Codex browser or device login,
-and matches the signed-in email. The ChatGPT login stays active for inference.
-These are Codex plan windows; check [ChatGPT Settings → Usage](https://chatgpt.com/settings/usage)
-for app-specific limits or when no matching connection is available.
-OpenCode owns renewal, including one retry for an early `token_expired`
-response via `codex-expiry.patch`. If the Codex login needs reconnecting,
-use `/connect` → OpenAI and select the intended active account afterwards.
+```sh
+opencode api POST /api/rpc/opencode-usage/read -d '{"input":{"provider":"commandcode"}}'
+```
+
+It accepts `commandcode` and `opencode-go`. Keep the RPC ID, method and window
+labels stable. OpenDesign quotas come from `vela billing`; use `vela login` to
+sign in. Orca reads Claude and Codex usage from their own CLIs.
 
 ## OpenDesign GO Plus model discovery
 

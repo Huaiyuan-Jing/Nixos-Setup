@@ -8,41 +8,17 @@
   matt = "${inputs.matt-skills}/skills";
   uiux = "${inputs.uiux-skills}/.claude/skills";
 
-  opencode = pkgs.opencode.overrideAttrs (old: {
-    # Let the usage reader report an early Codex expiry to OpenCode's locked
-    # OAuth renewal path. The plugin never rotates or saves credentials itself.
-    patches = (old.patches or []) ++ [./codex-expiry.patch];
-    # Only extend transcript clicks; auth and other browser flows stay HTTP-only.
-    postPatch = (old.postPatch or "") + ''
-      cp ${./local-link.mjs} packages/tui/src/ui/local-link.mjs
-      substituteInPlace packages/tui/src/app.tsx \
-        --replace-fail 'import { clickedLink } from "./ui/link"' \
-          'import { clickedLink } from "./ui/link"
-      import { openLink } from "./ui/local-link.mjs"' \
-        --replace-fail 'if (url) return void openUrl(url).catch(toast.error)' \
-          'if (url) return void openLink(url, location.ref?.directory, openUrl).catch(toast.error)'
-    '';
-  });
-
   vela = pkgs.callPackage ./vela.nix {};
   discovery = pkgs.runCommand "opendesign-discovery-plugin" {} ''
     mkdir -p "$out/opendesign" "$out/usage"
     cp ${./opendesign}/{models,cache}.mjs "$out/opendesign/"
-    cp ${./usage}/{opendesign,reset}.mjs "$out/usage/"
+    cp ${./usage}/opendesign.mjs "$out/usage/"
     substitute ${./opendesign/index.ts} "$out/opendesign/index.ts" \
       --replace-fail '@vela@' '${vela}/bin/vela'
   '';
-  usage = pkgs.runCommand "opencode-usage-plugin" {} ''
-    mkdir -p "$out"
-    cp ${./usage}/{rpc.ts,claude.mjs,codex.mjs,opendesign.mjs,providers.mjs,panel.mjs,reset.mjs,report.mjs,tool.mjs} "$out/"
-    for entry in index.ts tui.tsx; do
-      substitute "${./usage}/$entry" "$out/$entry" \
-        --replace-fail '@vela@' '${vela}/bin/vela'
-    done
-  '';
 in {
   imports = [./memory];
-  home.packages = [opencode vela];
+  home.packages = [pkgs.opencode vela];
 
   # Skip global and project .claude/skills discovery, retaining CLAUDE.md.
   home.sessionVariables.OPENCODE_DISABLE_CLAUDE_CODE_SKILLS = "1";
@@ -61,7 +37,7 @@ in {
     text = builtins.toJSON {
       "$schema" = "https://opencode.ai/config.json";
       plugins = [
-        "${usage}"
+        "${./usage}"
         "${discovery}/opendesign"
         "${./memory/plugin}"
       ];
@@ -102,7 +78,7 @@ in {
   home.activation.retireUsageLimits = lib.hm.dag.entryAfter ["linkGeneration"] ''
     oldPlugin='@mynameistito/opencode-usage-limits@1.3.9'
     if ${pkgs.gnugrep}/bin/grep -Fq "$oldPlugin" "${config.xdg.configHome}/opencode/cli.json" 2>/dev/null; then
-      run ${opencode}/bin/opencode plugin remove "$oldPlugin"
+      run ${pkgs.opencode}/bin/opencode plugin remove "$oldPlugin"
     fi
   '';
 

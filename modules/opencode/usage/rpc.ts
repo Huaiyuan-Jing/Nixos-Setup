@@ -1,11 +1,8 @@
 import { Rpc } from "@opencode/plugin/rpc";
 
 export type Reading = {
-  status: "ready" | "login" | "expired" | "unavailable" | "hidden";
-  balances?: string[];
-  cached?: boolean;
-  planOnly?: boolean;
-  plan?: string | null;
+  status: "ready" | "login" | "unavailable" | "hidden";
+  subscriptionUsed?: number | null;
   windows?: { label: string; usedPercent: number; resetsAt: number | null }[];
 };
 
@@ -17,18 +14,15 @@ export const Usage = Rpc.define({
         type: "object",
         required: ["provider"],
         additionalProperties: false,
-        properties: { provider: { type: "string", enum: ["openai", "commandcode", "deepseek", "opencode-go"] } },
+        properties: { provider: { type: "string", enum: ["commandcode", "opencode-go"] } },
       },
       output: {
         type: "object",
         additionalProperties: false,
         required: ["status"],
         properties: {
-          status: { type: "string", enum: ["ready", "login", "expired", "unavailable", "hidden"] },
-          planOnly: { type: "boolean" },
+          status: { type: "string", enum: ["ready", "login", "unavailable", "hidden"] },
           subscriptionUsed: { anyOf: [{ type: "number" }, { type: "null" }] },
-          balances: { type: "array", items: { type: "string" } },
-          plan: { anyOf: [{ type: "string" }, { type: "null" }] },
           windows: {
             type: "array",
             items: {
