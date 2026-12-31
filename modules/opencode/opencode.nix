@@ -8,12 +8,6 @@
   matt = "${inputs.matt-skills}/skills";
   uiux = "${inputs.uiux-skills}/.claude/skills";
 
-  opencode = pkgs.opencode.overrideAttrs (old: {
-    # Let the usage reader report an early Codex expiry to OpenCode's locked
-    # OAuth renewal path. The plugin never rotates or saves credentials itself.
-    patches = (old.patches or []) ++ [./codex-expiry.patch];
-  });
-
   vela = pkgs.callPackage ./vela.nix {};
   discovery = pkgs.runCommand "opendesign-discovery-plugin" {} ''
     mkdir -p "$out/opendesign" "$out/usage"
@@ -24,7 +18,7 @@
   '';
 in {
   imports = [./memory];
-  home.packages = [opencode vela];
+  home.packages = [pkgs.opencode vela];
 
   # Skip global and project .claude/skills discovery, retaining CLAUDE.md.
   home.sessionVariables.OPENCODE_DISABLE_CLAUDE_CODE_SKILLS = "1";
@@ -84,7 +78,7 @@ in {
   home.activation.retireUsageLimits = lib.hm.dag.entryAfter ["linkGeneration"] ''
     oldPlugin='@mynameistito/opencode-usage-limits@1.3.9'
     if ${pkgs.gnugrep}/bin/grep -Fq "$oldPlugin" "${config.xdg.configHome}/opencode/cli.json" 2>/dev/null; then
-      run ${opencode}/bin/opencode plugin remove "$oldPlugin"
+      run ${pkgs.opencode}/bin/opencode plugin remove "$oldPlugin"
     fi
   '';
 

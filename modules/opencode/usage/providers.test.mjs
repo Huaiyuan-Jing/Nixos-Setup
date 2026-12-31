@@ -62,7 +62,7 @@ test("ambiguous account scope never falls through to personal billing", async ()
 
 test("absent integrations stay hidden, rejected keys get an actionable state", async () => {
   const missing = { active: async () => undefined };
-  for (const id of ["openai", "commandcode", "opencode-go"]) {
+  for (const id of ["commandcode", "opencode-go"]) {
     assert.deepEqual(await readProvider(id, missing, signal), { status: "hidden" });
   }
   const rejected = async () => new Response("private", { status: 401 });

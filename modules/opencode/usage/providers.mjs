@@ -1,4 +1,3 @@
-import { readUsage as codex } from "./codex.mjs";
 import { parseReset } from "./reset.mjs";
 
 const unavailable = { status: "unavailable" };
@@ -61,7 +60,6 @@ async function commandCode(get) {
 
 // The RPC takes a provider ID, never a target URL or a credential.
 export async function readProvider(provider, connection, signal, fetchImpl = fetch) {
-  if (provider === "openai") return codex(connection, signal, fetchImpl);
   if (!["commandcode", "opencode-go"].includes(provider)) return unavailable;
   try {
     const active = await connection.active(provider);
