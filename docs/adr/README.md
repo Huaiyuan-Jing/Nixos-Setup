@@ -55,3 +55,7 @@ Use `jj file show -r cac21e8e docs/adr/<filename>` for the full historical recor
   Upstream publishes no flake and no release file with a stable URL, so the
   `citadel-nix` flake repackages each stable release and routine updates
   pick it up. Run Calibre from `nix shell` for the rare conversion.
+- **0023 — OpenCode memory.** Remove the cross-session memory plugin along with
+  its engine and timer. Each host's `~/.local/state/opencode-memory` and the
+  encrypted files in `~/Documents/OpenCode` remain. Syncthing carries the
+  latter, so deleting them on one host also deletes them on the others.
