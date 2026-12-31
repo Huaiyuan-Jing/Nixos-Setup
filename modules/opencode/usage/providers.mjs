@@ -18,19 +18,6 @@ export function goUsage(go) {
   return ready(windows);
 }
 
-function deepSeek(data) {
-  if (!Array.isArray(data?.balance_infos)) return unavailable;
-  const balances = [];
-  for (const row of data.balance_infos) {
-    const amount = row?.total_balance;
-    if (typeof row?.currency === "string" && /^[A-Z]{3}$/.test(row.currency) &&
-        typeof amount === "string" && /^-?\d{1,16}(\.\d{1,10})?$/.test(amount)) {
-      balances.push(`${row.currency} ${amount}`);
-    }
-  }
-  return balances.length ? { status: "ready", balances } : unavailable;
-}
-
 async function commandCode(get) {
   const root = "https://api.commandcode.ai/alpha";
   const identity = await get(`${root}/whoami?limits=1`);
@@ -62,7 +49,8 @@ async function commandCode(get) {
     const total = amounts.reduce((sum, amount) => sum + amount);
     if (total > 0 && Number.isFinite(total)) windows.push({ label: "monthly", usedPercent: spent / total * 100, resetsAt: null });
   }
-  // Keep the panel's combined balance, but do not budget purchased credits.
+  // The monthly window covers every credit pool. Report the plan share apart
+  // from it so purchased credits are not budgeted.
   const reading = ready(windows);
   if (reading.status === "ready") {
     reading.subscriptionUsed = valid(spent) && valid(balance?.monthlyCredits) && balance.monthlyCredits > 0
@@ -74,7 +62,7 @@ async function commandCode(get) {
 // The RPC takes a provider ID, never a target URL or a credential.
 export async function readProvider(provider, connection, signal, fetchImpl = fetch) {
   if (provider === "openai") return codex(connection, signal, fetchImpl);
-  if (!["deepseek", "commandcode", "opencode-go"].includes(provider)) return unavailable;
+  if (!["commandcode", "opencode-go"].includes(provider)) return unavailable;
   try {
     const active = await connection.active(provider);
     if (!active) return { status: "hidden" };
@@ -90,7 +78,6 @@ export async function readProvider(provider, connection, signal, fetchImpl = fet
       return response.json();
     };
     if (provider === "commandcode") return await commandCode(get);
-    if (provider === "deepseek") return deepSeek(await get("https://api.deepseek.com/user/balance"));
     return goUsage((await get("https://opencode.ai/zen/go/v1/usage"))?.usage);
   } catch (error) {
     return error === 401 || error === 403 ? { status: "login" } : unavailable;

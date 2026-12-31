@@ -18,17 +18,9 @@
   discovery = pkgs.runCommand "opendesign-discovery-plugin" {} ''
     mkdir -p "$out/opendesign" "$out/usage"
     cp ${./opendesign}/{models,cache}.mjs "$out/opendesign/"
-    cp ${./usage}/{opendesign,reset}.mjs "$out/usage/"
+    cp ${./usage}/opendesign.mjs "$out/usage/"
     substitute ${./opendesign/index.ts} "$out/opendesign/index.ts" \
       --replace-fail '@vela@' '${vela}/bin/vela'
-  '';
-  usage = pkgs.runCommand "opencode-usage-plugin" {} ''
-    mkdir -p "$out"
-    cp ${./usage}/{rpc.ts,claude.mjs,codex.mjs,opendesign.mjs,providers.mjs,panel.mjs,reset.mjs,report.mjs,tool.mjs} "$out/"
-    for entry in index.ts tui.tsx; do
-      substitute "${./usage}/$entry" "$out/$entry" \
-        --replace-fail '@vela@' '${vela}/bin/vela'
-    done
   '';
 in {
   imports = [./memory];
@@ -51,7 +43,7 @@ in {
     text = builtins.toJSON {
       "$schema" = "https://opencode.ai/config.json";
       plugins = [
-        "${usage}"
+        "${./usage}"
         "${discovery}/opendesign"
         "${./memory/plugin}"
       ];

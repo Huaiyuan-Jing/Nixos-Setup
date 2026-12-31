@@ -60,25 +60,13 @@ test("ambiguous account scope never falls through to personal billing", async ()
   assert.equal(requests, 1);
 });
 
-test("DeepSeek preserves separate currency balances and ignores untrusted fields", async () => {
-  const result = await readProvider("deepseek", connection, signal, async (url) => {
-    if (url !== "https://api.deepseek.com/user/balance") throw new Error("wrong URL");
-    return Response.json({ balance_infos: [
-      { currency: "CNY", total_balance: "10.20", granted_balance: "5" },
-      { currency: "USD", total_balance: "0.00" },
-      { currency: "bad\n", total_balance: "10" },
-    ] });
-  });
-  assert.deepEqual(result, { status: "ready", balances: ["CNY 10.20", "USD 0.00"] });
-});
-
 test("absent integrations stay hidden, rejected keys get an actionable state", async () => {
   const missing = { active: async () => undefined };
-  for (const id of ["openai", "commandcode", "deepseek", "opencode-go"]) {
+  for (const id of ["openai", "commandcode", "opencode-go"]) {
     assert.deepEqual(await readProvider(id, missing, signal), { status: "hidden" });
   }
   const rejected = async () => new Response("private", { status: 401 });
-  assert.deepEqual(await readProvider("deepseek", connection, signal, rejected), { status: "login" });
+  assert.deepEqual(await readProvider("commandcode", connection, signal, rejected), { status: "login" });
 });
 
 test("GO preserves native millisecond resets and rejects malformed percentages", () => {
