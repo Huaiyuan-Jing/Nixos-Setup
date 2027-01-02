@@ -1,32 +1,48 @@
 {
   config,
+  inputs,
   lib,
   pkgs,
   ...
 }: let
-  # Share the OpenDesign coverage check and workspace lookup with the OpenCode plugin.
+  matt = "${inputs.matt-skills}/skills";
+  uiux = "${inputs.uiux-skills}/.claude/skills";
   plans = lib.fileset.toSource {
-    root = ../.;
-    fileset = lib.fileset.unions [
-      ./plans.ts
-      ./models.mjs
-      ../opencode/opendesign/models.mjs
-      ../opencode/usage/opendesign.mjs
-    ];
+    root = ./.;
+    fileset = lib.fileset.unions [./plans.ts ./models.mjs ./plan-usage.mjs ./usage.mjs];
   };
-  skills = lib.filterAttrs (path: _: lib.hasPrefix "opencode/skills/" path) config.xdg.configFile;
+  # Pi starts on a Kimi model without this.
+  settings = pkgs.writeText "pi-settings.json" (builtins.toJSON {
+    defaultProvider = "opencode-go";
+    defaultModel = "deepseek-v4.1-flash";
+  });
 in {
-  # Pi owns auth.json, settings.json and its sessions in ~/.pi/agent.
-  home.packages = [pkgs.pi-coding-agent];
-  home.file =
-    {
-      ".pi/agent/APPEND_SYSTEM.md".source = ../opencode/token-economy.md;
-      # Re-export from the store, where the relative imports resolve.
-      ".pi/agent/extensions/plans.ts".text = ''
-        export { default } from "${plans}/pi/plans.ts";
-      '';
+  home.packages = [
+    pkgs.pi-coding-agent
+    (pkgs.callPackage ./vela.nix {})
+    (pkgs.writeShellScriptBin "plan-usage" ''exec ${pkgs.nodejs}/bin/node ${plans}/plan-usage.mjs "$@"'')
+  ];
+
+  # Pi owns auth.json, settings.json and its sessions in the same directory.
+  home.file = lib.mapAttrs' (path: source: lib.nameValuePair ".pi/agent/${path}" {inherit source;}) {
+    "APPEND_SYSTEM.md" = ./token-economy.md;
+    # Re-export from the store, where the relative imports resolve.
+    "extensions/plans.ts" = builtins.toFile "plans.ts" ''export { default } from "${plans}/plans.ts";'';
+    "skills/codebase-design" = "${matt}/engineering/codebase-design";
+    "skills/prototype" = "${matt}/engineering/prototype";
+    "skills/research" = "${matt}/engineering/research";
+    "skills/writing-for-agents" = "${matt}/productivity/writing-for-agents";
+    "skills/ui-ux-pro-max" = "${uiux}/ui-ux-pro-max";
+    "skills/ui-styling" = "${uiux}/ui-styling";
+  };
+
+  # Seed two files once and never touch them again.
+  home.activation.seedPi = lib.hm.dag.entryAfter ["linkGeneration"] ''
+    seed() {
+      if [[ -f "$1" && ! -e "$2" ]]; then run install -Dm600 "$1" "$2"; fi
     }
-    // lib.mapAttrs' (path: skill:
-      lib.nameValuePair ".pi/agent/${lib.removePrefix "opencode/" path}" {inherit (skill) source;})
-    skills;
+    seed ${settings} "$HOME/.pi/agent/settings.json"
+    # Delete this line once both hosts have switched.
+    seed "${config.xdg.configHome}/opencode/opendesign-workspace" "${config.xdg.configHome}/opendesign/workspace"
+  '';
 }

@@ -42,16 +42,6 @@ if [[ -o interactive ]]; then
   zstyle ':completion:*' menu select
 fi
 
-# OpenCode wrappers: keep TERM for TUI compatibility. `env` execs the
-# binary from PATH, so the opencode wrapper cannot recurse into itself.
-opencode() {
-  env TERM=xterm-256color opencode "$@"
-}
-
-oc() {
-  opencode "$@"
-}
-
 # https://yazi-rs.github.io/docs/quick-start/#shell-wrapper
 function y() {
 	local tmp cwd; tmp="$(mktemp -t "yazi-cwd.XXXXXX")"

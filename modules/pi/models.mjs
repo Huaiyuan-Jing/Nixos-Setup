@@ -1,7 +1,8 @@
+import { execFile } from "node:child_process";
 import { createHash, randomUUID } from "node:crypto";
 import { mkdir, readFile, rename, rm, writeFile } from "node:fs/promises";
-import { dirname } from "node:path";
-import { discover, inventory } from "../opencode/opendesign/models.mjs";
+import { homedir } from "node:os";
+import { dirname, join } from "node:path";
 
 const hour = 3600_000;
 const cost = { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 }; // Plans bill in credits.
@@ -37,12 +38,41 @@ export async function cached({ file, scope, load, offline = false, now = Date.no
   return models;
 }
 
+// The OpenDesign workspace every request names in its header, or "" when unset.
+export async function workspace() {
+  const file = join(process.env.XDG_CONFIG_HOME || join(homedir(), ".config"), "opendesign/workspace");
+  const id = (await readFile(file, "utf8").catch(() => "")).trim();
+  return /^[a-z0-9][\w-]{0,127}$/i.test(id) ? id : "";
+}
+
+// Ask Vela who would pay for a model. Null means Vela failed, not that it said no.
+export function preflight(workspace, id, signal) {
+  return new Promise(resolve => {
+    execFile("vela", ["billing", "preflight", "--workspace-id", workspace, "--model", id, "--format", "json"],
+      { signal, timeout: 10_000, killSignal: "SIGKILL" }, (error, stdout) => {
+        try { resolve(error ? null : JSON.parse(stdout)); } catch { resolve(null); }
+      });
+  });
+}
+
+function covered(answer, workspace, id) {
+  const plan = answer.codingPlan;
+  return answer.schemaVersion === 1 && answer.workspaceId === workspace && answer.modelId === id &&
+    plan?.workspaceId === workspace && ["plus", "team_plus"].includes(plan.tier) && plan.eligible === true &&
+    answer.modelCovered === true && answer.funding === "coding_plan" && answer.fundingCheck === "available";
+}
+
 // OpenDesign describes each model itself, so a model no other catalog knows is still
-// listed. `check` is the Vela preflight; only models it confirms for the plan remain.
-// It answers null when Vela itself fails: show what was confirmed, but do not cache it.
+// listed. `check` is the preflight; only models it confirms for the plan remain. When it
+// fails for some, show what was confirmed, but do not cache it.
 export async function openDesignModels({ workspace, key, signal, check, request = fetch }) {
+  const response = await request("https://amr-link.open-design.ai/v1/models", {
+    headers: { Authorization: `Bearer ${key}`, "x-vela-workspace-id": workspace }, redirect: "error", signal,
+  });
+  if (response.status === 401 || response.status === 403) return [];
+  if (!response.ok) throw new Error("OpenDesign models unavailable");
   const rows = new Map();
-  for (const item of await inventory(workspace, key, signal, request)) {
+  for (const item of (await response.json()).data) {
     const { id, kind, enabled, context_length: contextWindow, max_completion_tokens: maxTokens } = item ?? {};
     const { input_modalities: input, output_modalities: output } = item?.architecture ?? {};
     if (typeof id !== "string" || !/^[a-zA-Z0-9][\w./-]{0,127}$/.test(id) || rows.has(id) ||
@@ -55,13 +85,18 @@ export async function openDesignModels({ workspace, key, signal, check, request 
       compat: { ...compat, maxTokensField: "max_tokens" },
     });
   }
+  const approved = new Set();
+  const pending = rows.keys();
   let unanswered = false;
-  const confirmed = await discover([...rows.values()], workspace, async id => {
-    const answer = await check(id);
-    unanswered ||= !answer;
-    return answer;
-  }, signal);
-  if (unanswered || signal.aborted) throw Object.assign(new Error("OpenDesign coverage incomplete"), { confirmed });
+  await Promise.all(Array.from({ length: 3 }, async () => {
+    for (const id of pending) {
+      const answer = signal.aborted ? null : await check(id);
+      if (!answer) unanswered = true;
+      else if (covered(answer, workspace, id)) approved.add(id);
+    }
+  }));
+  const confirmed = [...rows.values()].filter(row => approved.has(row.id));
+  if (unanswered) throw Object.assign(new Error("OpenDesign coverage incomplete"), { confirmed });
   return confirmed;
 }
 

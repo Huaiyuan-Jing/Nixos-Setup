@@ -2,9 +2,7 @@ import { homedir } from "node:os";
 import { join } from "node:path";
 import { type ExtensionAPI, readStoredCredential } from "@earendil-works/pi-coding-agent";
 import { getBuiltinModels, getBuiltinProviders } from "@earendil-works/pi-ai/providers/all";
-import { preflight } from "../opencode/opendesign/models.mjs";
-import { workspace } from "../opencode/usage/opendesign.mjs";
-import { cached, commandCodeModels, openDesignModels } from "./models.mjs";
+import { cached, commandCodeModels, openDesignModels, preflight, workspace } from "./models.mjs";
 
 // Pi waits for this factory, so `pi --list-models` and `--model` see the lists. It is the
 // documented place for discovery at startup; `refreshModels` gets no network there.
@@ -24,7 +22,7 @@ export default async function (pi: ExtensionAPI) {
   const commandCode = "https://api.commandcode.ai/provider/v1";
   const [openDesign, command] = await Promise.all([
     team ? models("opendesign", team, (key, signal) => openDesignModels({
-      workspace: team, key, signal, check: (id: string) => preflight("vela", team, id, signal),
+      workspace: team, key, signal, check: (id: string) => preflight(team, id, signal),
     })) : [],
     models("commandcode", "", (key, signal) => commandCodeModels({
       baseUrl: commandCode, key, signal,

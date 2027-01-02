@@ -62,7 +62,7 @@ in {
       window-inherit-working-directory = false;
       copy-on-select = "clipboard";
       font-family = "JetBrainsMono Nerd Font";
-      background-opacity-cells = true; # Include OpenCode's painted backgrounds.
+      background-opacity-cells = true; # Include backgrounds painted by TUIs.
       theme = "light:Ember-Light,dark:Ember-Dark";
       window-padding-x = 12;
       window-padding-y = 8;
