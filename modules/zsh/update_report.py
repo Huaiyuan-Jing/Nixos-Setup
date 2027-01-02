@@ -96,7 +96,7 @@ def color(text, code):
 
 
 PRIORITY = ("linux", "linux-cachyos", "helium", "librewolf", "librewolf-unwrapped",
-            "thunderbird-bin", "opencode", "pi-coding-agent", "claude-code", "gh", "starship",
+            "thunderbird-bin", "pi-coding-agent", "claude-code", "gh", "starship",
             "tailscale", "niri", "ghostty", "pipewire", "wireplumber", "libinput")
 KINDS = {"Upgraded": ("↑", 32), "Downgraded": ("↓", 33), "Changed": ("~", 36),
          "Added": ("+", 32), "Removed": ("−", 31)}

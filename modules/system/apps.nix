@@ -54,7 +54,7 @@
     yubioath-flutter
   ];
   services.pcscd.enable = true;
-  # OpenCode's unpacked PTY daemon expects a conventional glibc loader.
+  # Added for OpenCode, now removed. Check both hosts for other unpatched binaries first.
   programs.nix-ld.enable = true;
   services.snapper.configs.home = {
     SUBVOLUME = "/home";

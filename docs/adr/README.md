@@ -41,11 +41,12 @@ Use `jj file show -r cac21e8e docs/adr/<filename>` for the full historical recor
 
 ## Applications
 
-- **0008 — OpenCode** (replaces 0007). Keep one default agent with native
-  per-host login and model selection. Avoid a second routing proxy.
+- **0008 — Retired OpenCode.** Its rules still hold for Pi under 0024: one
+  default agent with native per-host login and model selection, and no second
+  routing proxy.
 - **0009–0014 — Retired inference deployments.** Old Ollama and Ternary
   service instructions are obsolete. Desktop's [LocalLLM](../runbooks/desktop-gpu.md)
-  is a separate loopback-only service, independent of OpenCode.
+  is a separate loopback-only service, independent of the coding agents.
 - **0020 — Horizon.** Remove unused flake inputs along with the launcher;
   downloaded games and user-created entries remain local.
 - **0022 — Book library.** Citadel replaces Calibre and edits the same library
@@ -59,11 +60,10 @@ Use `jj file show -r cac21e8e docs/adr/<filename>` for the full historical recor
   its engine and timer. Each host's `~/.local/state/opencode-memory` and the
   encrypted files in `~/Documents/OpenCode` remain. Syncthing carries the
   latter, so deleting them on one host also deletes them on the others.
-- **0024 — Pi alongside OpenCode.** Install Pi without changing OpenCode, which
-  stays the default under 0008 until Pi has passed real Orca dispatches. Both
-  agents share the OpenDesign coverage check, the workspace ID file, the
-  instruction files and the skill list; those stay under `modules/opencode`
-  for now. Only Pi's model discovery is new, because a hand-written list would
-  go stale. Removing OpenCode is a separate decision. It would move the shared
-  files out of `modules/opencode` and change the Orca dispatch check, which
-  still reads quotas from the OpenCode service.
+- **0024 — Pi** (replaces 0008). Pi replaces OpenCode because it needs less
+  code here: it waits for model discovery at startup, so the plugin that kept
+  OpenCode's list current is gone. List plan models automatically, since a
+  hand-written list would go stale. `plan-usage` reports quotas to the Orca
+  dispatch check without a background service. Sessions, logins and caches of
+  OpenCode stay on each host; its history has no migration. Port 4096 and
+  `nix-ld` remain until Desktop is confirmed not to use them.

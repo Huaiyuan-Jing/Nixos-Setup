@@ -1,9 +1,9 @@
 import assert from "node:assert/strict";
-import { mkdtemp, readFile, rm } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
-import { cached, commandCodeModels, openDesignModels } from "./models.mjs";
+import { cached, commandCodeModels, openDesignModels, workspace as readWorkspace } from "./models.mjs";
 
 const signal = new AbortController().signal;
 const workspace = "team";
@@ -26,6 +26,10 @@ test("OpenDesign hides every model the plan does not confirm", async () => {
     uncovered: { ...covered("uncovered"), modelCovered: false },
     wallet: { ...covered("wallet"), funding: "wallet" },
     exhausted: { ...covered("exhausted"), fundingCheck: "unavailable" },
+    elsewhere: { ...covered("elsewhere"), workspaceId: "other" },
+    mismatched: covered("good"),
+    free: { ...covered("free"), codingPlan: { ...covered("free").codingPlan, tier: "free" } },
+    ineligible: { ...covered("ineligible"), codingPlan: { ...covered("ineligible").codingPlan, eligible: false } },
   };
   const models = await list(Object.keys(answers).map(id => row(id)), async id => answers[id]);
   assert.deepEqual(models.map(model => model.id), ["good"]);
@@ -63,6 +67,36 @@ test("OpenDesign checks only enabled text chat models", async () => {
     row("draw", { architecture: { input_modalities: ["text"], output_modalities: ["image"] } }),
   ], async id => { seen.push(id); return covered(id); });
   assert.deepEqual(seen, ["chat"]);
+});
+
+test("OpenDesign tells a rejected login from an outage", async () => {
+  const start = status => openDesignModels({
+    workspace, key: "fixture", signal, check: covered,
+    request: async (url, { headers, redirect }) => {
+      assert.equal(url, "https://amr-link.open-design.ai/v1/models");
+      assert.equal(headers["x-vela-workspace-id"], workspace);
+      assert.equal(redirect, "error");
+      return new Response(null, { status });
+    },
+  });
+  assert.deepEqual(await start(401), []);
+  await assert.rejects(start(503));
+});
+
+test("a missing or malformed workspace ID counts as unset", async t => {
+  const dir = await mkdtemp(join(tmpdir(), "pi-plans-"));
+  const saved = process.env.XDG_CONFIG_HOME;
+  t.after(() => {
+    if (saved === undefined) delete process.env.XDG_CONFIG_HOME; else process.env.XDG_CONFIG_HOME = saved;
+    return rm(dir, { recursive: true });
+  });
+  process.env.XDG_CONFIG_HOME = dir;
+  assert.equal(await readWorkspace(), "");
+  await mkdir(join(dir, "opendesign"));
+  for (const [text, id] of [["fixture-team\n", "fixture-team"], ["a / b\n", ""]]) {
+    await writeFile(join(dir, "opendesign/workspace"), text);
+    assert.equal(await readWorkspace(), id);
+  }
 });
 
 test("Command Code picks the endpoint and always sends a session ID", async () => {

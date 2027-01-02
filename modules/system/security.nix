@@ -26,7 +26,7 @@ in {
     allowedUDPPorts = [22000 21027] ++ lib.optional config.services.tailscale.enable config.services.tailscale.port;
     interfaces.tailscale0.allowedTCPPorts =
       lib.optionals config.services.openssh.enable config.services.openssh.ports
-      ++ [4096]; # Manually hosted OpenCode server.
+      ++ [4096]; # Former OpenCode server; confirm Desktop no longer needs it.
   };
 
   boot.kernel.sysctl = {
