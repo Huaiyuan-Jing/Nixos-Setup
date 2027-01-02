@@ -16,9 +16,11 @@
         substituteInPlace "''${pair%:*}.schema.yaml" \
           --replace-fail "$prefix/全拼" "$prefix/小鹤双拼"
       done
+      # Options count from 0, so this selects context reordering.
+      predict='  - options: [user_predict_off, user_predict_reorder, user_predict_post]'
       substituteInPlace wanxiang.schema.yaml \
         --replace-fail 'contextual_suggestions: false' 'contextual_suggestions: true' \
-        --replace-fail '  - name: context_reorder' $'  - name: context_reorder\n    reset: 1'
+        --replace-fail "$predict" "$predict"$'\n    reset: 1'
     '';
   };
 in {
