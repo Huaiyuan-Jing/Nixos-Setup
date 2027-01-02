@@ -15,6 +15,10 @@ check_opencode() {
   node --test modules/opencode/{usage,opendesign}/*.test.mjs
 }
 
+check_pi() {
+  node --test modules/pi/*.test.mjs
+}
+
 case "$*" in
   ""|all)
     nix flake check --no-build --no-update-lock-file
@@ -23,8 +27,10 @@ case "$*" in
     bash tests/syncthing/pairing.sh
     check_update
     check_opencode
+    check_pi
     ;;
   update) check_update ;;
   opencode) check_opencode ;;
-  *) echo "Usage: $0 [all|update|opencode]" >&2; exit 2 ;;
+  pi) check_pi ;;
+  *) echo "Usage: $0 [all|update|opencode|pi]" >&2; exit 2 ;;
 esac

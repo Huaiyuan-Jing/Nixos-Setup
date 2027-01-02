@@ -59,3 +59,11 @@ Use `jj file show -r cac21e8e docs/adr/<filename>` for the full historical recor
   its engine and timer. Each host's `~/.local/state/opencode-memory` and the
   encrypted files in `~/Documents/OpenCode` remain. Syncthing carries the
   latter, so deleting them on one host also deletes them on the others.
+- **0024 — Pi alongside OpenCode.** Install Pi without changing OpenCode, which
+  stays the default under 0008 until Pi has passed real Orca dispatches. Both
+  agents share the OpenDesign coverage check, the workspace ID file, the
+  instruction files and the skill list; those stay under `modules/opencode`
+  for now. Only Pi's model discovery is new, because a hand-written list would
+  go stale. Removing OpenCode is a separate decision. It would move the shared
+  files out of `modules/opencode` and change the Orca dispatch check, which
+  still reads quotas from the OpenCode service.
