@@ -104,7 +104,7 @@ and run `helium-claude-ember`. Selecting another theme in Helium opts out.
 
 ## Operational notes
 
-- [Credentials and campus Wi-Fi](docs/runbooks/security-rotation.md) · [Desktop GPU and LocalLLM](docs/runbooks/desktop-gpu.md) · [OpenCode](modules/opencode/README.md) · [Design decisions](docs/adr/README.md)
+- [Credentials and campus Wi-Fi](docs/runbooks/security-rotation.md) · [Desktop GPU and LocalLLM](docs/runbooks/desktop-gpu.md) · [OpenCode](modules/opencode/README.md) · [Pi](modules/pi/README.md) · [Design decisions](docs/adr/README.md)
 - Niri reads the checkout live. Keep `modules/niri/niri/cfg/layout.kdl`
   local to each host. Run `niri validate` and inspect `niri msg outputs`.
 - Fastfetch reads `modules/fastfetch/config.jsonc` on each invocation. Restore
@@ -119,6 +119,6 @@ and run `helium-claude-ember`. Selecting another theme in Helium opts out.
 ## Focused checks
 
 Run `./scripts/check.sh` to evaluate both hosts and run the network, audio,
-Syncthing, update and OpenCode plugin tests. To run a subset, use
-`./scripts/check.sh update` or `./scripts/check.sh opencode`. These checks
+Syncthing, update, OpenCode plugin and Pi extension tests. To run a subset,
+pass `update`, `opencode` or `pi`, as in `./scripts/check.sh pi`. These checks
 do not build full systems, activate them or exercise live desktop sessions.
